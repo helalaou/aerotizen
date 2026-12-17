@@ -3,6 +3,7 @@ import type { BackgroundBridge, BackgroundPreview } from "../../contracts/backgr
 import type { ContinueWatchingService } from "../../contracts/continueWatching";
 import type { LauncherStartup, UiDiagnostics } from "../../contracts/diagnostics";
 import type { FireplaceControls } from "../../contracts/fireplace";
+import type { HomeControlPlatform } from "../../contracts/homeControl";
 import type { HomeWatcherService } from "../../contracts/homeWatcher";
 import type { InputsService } from "../../contracts/inputs";
 import type { ClockService, HomeBridge, LauncherConfig, SettingsBridge } from "../../contracts/launcher";
@@ -26,6 +27,7 @@ export interface LauncherRuntime {
   config: LauncherConfig;
   continueWatching: ContinueWatchingService;
   hideToast(): void;
+  homeControl?: HomeControlPlatform;
   homeScreen?: HomeBridge;
   homewatch: HomeWatcherService & Partial<NativeNavigationCommands>;
   inputs: InputsService;

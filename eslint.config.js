@@ -253,7 +253,7 @@ module.exports = [
           allow: [
             "^http$",
             "^url$",
-            "^\\./(artmode|home-mode|home-store|diagnostics|diagnostics-context|diagnostics-store)$",
+            "^\\./(artmode|caller-check|home-control-port|home-mode|home-store|diagnostics|diagnostics-context|diagnostics-store)$",
           ],
         },
       ],

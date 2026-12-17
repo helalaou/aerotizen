@@ -26,6 +26,8 @@ const SERVICE_ENTRIES = {
   "home-mode": "service/createHomeMode.ts",
   "home-store": "service/openHomeStore.ts",
   "ip-control": "service/createIpControl.ts",
+  "caller-check": "service/createCallerCheck.ts",
+  "home-control-port": "service/createHomeControlPort.ts",
   artmode: "service/createArtMode.ts",
   index: "service/index.ts",
 } as const;

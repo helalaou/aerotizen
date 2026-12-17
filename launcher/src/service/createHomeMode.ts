@@ -61,6 +61,22 @@ const createHomeMode = (preference: Partial<HomePreference> | null, changed: () 
     transaction: saved.transaction,
     baseline_sha256: saved.baseline_sha256,
   });
+  const write = (store: HomePreference, next: HomeReceipt) => {
+    const encoded = JSON.stringify(next);
+    try {
+      store.setValue(HOME_ROUTING_KEY, encoded);
+      if (store.getValue(HOME_ROUTING_KEY) !== encoded) {
+        throw new Error("Home mode readback failed");
+      }
+      saved = next;
+    } catch (error) {
+      saved = { mode: "blocked", transaction: saved.transaction, baseline_sha256: saved.baseline_sha256 };
+      changed();
+      throw error;
+    }
+    changed();
+    return read();
+  };
   const change = (input: unknown) => {
     if (!storage) {
       throw new Error("Persistent Home mode is unavailable");
@@ -86,22 +102,29 @@ const createHomeMode = (preference: Partial<HomePreference> | null, changed: () 
     ) {
       throw new Error("Invalid Home handoff transition");
     }
-    const encoded = JSON.stringify(next);
-    try {
-      storage.setValue(HOME_ROUTING_KEY, encoded);
-      if (storage.getValue(HOME_ROUTING_KEY) !== encoded) {
-        throw new Error("Home mode readback failed");
-      }
-      saved = next;
-    } catch (error) {
-      saved = { mode: "blocked", transaction: saved.transaction, baseline_sha256: saved.baseline_sha256 };
-      changed();
-      throw error;
-    }
-    changed();
-    return read();
+    return write(storage, next);
   };
-  return { read, change };
+  // The launcher's own Settings can return Home to the watcher from any other mode.
+  // The caller must name the receipt it showed, so a concurrent handoff is never overwritten.
+  const reset = (expected: unknown) => {
+    const request = fields(expected);
+    if (
+      !request ||
+      request.mode !== saved.mode ||
+      request.transaction !== saved.transaction ||
+      request.baseline_sha256 !== saved.baseline_sha256
+    ) {
+      throw new Error("Home mode changed; read it again");
+    }
+    if (saved.mode === "watcher") {
+      return read();
+    }
+    if (!storage) {
+      throw new Error("Persistent Home mode is unavailable");
+    }
+    return write(storage, { mode: "watcher", transaction: null, baseline_sha256: null });
+  };
+  return { read, change, reset };
 };
 
 export default createHomeMode;

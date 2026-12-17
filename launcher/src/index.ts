@@ -10,6 +10,7 @@ import type { BackgroundState } from "./backgrounds/createBackgrounds";
 import { mountBackgrounds } from "./backgrounds/mountBackgrounds";
 import type { AppsService } from "./contracts/apps";
 import type { ContinueWatchingService } from "./contracts/continueWatching";
+import type { HomeControlPlatform } from "./contracts/homeControl";
 import type { HomeWatcherService } from "./contracts/homeWatcher";
 import type { InputsService } from "./contracts/inputs";
 import type { ClockService } from "./contracts/launcher";
@@ -24,6 +25,7 @@ import { mountInputPlayback } from "./inputs/mountInputPlayback";
 import { createAppsPlatform } from "./platform/tizen/createAppsPlatform";
 import { createClockPlatform } from "./platform/tizen/createClockPlatform";
 import { createContinueWatchingPlatform } from "./platform/tizen/createContinueWatchingPlatform";
+import { createHomeControlPlatform } from "./platform/tizen/createHomeControlPlatform";
 import { createHomeWatcherPlatform } from "./platform/tizen/createHomeWatcherPlatform";
 import { createInputsPlatform } from "./platform/tizen/createInputsPlatform";
 import { createNativeNavigation } from "./platform/tizen/createNativeNavigation";
@@ -149,6 +151,20 @@ const inputs =
     toast: (message) => runtime.toast(message),
   });
 runtime.inputs = inputs;
+runtime.homeControl?.dispose();
+runtime.homeControl = createPlatform<HomeControlPlatform | undefined>(
+  () =>
+    createHomeControlPlatform({
+      AeroTizen: runtime,
+      diagnostic(event, data) {
+        window.AeroDiagnostics?.record(event, data);
+        window.AeroDiagnostics?.flush();
+      },
+      setTimeout: window.setTimeout.bind(window),
+      clearTimeout: window.clearTimeout.bind(window),
+    }),
+  runtime.platforms?.homeControl,
+);
 const network =
   hotData?.network ||
   createNetworkService({

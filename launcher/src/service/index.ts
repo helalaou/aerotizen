@@ -7,6 +7,9 @@ import type storageFactory from "../diagnostics/storage";
 
 import type artFactory from "./createArtMode";
 import type { ArtModeStatus } from "./createArtMode";
+import type callerCheckFactory from "./createCallerCheck";
+import type homeControlPortFactory from "./createHomeControlPort";
+import type { HomeControlPortHost } from "./createHomeControlPort";
 import type modeFactory from "./createHomeMode";
 import type ipControlFactory from "./createIpControl";
 import type { IpControlServiceHost } from "./createIpControl";
@@ -87,7 +90,8 @@ interface ServiceDiagnosticContext {
 }
 
 declare const tizen: DiagnosticsStorageHost &
-  IpControlServiceHost & {
+  IpControlServiceHost &
+  HomeControlPortHost & {
     readonly application: {
       launch(id: string, ready: () => void, failed: (error?: { message?: string } | null) => void): void;
     };
@@ -96,6 +100,8 @@ declare const require: {
   (name: "http"): typeof import("http");
   (name: "url"): typeof import("url");
   (name: "./artmode"): typeof artFactory;
+  (name: "./caller-check"): typeof callerCheckFactory;
+  (name: "./home-control-port"): typeof homeControlPortFactory;
   (name: "./home-mode"): typeof modeFactory;
   (name: "./home-store"): typeof storeFactory;
   (name: "./ip-control"): typeof ipControlFactory;
@@ -218,6 +224,7 @@ const HTTP_STATUS = {
   conflict: 409,
   tooLarge: 413,
   unsupportedMedia: 415,
+  unavailable: 503,
 } as const;
 
 let started = false;
@@ -951,6 +958,19 @@ function updateMode() {
   bootFallback = setTimeout(bootLaunch, BOOT_FALLBACK_MS);
   discoverCapability();
 }
+let callerCheck: ReturnType<typeof callerCheckFactory> | null = null;
+// Persistent Home changes come only from the CLI's Home helper. The check is kept in one
+// module so a TV that reports socket owners differently needs a change in one place.
+function homeHelperCaller(req: IncomingMessage) {
+  try {
+    if (!callerCheck) {
+      callerCheck = require("./caller-check")();
+    }
+    return callerCheck(req.socket ? req.socket.remotePort : undefined);
+  } catch (e) {
+    return { allowed: false, reason: "socket_owner_unavailable", unverified: true } as const;
+  }
+}
 function controlHome(req: IncomingMessage, res: ServerResponse) {
   function reply(code: number, value: unknown) {
     res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -963,6 +983,18 @@ function controlHome(req: IncomingMessage, res: ServerResponse) {
   }
   if (headers.origin || headers["x-aerotizen-home"] !== LOCAL_CONTROL_MARKER) {
     reply(HTTP_STATUS.forbidden, { error: "Local native control required" });
+    return;
+  }
+  const caller = homeHelperCaller(req);
+  if (!caller.allowed) {
+    diagnostics.record("home_control.refused", {
+      reason: caller.reason,
+      mode: homeMode.read().mode,
+      uid: "uid" in caller ? caller.uid : undefined,
+    });
+    reply(caller.unverified ? HTTP_STATUS.unavailable : HTTP_STATUS.forbidden, {
+      error: "Home changes are accepted only from the AeroTizen helper",
+    });
     return;
   }
   if (headers["content-type"] !== "application/json") {
@@ -1075,6 +1107,19 @@ function diagnosticRequest(req: IncomingMessage, res: ServerResponse, pathname: 
   });
 }
 let disposeIpControl: (() => void) | undefined;
+let disposeHomeControlPort: (() => void) | undefined;
+// Settings' reset button: the launcher UI returns Home to the watcher over a trusted port.
+function resetHome(expected: unknown) {
+  const from = homeMode.read().mode;
+  try {
+    const value = homeMode.reset(expected);
+    diagnostics.record("home_control.reset", { mode: from, status: "ok" });
+    return value;
+  } catch (e) {
+    diagnostics.record("home_control.reset", { mode: from, status: "failed", message: errorMessage(e) });
+    throw e;
+  }
+}
 export const onStart = () => {
   if (started) {
     return;
@@ -1088,6 +1133,23 @@ export const onStart = () => {
   } catch (error) {
     diagnostics.record("ip_control.start_failed", {
       reason: "ip_control_initialization_failed",
+      error: object(error)?.name,
+    });
+  }
+  try {
+    disposeHomeControlPort = require("./home-control-port")(
+      typeof tizen !== "undefined" ? tizen : null,
+      {
+        read: function () {
+          return homeMode.read();
+        },
+        reset: resetHome,
+      },
+      (event, data) => diagnostics.record(event, data),
+    );
+  } catch (error) {
+    diagnostics.record("home_control.start_failed", {
+      reason: "home_control_initialization_failed",
       error: object(error)?.name,
     });
   }
@@ -1200,6 +1262,7 @@ export const onStart = () => {
 export const onRequest = () => {};
 export const onExit = () => {
   disposeIpControl?.();
+  disposeHomeControlPort?.();
   diagnostics.record("service.exit");
   diagnostics.flushStorage();
   stopped = true;

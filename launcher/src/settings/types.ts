@@ -1,6 +1,7 @@
 import type { RefObject } from "preact";
 
 import type { BackgroundGraphics, BackgroundPreview } from "../contracts/backgrounds";
+import type { HomeControlReply, HomeRoutingReceipt } from "../contracts/homeControl";
 import type { LearnIpControlResult } from "../contracts/ipControl";
 import type {
   AppPresentation,
@@ -56,6 +57,8 @@ export interface SettingsServices {
   learnIpControlInput(): Promise<LearnIpControlResult>;
   openStore(): void;
   previewBackground(preview: BackgroundPreview | null): void;
+  readHomeControl(): Promise<HomeControlReply>;
+  resetHomeControl(expected: HomeRoutingReceipt): Promise<HomeControlReply>;
   searchLocations(query: string, done: (results: WeatherLocation[] | null) => void): () => void;
   useSamsungHome(): void;
   weather: Store<WeatherSnapshot>;

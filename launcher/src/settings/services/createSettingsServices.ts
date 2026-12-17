@@ -1,4 +1,5 @@
 import { needsWebGL } from "../../contracts/backgrounds";
+import { readHomeControlReply } from "../../contracts/homeControl";
 import type { LauncherPlatform, LauncherRuntime } from "../../platform/tizen/launcherRuntime";
 import { describeApp } from "../../shared/apps/appPresentation";
 import type { SettingsServices } from "../types";
@@ -38,6 +39,16 @@ export const createSettingsServices = (runtime: LauncherRuntime, platform: Launc
       runtime.homeScreen?.render();
     },
     clearHomeFocus: () => runtime.homeScreen?.blur(),
+    async readHomeControl() {
+      const platform = runtime.homeControl;
+      return platform ? readHomeControlReply(await platform.request({ action: "status" })) : { status: "unavailable" };
+    },
+    async resetHomeControl(expected) {
+      const platform = runtime.homeControl;
+      return platform
+        ? readHomeControlReply(await platform.request({ action: "reset", expected }))
+        : { status: "unavailable" };
+    },
     canLearnIpControlInput: () => runtime.inputs.canLearnIpControlInput(),
     async learnIpControlInput() {
       const result = await runtime.inputs.learnIpControlInput();

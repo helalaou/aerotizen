@@ -6,6 +6,8 @@ import { previewAppId } from "./previewApps";
 
 const PREVIEW_MEDIUM_CARD_COLUMNS = 5;
 const PREVIEW_MISSING_HDMI_PORT = 5;
+const previewHomeMode = (value: string | null) =>
+  value === "hold" || value === "native" || value === "blocked" ? value : undefined;
 const DEFAULT_HOME_APPS = ["YouTube", "Netflix", "Prime Video", "Disney+", "Apple TV", "Stremio"] as const;
 
 // Explicit adapters and native SDK fixtures keep their own setup.
@@ -24,6 +26,7 @@ if (!("tizen" in window) && !runtime.platforms) {
   };
   runtime.platforms = {
     ...createPreviewPlatforms(() => true, {
+      homeMode: previewHomeMode(new URLSearchParams(window.location.search).get("home-mode")),
       missingHdmiPort: PREVIEW_MISSING_HDMI_PORT,
       notifyInput: (source) =>
         runtime.toast(runtime.translate("inputs.wouldSwitch", { input: runtime.inputs.label(source) })),

@@ -10,6 +10,20 @@ const { createDiagnostics } = loadTypeScript("launcher/src/diagnostics/createDia
 const { createDiagnosticsPrivacy } = loadTypeScript("launcher/src/diagnostics/createDiagnosticsPrivacy.ts");
 const { createDiagnosticsContext } = loadTypeScript("launcher/src/diagnostics/service/createDiagnosticsContext.ts");
 const createHomeMode = serviceFactory("home-mode", "launcher/src/service/createHomeMode.ts");
+const createCallerCheck = serviceFactory("caller-check", "launcher/src/service/createCallerCheck.ts");
+const startHomeControlPort = serviceFactory("home-control-port", "launcher/src/service/createHomeControlPort.ts");
+const PROC_HEADER =
+  "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";
+const hexPort = (port) => port.toString(16).toUpperCase().padStart(4, "0");
+// Both ends of a loopback connection to the service: the client's row and the accepted socket.
+function procTable(clientPort, uid) {
+  return (
+    PROC_HEADER +
+    `   0: 0100007F:BAAE 00000000:0000 0A 00000000:00000000 00:00000000 00000000  5001        0 1 1\n` +
+    `   1: 0100007F:${hexPort(clientPort)} 0100007F:BAAE 01 00000000:00000000 00:00000000 00000000  ${uid}        0 2 1\n` +
+    `   2: 0100007F:BAAE 0100007F:${hexPort(clientPort)} 01 00000000:00000000 00:00000000 00000000  5001        0 3 1\n`
+  );
+}
 const source = serviceSource("index", "launcher/src/service/index.ts");
 const SELF = "DclHome001.Home";
 
@@ -28,6 +42,17 @@ function harness(options = {}) {
   let artOptions;
   let artValue = "unknown";
   const stored = options.stored || new Map();
+  let clientPort = 40000;
+  const procReads = [];
+  // A uid-901 SDK helper owns the client socket unless a test says otherwise.
+  function readProc(path) {
+    procReads.push(path);
+    if (options.proc === "unreadable") throw Object.assign(new Error("denied"), { code: "EACCES" });
+    if (path === "/proc/net/tcp6") throw Object.assign(new Error("missing"), { code: "ENOENT" });
+    if (options.proc === "no-row") return PROC_HEADER;
+    return procTable(clientPort, options.callerUid === undefined ? 901 : options.callerUid);
+  }
+  const homePort = { listener: null, removed: 0 };
   const preference = options.noPreference
     ? null
     : {
@@ -165,6 +190,11 @@ function harness(options = {}) {
           return art;
         };
       if (name === "./home-mode") return createHomeMode;
+      if (name === "./caller-check") {
+        if (options.callerCheckLoadError) throw options.callerCheckLoadError;
+        return () => createCallerCheck({ read: readProc });
+      }
+      if (name === "./home-control-port") return startHomeControlPort;
       if (name === "./home-store") return (tz, ready) => ready(preference, !!options.storageReadFailed);
       if (name === "url") return url;
       throw new Error("Unexpected require: " + name);
@@ -176,6 +206,23 @@ function harness(options = {}) {
     clearInterval: (id) => timers.delete(id),
     tizen: {
       preference,
+      messageport: options.noMessagePort
+        ? undefined
+        : {
+            requestTrustedLocalMessagePort(name) {
+              assert.equal(name, "AeroTizen.HomeControl");
+              return {
+                addMessagePortListener(listener) {
+                  homePort.listener = listener;
+                  return 7;
+                },
+                removeMessagePortListener(id) {
+                  assert.equal(id, 7);
+                  homePort.removed += 1;
+                },
+              };
+            },
+          },
       application: {
         launch(id, success) {
           launches.push({ at: clock, id });
@@ -208,6 +255,7 @@ function harness(options = {}) {
         method: "POST",
         url: "/control/home",
         headers: { "content-type": "application/json", "x-aerotizen-home": "1" },
+        socket: { remotePort: ++clientPort },
       },
       overrides,
     );
@@ -235,9 +283,24 @@ function harness(options = {}) {
       baseline_sha256: mode === "watcher" ? null : "b".repeat(64),
     });
   }
+  // Sends one launcher message to the trusted Home control port and returns its reply.
+  function portMessage(command, appId = SELF) {
+    assert.ok(homePort.listener, "the Home control port must be registered");
+    const sent = [];
+    homePort.listener([{ key: "request-1", value: typeof command === "string" ? command : JSON.stringify(command) }], {
+      appId,
+      sendMessage: (items) => sent.push(...items),
+    });
+    if (!sent.length) return undefined;
+    assert.equal(sent[0].key, "request-1");
+    return JSON.parse(sent[0].value);
+  }
   return {
     api: context.module.exports,
     art,
+    homePort,
+    portMessage,
+    procReads,
     artReplies,
     requests,
     servers,
@@ -851,6 +914,184 @@ test("corrupt saved mode fails closed at service startup", () => {
   assert.equal(h.state().homeControl.mode, "blocked");
   assert.equal(h.launches.length, 0);
   assert.equal(h.requests.length, 0);
+});
+
+function serviceRecords(h, event) {
+  return h
+    .control("/diagnostics/logs", { "x-aerotizen-diagnostics": "1" })
+    .records.filter((record) => record.event === event);
+}
+function receipt(h) {
+  const { mode, transaction, baseline_sha256 } = h.state().homeControl;
+  return { mode, transaction, baseline_sha256 };
+}
+
+test("mode control accepts a change only from a socket owned by the uid 901 helper", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(0);
+  assert.equal(h.handoff("hold").code, 200);
+  assert.equal(h.state().homeControl.mode, "hold");
+  assert.ok(h.procReads.includes("/proc/net/tcp"));
+  assert.equal(serviceRecords(h, "home_control.refused").length, 0);
+});
+
+test("mode control refuses another user's socket and keeps the watcher", () => {
+  const h = harness({ capability: false, callerUid: 5001 });
+  h.api.onStart();
+  h.advance(0);
+  const result = h.handoff("hold");
+  assert.equal(result.code, 403);
+  assert.equal(result.value.error, "Home changes are accepted only from the AeroTizen helper");
+  assert.equal(h.state().homeControl.mode, "watcher");
+  assert.deepEqual(serviceRecords(h, "home_control.refused")[0].data, {
+    mode: "watcher",
+    reason: "caller_not_helper",
+    uid: 5001,
+  });
+  h.advance(3000);
+  assert.equal(h.launches.length, 1, "the watcher keeps running");
+});
+
+for (const [name, options, reason] of [
+  ["an unreadable socket table", { proc: "unreadable" }, "socket_owner_unreadable"],
+  ["a socket table without the caller", { proc: "no-row" }, "socket_owner_not_found"],
+  ["an unknown client port", { socket: null }, "socket_port_unknown"],
+  ["a caller check that cannot load", { callerCheckLoadError: new Error("missing") }, "socket_owner_unavailable"],
+]) {
+  test(`mode control fails closed with ${name}`, () => {
+    const h = harness({ capability: false, ...options });
+    h.api.onStart();
+    h.advance(0);
+    const current = h.state().homeControl;
+    const result = h.post(
+      {
+        expected_mode: current.mode,
+        expected_transaction: null,
+        expected_baseline_sha256: null,
+        mode: "hold",
+        transaction: "a".repeat(32),
+        baseline_sha256: "b".repeat(64),
+      },
+      "socket" in options ? { socket: options.socket } : {},
+    );
+    assert.equal(result.code, 503);
+    assert.equal(h.state().homeControl.mode, "watcher");
+    assert.equal(serviceRecords(h, "home_control.refused")[0].data.reason, reason);
+  });
+}
+
+test("browser and unmarked requests are refused before the socket owner is read", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(0);
+  for (const headers of [
+    { "content-type": "application/json" },
+    { origin: "null", "x-aerotizen-home": "1", "content-type": "application/json" },
+  ]) {
+    assert.equal(h.post({}, { headers }).code, 403);
+  }
+  assert.deepEqual(h.procReads, []);
+  assert.equal(h.control().homeControl.mode, "watcher", "status reads need no socket check");
+  assert.deepEqual(h.procReads, []);
+});
+
+test("the launcher's Home control port reports the mode and ignores other apps", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(0);
+  h.handoff("hold");
+  assert.deepEqual(h.portMessage({ action: "status" }), { status: "ok", homeControl: receipt(h) });
+  assert.equal(h.portMessage({ action: "status" }, "other.app"), undefined);
+  assert.equal(
+    h.portMessage({ action: "reset", expected: receipt(h) }, "other.app"),
+    undefined,
+    "another app cannot reset Home",
+  );
+  assert.equal(h.state().homeControl.mode, "hold");
+  assert.deepEqual(h.portMessage("{broken"), { status: "unavailable" });
+  assert.deepEqual(h.portMessage({ action: "reset" }), { status: "unavailable" });
+});
+
+for (const mode of ["hold", "native"]) {
+  test(`Settings reset returns Home to the watcher from ${mode} and survives restart`, () => {
+    const h = harness({ capability: false });
+    h.api.onStart();
+    h.advance(0);
+    h.handoff("hold");
+    if (mode === "native") h.handoff("native");
+    h.advance(60000);
+    assert.equal(h.launches.length, 0, "the handoff stopped the boot launch");
+    const reply = h.portMessage({ action: "reset", expected: receipt(h) });
+    assert.deepEqual(reply, {
+      status: "ok",
+      homeControl: { mode: "watcher", transaction: null, baseline_sha256: null },
+    });
+    assert.deepEqual(serviceRecords(h, "home_control.reset")[0].data, { mode, status: "ok" });
+    h.advance(3000);
+    assert.equal(h.launches.length, 1, "the watcher runs again");
+    const restarted = harness({ stored: h.stored, capability: false });
+    restarted.api.onStart();
+    assert.equal(restarted.state().homeControl.mode, "watcher");
+    // The CLI can start a new handoff from the restored watcher.
+    assert.equal(h.handoff("hold", "c".repeat(32)).code, 200);
+  });
+}
+
+test("Settings reset clears a blocked mode left by a corrupt saved receipt", () => {
+  const stored = new Map([["aerotizen.home-routing.v1", "{bad json"]]);
+  const h = harness({ stored, capability: false });
+  h.api.onStart();
+  h.advance(0);
+  assert.equal(h.state().homeControl.mode, "blocked");
+  assert.equal(h.portMessage({ action: "reset", expected: receipt(h) }).homeControl.mode, "watcher");
+  h.advance(3000);
+  assert.equal(h.launches.length, 1);
+});
+
+test("Settings reset never overwrites a newer handoff or a missing store", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(0);
+  h.handoff("hold");
+  const shown = receipt(h);
+  h.handoff("native");
+  const reply = h.portMessage({ action: "reset", expected: shown });
+  assert.equal(reply.status, "changed");
+  assert.equal(reply.homeControl.mode, "native");
+  assert.equal(h.state().homeControl.mode, "native");
+  assert.equal(serviceRecords(h, "home_control.reset").length, 0, "a stale request never reaches the store");
+  const watcher = h.portMessage({ action: "reset", expected: { ...shown, mode: "watcher" } });
+  assert.equal(watcher.status, "changed");
+  const missing = harness({ noPreference: true, capability: false });
+  missing.api.onStart();
+  const failed = missing.portMessage({ action: "reset", expected: receipt(missing) });
+  assert.equal(failed.status, "ok", "the watcher needs no reset");
+  const failing = harness({ failStorage: true, capability: false, stored: new Map(h.stored) });
+  failing.api.onStart();
+  const refused = failing.portMessage({ action: "reset", expected: receipt(failing) });
+  assert.equal(refused.status, "failed");
+  assert.equal(refused.homeControl.mode, "blocked");
+  assert.equal(failing.state().homeControl.mode, "blocked");
+  assert.deepEqual(serviceRecords(failing, "home_control.reset")[0].data, {
+    mode: "native",
+    status: "failed",
+    message: "detail_omitted",
+  });
+});
+
+test("the Home control port is released on exit and optional when message ports are missing", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.api.onExit();
+  assert.equal(h.homePort.removed, 1);
+  const bare = harness({ capability: false, noMessagePort: true });
+  bare.api.onStart();
+  bare.advance(3000);
+  assert.equal(bare.launches.length, 1);
+  assert.deepEqual(serviceRecords(bare, "home_control.start_failed")[0].data, {
+    reason: "message_port_unavailable",
+  });
 });
 
 test("startup diagnostics cannot restart native polling or launch an app", () => {
