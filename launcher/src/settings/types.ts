@@ -1,6 +1,8 @@
 import type { RefObject } from "preact";
 
 import type { BackgroundGraphics, BackgroundPreview } from "../contracts/backgrounds";
+import type { BluetoothService } from "../contracts/bluetooth";
+import type { DeviceInfo } from "../contracts/deviceInfo";
 import type { HomeControlReply, HomeRoutingReceipt } from "../contracts/homeControl";
 import type { LearnIpControlResult } from "../contracts/ipControl";
 import type {
@@ -48,6 +50,7 @@ export interface SettingsServices {
   applySpeed(speed: number): void;
   backgrounds: readonly BackgroundOption[];
   backgroundWebGL: BackgroundGraphics;
+  bluetooth: BluetoothService;
   canLearnIpControlInput(): boolean;
   clearHomeFocus(): void;
   clock: ClockFormatter;
@@ -57,6 +60,7 @@ export interface SettingsServices {
   learnIpControlInput(): Promise<LearnIpControlResult>;
   openStore(): void;
   previewBackground(preview: BackgroundPreview | null): void;
+  readDeviceInfo(done: (info: DeviceInfo) => void): () => void;
   readHomeControl(): Promise<HomeControlReply>;
   resetHomeControl(expected: HomeRoutingReceipt): Promise<HomeControlReply>;
   searchLocations(query: string, done: (results: WeatherLocation[] | null) => void): () => void;
@@ -72,6 +76,8 @@ export interface SettingsActions {
   openStore(): void;
   saveInputName(port: string, value: string): void;
   setBackground(background: string): void;
+  // An empty name removes the device's local name.
+  setBluetoothName(address: string, name: string): void;
   setClockLayout(layout: "classic" | SettingsValues["aeroClockStyle"]): void;
   setClockPosition(position: SettingsValues["clockPosition"]): void;
   setContinueWatching(enabled: boolean): void;

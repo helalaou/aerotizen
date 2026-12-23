@@ -9,6 +9,7 @@ import { startLauncherBoot } from "./app/startLauncherBoot";
 import type { BackgroundState } from "./backgrounds/createBackgrounds";
 import { mountBackgrounds } from "./backgrounds/mountBackgrounds";
 import type { AppsService } from "./contracts/apps";
+import type { BluetoothService } from "./contracts/bluetooth";
 import type { ContinueWatchingService } from "./contracts/continueWatching";
 import type { HomeControlPlatform } from "./contracts/homeControl";
 import type { HomeWatcherService } from "./contracts/homeWatcher";
@@ -23,8 +24,10 @@ import { mountHome } from "./home/index";
 import { createInputPlaybackKeyHandler } from "./inputs/createInputPlaybackKeyHandler";
 import { mountInputPlayback } from "./inputs/mountInputPlayback";
 import { createAppsPlatform } from "./platform/tizen/createAppsPlatform";
+import { createBluetoothPlatform } from "./platform/tizen/createBluetoothPlatform";
 import { createClockPlatform } from "./platform/tizen/createClockPlatform";
 import { createContinueWatchingPlatform } from "./platform/tizen/createContinueWatchingPlatform";
+import { createDeviceInfoPlatform } from "./platform/tizen/createDeviceInfoPlatform";
 import { createHomeControlPlatform } from "./platform/tizen/createHomeControlPlatform";
 import { createHomeWatcherPlatform } from "./platform/tizen/createHomeWatcherPlatform";
 import { createInputsPlatform } from "./platform/tizen/createInputsPlatform";
@@ -36,6 +39,7 @@ import { createWeatherPlatform } from "./platform/tizen/createWeatherPlatform";
 import { defaultTemperatureUnit } from "./platform/tizen/defaultTemperatureUnit";
 import { createCinemetaArtworkLookup } from "./services/continueWatching/createCinemetaArtworkLookup";
 import { createAppsService } from "./services/createAppsService";
+import { createBluetoothService } from "./services/createBluetoothService";
 import { createClockService } from "./services/createClockService";
 import { createContinueWatchingService } from "./services/createContinueWatchingService";
 import { createHomeWatcherService } from "./services/createHomeWatcherService";
@@ -74,6 +78,7 @@ const hotData = import.meta.hot
   ? (import.meta.hot.data as {
       backgrounds?: BackgroundState;
       apps?: AppsService;
+      bluetooth?: BluetoothService;
       clock?: ClockService;
       continueWatching?: ContinueWatchingService;
       inputs?: InputsService;
@@ -173,6 +178,13 @@ const network =
     timers: window,
   });
 runtime.network = network;
+runtime.deviceInfo = createPlatform(() => createDeviceInfoPlatform(window), runtime.platforms?.deviceInfo);
+runtime.bluetooth =
+  hotData?.bluetooth ||
+  createBluetoothService({
+    platform: createPlatform(() => createBluetoothPlatform(window), runtime.platforms?.bluetooth),
+    timers: window,
+  });
 const weather =
   hotData?.weather ||
   createWeatherService({
@@ -296,6 +308,7 @@ try {
       hotData.clock = clock;
       hotData.preferences = settings;
       hotData.network = network;
+      hotData.bluetooth = runtime.bluetooth;
       hotData.weather = weather;
       hotData.continueWatching = continueWatching;
       hotData.stopBoot = stopBoot;
