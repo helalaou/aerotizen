@@ -245,6 +245,7 @@ REASONS = set(
         "another app is active",
         "Home routing mode changed",
         "app launch requested",
+        "automatic return is off",
         "app inventory changed",
         "Samsung Home escape",
         "launcher returned",

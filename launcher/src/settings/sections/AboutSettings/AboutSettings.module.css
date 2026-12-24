@@ -1,3 +1,11 @@
+.wordmark {
+  display: block;
+  width: 260px;
+  height: auto;
+  margin: 4px 0 16px;
+  color: var(--settings-text);
+}
+
 .info {
   padding-top: 12px;
   font-size: 22px;
@@ -48,12 +56,12 @@
   color: var(--settings-subtitle);
 }
 
-.checkLabel {
+.actionLabel {
   display: inline-flex;
   align-items: center;
 }
 
-.checkIcon {
+.actionIcon {
   flex: none;
   width: 20px;
   height: 20px;
@@ -131,6 +139,10 @@
     margin-top: 4px;
     color: var(--settings-text);
   }
+}
+
+.installStatus {
+  --settings-hint-margin: 12px 0 0;
 }
 
 .checkStatus {

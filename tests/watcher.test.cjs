@@ -198,7 +198,11 @@ function harness(options = {}) {
       if (name === "./home-control-port") return startHomeControlPort;
       if (name === "./home-store")
         return (tz, ready) => {
-          heldStorage = () => ready(preference, !!options.storageReadFailed);
+          heldStorage = () => {
+            // Samsung's toURI() on Tizen 5.5 calls Object.values, and storage fails to open without it.
+            const opens = vm.runInContext('!!Object.values && Object.values({ a: "b" })[0] === "b"', context);
+            ready(opens ? preference : null, !opens || !!options.storageReadFailed);
+          };
           if (!options.holdStorage) heldStorage();
         };
       if (name === "url") return url;
@@ -238,7 +242,9 @@ function harness(options = {}) {
     },
   };
   context.exports = context.module.exports;
-  vm.runInNewContext(source, context, { filename: "watcher.js" });
+  vm.createContext(context);
+  if (options.node4) vm.runInContext("delete Object.values", context);
+  vm.runInContext(source, context, { filename: "watcher.js" });
   function control(path = "/", headers) {
     let body;
     servers[0].handler(
@@ -651,6 +657,96 @@ test("non-Frame TVs return from a watched app without the Frame debounce", () =>
   assert.equal(h.state().seen, true);
   h.statuses.set("AppA", { running: true, visible: false });
   h.advance(1800);
+  assert.equal(h.launches.length, 2);
+});
+
+test("with automatic return off, AeroTizen opens at startup but never covers another screen", () => {
+  for (const capability of [false, true]) {
+    const h = harness({ capability });
+    h.api.onStart();
+    h.advance(3000);
+    assert.equal(h.launches.length, capability ? 0 : 1, "startup is unchanged");
+    h.control("/apps?ids=AppA");
+    h.control("/home?return=0");
+    if (capability) h.setArt("off");
+    // An unknown screen, such as AirPlay, covers the launcher.
+    h.statuses.set(SELF, { running: true, visible: false });
+    h.advance(30000);
+    // An opened app hands over to another one, as a browser shortcut does.
+    h.control("/watch?id=AppA&return=0");
+    h.statuses.set("AppA", { running: true, visible: true });
+    h.advance(5000);
+    h.statuses.set("AppA", { running: false, visible: false });
+    h.advance(30000);
+    assert.equal(h.launches.length, capability ? 0 : 1);
+    assert.equal(h.artReplies.length, 0);
+    assert.equal(h.state().guard.lastBlocked, "automatic return is off");
+  }
+});
+
+// The service keeps running through standby on some TVs and is suspended on others.
+function sleepWithReturnOff(options = {}) {
+  const h = harness({ capability: false, ...options });
+  h.api.onStart();
+  h.advance(3000);
+  h.control("/apps?ids=AppA,AppB");
+  h.control("/watch?id=AppA&return=0");
+  h.statuses.set(SELF, { running: true, visible: false });
+  h.statuses.set("AppA", { running: true, visible: true });
+  h.advance(5000);
+  h.setPowerState("standby");
+  h.statuses.set("AppA", { running: true, visible: false });
+  h.advance(30000);
+  return h;
+}
+
+test("with automatic return off, turning the TV on opens AeroTizen once", () => {
+  const h = sleepWithReturnOff();
+  const before = h.launches.length;
+  h.setPowerState("on");
+  // An app that started in the background is not on screen.
+  h.statuses.set("AppB", { running: true, visible: false });
+  h.advance(10000);
+  assert.equal(h.launches.length, before + 1);
+  h.advance(5000);
+  h.statuses.set(SELF, { running: true, visible: false });
+  h.advance(120000);
+  assert.equal(h.launches.length, before + 1, "later screens are not covered");
+});
+
+test("with automatic return off, an app the TV wakes up to stays open", () => {
+  const h = sleepWithReturnOff();
+  const before = h.launches.length;
+  h.setPowerState("on");
+  h.statuses.set("AppB", { running: true, visible: true });
+  h.statuses.set("AppA", { running: false, visible: false });
+  h.advance(10000);
+  h.statuses.set("AppB", { running: false, visible: false });
+  h.advance(120000);
+  assert.equal(h.launches.length, before);
+});
+
+test("with automatic return off, a Frame in Art Mode is left alone while the TV stays on", () => {
+  const h = harness({ capability: true });
+  h.api.onStart();
+  h.advance(3000);
+  h.control("/home?return=0");
+  h.setArt("on");
+  h.advance(120000);
+  assert.equal(h.launches.length, 0);
+  assert.equal(h.artReplies.length, 0);
+});
+
+test("automatic return works again after the launcher turns it back on", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(3000);
+  h.control("/home?return=0");
+  h.statuses.set(SELF, { running: true, visible: false });
+  h.advance(5000);
+  assert.equal(h.launches.length, 1);
+  h.control("/home");
+  h.advance(5000);
   assert.equal(h.launches.length, 2);
 });
 
@@ -1105,6 +1201,14 @@ test("missing persistence refuses the handoff; failed persistence blocks all lau
   assert.equal(h.state().homeControl.mode, "blocked");
   h.advance(60000);
   assert.equal(h.launches.length, 0);
+});
+
+test("storage opens on Tizen 5.5, where Node 4 lacks the Object.values that Samsung's code calls", () => {
+  const h = harness({ node4: true, capability: false });
+  h.api.onStart();
+  h.advance(0);
+  assert.equal(h.state().homeControl.mode, "watcher");
+  assert.equal(h.state().homeControl.persistent, true);
 });
 
 test("corrupt saved mode fails closed at service startup", () => {
