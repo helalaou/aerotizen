@@ -221,6 +221,8 @@
   "appearance.medium": "Średni",
   "appearance.large": "Duży",
   "appearance.veryLarge": "Bardzo duży",
+  "appearance.textSize": "Rozmiar tekstu",
+  "appearance.textSizeHint": "Dotyczy ustawień oraz ikon i kart u góry ekranu głównego.",
   "clock.compact": "Kompaktowy",
   "clock.vertical": "Duży pionowy",
   "clock.horizontal": "Poziomy",

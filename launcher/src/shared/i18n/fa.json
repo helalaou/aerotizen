@@ -221,6 +221,8 @@
   "appearance.medium": "متوسط",
   "appearance.large": "بزرگ",
   "appearance.veryLarge": "خیلی بزرگ",
+  "appearance.textSize": "اندازه متن",
+  "appearance.textSizeHint": "روی تنظیمات و نمادها و زبانه‌های بالای صفحه اصلی اعمال می‌شود.",
   "clock.compact": "فشرده",
   "clock.vertical": "عمودی بزرگ",
   "clock.horizontal": "افقی",
