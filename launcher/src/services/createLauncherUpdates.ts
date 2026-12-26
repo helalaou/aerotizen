@@ -8,7 +8,7 @@ import type {
 import { createStore } from "../shared/state/createStore";
 import { isNewerVersion, isVersion } from "../shared/versions";
 
-const RELEASES = "https://api.github.com/repos/helalaou/AeroTizen/releases?per_page=100";
+const RELEASES = "https://api.github.com/repos/helalaou/aerotizen/releases?per_page=100";
 const CACHE_KEY = "aerotizen.launcherUpdate.check";
 const ACKNOWLEDGEMENT_KEY = "aerotizen.launcherUpdate.acknowledgement";
 // A few requests a day stay far below GitHub's anonymous limit of 60 an hour per address.
@@ -141,6 +141,7 @@ export interface LauncherUpdates extends LauncherUpdateNotice {
 export const createLauncherUpdates = (
   installedVersion: string,
   installer: LauncherInstaller | null = null,
+  tizenVersion: string | null = null,
 ): LauncherUpdates => {
   const cached = readStored(CACHE_KEY);
   const storedAck = readStored(ACKNOWLEDGEMENT_KEY);
@@ -237,6 +238,7 @@ export const createLauncherUpdates = (
     }
   };
   return {
+    tizenVersion,
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     acknowledge() {
