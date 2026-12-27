@@ -6,7 +6,7 @@ const DOUBLE_BACK_MS = 350;
 interface Options {
   readonly document: Document;
   readonly holdMs: number;
-  readonly keys: Pick<LauncherConfig["KEY"], "BACK" | "ESC">;
+  readonly keys: Pick<LauncherConfig["KEY"], "BACK" | "ESC" | "IME_CANCEL">;
   // The app's input roots in priority order, so a screen above Settings keeps its own Back.
   readonly scopes: readonly InputScope[];
   readonly settings: Pick<SettingsBridge, "close" | "inputScope">;
@@ -40,6 +40,13 @@ export const bindSettingsBackHold = ({ document, holdMs, keys, scopes, settings 
   );
   const keydown = ({ keyCode, repeat, isComposing }: KeyboardEvent) => {
     if (keyCode === heldCode) {
+      return;
+    }
+    // Tizen can consume the first Back to dismiss the on-screen keyboard.
+    // Count the cancellation as a first tap only, without arming a hold.
+    if (keyCode === keys.IME_CANCEL && !repeat && isSettingsOnTop()) {
+      release();
+      firstBackDown = performance.now();
       return;
     }
     if (repeat || isComposing || (keyCode !== keys.BACK && keyCode !== keys.ESC) || !isSettingsOnTop()) {

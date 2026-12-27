@@ -128,6 +128,26 @@ test("quick Escape presses and repeated keydowns are not remote double taps", ({
   expect(h.close).not.toHaveBeenCalled();
 });
 
+test("keyboard cancellation counts as the first tap without starting a hold", ({ onTestFinished }) => {
+  const h = createHarness(onTestFinished);
+  h.dispatch("keydown", KEY.IME_CANCEL);
+  vi.advanceTimersByTime(LONG_PRESS_MS);
+  expect(h.close).not.toHaveBeenCalled();
+  h.dispatch("keyup", KEY.IME_CANCEL);
+  h.dispatch("keydown", KEY.BACK);
+  h.dispatch("keyup", KEY.BACK);
+  expect(h.close).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(LONG_PRESS_MS);
+  h.dispatch("keydown", KEY.IME_CANCEL);
+  h.dispatch("keyup", KEY.IME_CANCEL);
+  vi.advanceTimersByTime(200);
+  h.dispatch("keydown", KEY.BACK);
+  expect(h.close).not.toHaveBeenCalled();
+  h.dispatch("keyup", KEY.BACK);
+  expect(h.close).toHaveBeenCalledOnce();
+  expect(h.home).not.toHaveBeenCalled();
+});
+
 test("spaced short presses only step back", ({ onTestFinished }) => {
   const h = createHarness(onTestFinished);
   for (let press = 1; press <= 3; press++) {
