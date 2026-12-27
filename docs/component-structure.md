@@ -128,7 +128,9 @@ Closing, hiding or replacing a scope cancels its pending input; releases never m
 to the newly exposed screen. Activation subscriptions cancel pending input before
 another key event, including Home's long-press timer.
 
-`bindSettingsBackHold` closes Settings when Back stays down for the shared long-press time.
+`bindSettingsBackHold` can close Settings only if the launcher receives a Back keydown
+and the key stays down for the shared long-press time. Some TVs send a short press
+on release or exit the app without delivering the hold.
 It is bound before the launcher keys and acts only while Settings is the front screen, because the
 first Back can replace the scope that received the press.
 

@@ -10,7 +10,7 @@ interface Options {
   readonly settings: Pick<SettingsBridge, "close" | "inputScope">;
 }
 
-// The TV doesn't report Home while the launcher is on screen, so holding Back is the quick way out.
+// Some TVs handle held Back themselves and only send a short press on release.
 // The press itself still goes one step back. That step can replace the scope that received the press,
 // so the hold is timed here. Bind this before the launcher keys to see the screen as it was pressed.
 export const bindSettingsBackHold = ({ document, holdMs, keys, scopes, settings }: Options) => {
