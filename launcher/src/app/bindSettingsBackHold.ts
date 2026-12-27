@@ -1,6 +1,8 @@
 import type { LauncherConfig, SettingsBridge } from "../contracts/launcher";
 import type { InputScope } from "../contracts/remoteInput";
 
+const DOUBLE_BACK_MS = 350;
+
 interface Options {
   readonly document: Document;
   readonly holdMs: number;
@@ -15,22 +17,39 @@ interface Options {
 // so the hold is timed here. Bind this before the launcher keys to see the screen as it was pressed.
 export const bindSettingsBackHold = ({ document, holdMs, keys, scopes, settings }: Options) => {
   const window = document.defaultView;
+  let secondTap = false;
+  let firstBackDown: number | undefined;
   let heldCode: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const isSettingsOnTop = () => scopes.find((scope) => scope.getPath().length > 0) === settings.inputScope;
-  const cancel = () => {
+  const release = () => {
     clearTimeout(timer);
     timer = undefined;
     heldCode = undefined;
   };
-  const keydown = ({ keyCode }: KeyboardEvent) => {
+  const cancel = () => {
+    release();
+    firstBackDown = undefined;
+  };
+  const stops = scopes.map((scope) =>
+    scope.subscribe(() => {
+      if (!isSettingsOnTop()) {
+        cancel();
+      }
+    }),
+  );
+  const keydown = ({ keyCode, repeat, isComposing }: KeyboardEvent) => {
     if (keyCode === heldCode) {
       return;
     }
-    cancel();
-    if ((keyCode !== keys.BACK && keyCode !== keys.ESC) || !isSettingsOnTop()) {
+    if (repeat || isComposing || (keyCode !== keys.BACK && keyCode !== keys.ESC) || !isSettingsOnTop()) {
+      cancel();
       return;
     }
+    release();
+    const now = performance.now();
+    secondTap = keyCode === keys.BACK && firstBackDown !== undefined && now - firstBackDown <= DOUBLE_BACK_MS;
+    firstBackDown = keyCode === keys.BACK ? now : undefined;
     heldCode = keyCode;
     timer = setTimeout(() => {
       if (isSettingsOnTop()) {
@@ -39,8 +58,14 @@ export const bindSettingsBackHold = ({ document, holdMs, keys, scopes, settings 
     }, holdMs);
   };
   const keyup = ({ keyCode }: KeyboardEvent) => {
-    if (keyCode === heldCode) {
+    if (keyCode !== heldCode) {
+      return;
+    }
+    release();
+    // The dispatcher owns both presses before Settings closes, so neither can reach Home.
+    if (secondTap && isSettingsOnTop()) {
       cancel();
+      settings.close();
     }
   };
   const visibility = () => {
@@ -54,6 +79,7 @@ export const bindSettingsBackHold = ({ document, holdMs, keys, scopes, settings 
   window?.addEventListener("blur", cancel);
   return () => {
     cancel();
+    stops.forEach((stop) => stop());
     document.removeEventListener("keydown", keydown);
     document.removeEventListener("keyup", keyup);
     document.removeEventListener("visibilitychange", visibility);

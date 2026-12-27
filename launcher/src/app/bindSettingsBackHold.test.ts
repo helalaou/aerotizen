@@ -82,7 +82,53 @@ test.for([
   expect(h.home).not.toHaveBeenCalled();
 });
 
-test("short presses only step back and never add up to a hold", ({ onTestFinished }) => {
+test("two remote taps close Settings on release even when the first changes the active pane", ({ onTestFinished }) => {
+  const h = createHarness(onTestFinished);
+  h.step.mockImplementationOnce(() => h.settings.inputScope.registerChild(createInputScope()));
+  h.dispatch("keydown", KEY.BACK);
+  h.dispatch("keyup", KEY.BACK);
+  expect(h.step).toHaveBeenCalledOnce();
+  expect(h.close).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(200);
+  h.dispatch("keydown", KEY.BACK);
+  h.dispatch("keyup", KEY.BACK);
+  vi.advanceTimersByTime(LONG_PRESS_MS);
+  expect(h.close).toHaveBeenCalledOnce();
+  expect(h.home).not.toHaveBeenCalled();
+});
+
+test.for([
+  { name: "timeout", interrupt: () => vi.advanceTimersByTime(351) },
+  { name: "another key", interrupt: (h: Harness) => h.dispatch("keydown", KEY.DOWN) },
+  { name: "blur", interrupt: () => window.dispatchEvent(new Event("blur")) },
+  {
+    name: "notice",
+    interrupt: (h: Harness) => {
+      h.notice.set(true);
+      h.notice.set(false);
+    },
+  },
+])("$name separates two remote taps", ({ interrupt }, { onTestFinished }) => {
+  const h = createHarness(onTestFinished);
+  h.dispatch("keydown", KEY.BACK);
+  h.dispatch("keyup", KEY.BACK);
+  interrupt(h);
+  h.dispatch("keydown", KEY.BACK);
+  h.dispatch("keyup", KEY.BACK);
+  expect(h.close).not.toHaveBeenCalled();
+});
+
+test("quick Escape presses and repeated keydowns are not remote double taps", ({ onTestFinished }) => {
+  const h = createHarness(onTestFinished);
+  for (const code of [KEY.ESC, KEY.ESC, KEY.BACK]) {
+    h.dispatch("keydown", code);
+    h.dispatch("keydown", code);
+    h.dispatch("keyup", code);
+  }
+  expect(h.close).not.toHaveBeenCalled();
+});
+
+test("spaced short presses only step back", ({ onTestFinished }) => {
   const h = createHarness(onTestFinished);
   for (let press = 1; press <= 3; press++) {
     h.dispatch("keydown", KEY.BACK);

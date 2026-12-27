@@ -131,7 +131,9 @@ another key event, including Home's long-press timer.
 `bindSettingsBackHold` can close Settings only if the launcher receives a Back keydown
 and the key stays down for the shared long-press time. Some TVs send a short press
 on release or exit the app without delivering the hold.
-It is bound before the launcher keys and acts only while Settings is the front screen, because the
+Two separate remote Back presses within 350 ms close Settings on the second release.
+Keyboard Escape keeps its normal step-by-step behaviour on repeated presses.
+The listener is bound before the launcher keys and acts only while Settings is the front screen, because the
 first Back can replace the scope that received the press.
 
 `createLauncherInputScopes` adapts Fireplace and input playback, then receives the

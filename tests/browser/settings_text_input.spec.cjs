@@ -16,14 +16,16 @@ const openSettings = async (page, theme) => {
 const nativeKey = (page, key, phase, extra = {}) =>
   page.evaluate(
     ({ key, phase, extra }) => {
-      document.activeElement.dispatchEvent(
-        new KeyboardEvent(phase, {
-          keyCode: AeroTizen.config.KEY[key],
-          bubbles: true,
-          cancelable: true,
-          ...extra,
-        }),
-      );
+      for (const type of [phase].flat()) {
+        document.activeElement.dispatchEvent(
+          new KeyboardEvent(type, {
+            keyCode: AeroTizen.config.KEY[key],
+            bubbles: true,
+            cancelable: true,
+            ...extra,
+          }),
+        );
+      }
     },
     { key, phase, extra },
   );
@@ -56,6 +58,14 @@ test(`${theme} held Back leaves the text field, then search, then the Settings p
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-settings-drawer="frame"]')).toHaveAttribute("data-expanded", "false");
   await expect(page.locator("#editor")).toBeVisible();
+  await test.step("two short TV Back taps close Settings when the TV keeps long presses", async () => {
+    await openCategory(page, "weather");
+    await page.locator('[data-key="weather:change"]').click();
+    await expect(input).toBeFocused();
+    await nativeKey(page, "BACK", ["keydown", "keyup", "keydown", "keyup"]);
+    await expect(page.locator("#editor")).toBeHidden();
+    await page.locator("#gear").click();
+  });
   await test.step("keeping Back held closes Settings from inside a text field", async () => {
     await openCategory(page, "weather");
     await page.locator('[data-key="weather:change"]').click();
