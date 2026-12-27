@@ -196,17 +196,25 @@ const previewStyles: Plugin = {
   },
 };
 
-const appPresentationEntry = path.join(source, "src/shared/apps/appPresentation");
-const previewAppPresentationEntry = path.join(source, "src/dev/previewAppPresentation.ts");
-const previewAppPresentation: Plugin = {
-  name: "aerotizen-preview-app-presentation",
+const previewEntries: Readonly<Record<string, string>> = {
+  [path.join(source, "src/services/createSettingsService")]: path.join(
+    source,
+    "src/dev/createPreviewSettingsService.ts",
+  ),
+  [path.join(source, "src/shared/apps/appPresentation")]: path.join(source, "src/dev/previewAppPresentation.ts"),
+};
+
+const previewModules: Plugin = {
+  name: "aerotizen-preview-modules",
   enforce: "pre",
   resolveId(id, importer) {
-    if (!importer || importer === previewAppPresentationEntry || !id.endsWith("/appPresentation")) {
+    if (!importer || !id.startsWith(".")) {
       return;
     }
-    if (path.resolve(path.dirname(importer), id) === appPresentationEntry) {
-      return previewAppPresentationEntry;
+    const entry = previewEntries[path.resolve(path.dirname(importer), id)];
+    // Vite passes importers with forward slashes on Windows.
+    if (entry && entry !== path.resolve(importer)) {
+      return entry;
     }
   },
 };
@@ -229,7 +237,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       preview && previewStyles,
-      preview && previewAppPresentation,
+      preview && previewModules,
       preact({
         devToolsEnabled: false,
         // The legacy runtime loads as classic scripts and cannot accept Prefresh imports.
