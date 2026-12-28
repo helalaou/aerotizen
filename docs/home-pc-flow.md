@@ -30,14 +30,15 @@ if the TV restarts it, until aerotizen is opened again.
 
 ### Home return on older TVs
 
-On Tizen 5.0 and 5.5, try **Settings → Appearance → Home return on older TVs
-(experimental)** if Home shows the Samsung bar over an app. Leave automatic
-return on and open the app from aerotizen. The fallback needs the TV to report
-the app as visible and provide both a key sound signal and a change in the
-Samsung bar. It waits while the on-screen keyboard is open.
+The Watcher enables this experimental fallback by default on non-Frame TVs
+with Tizen 5.0 or 5.5. It applies when automatic return is on and you open an
+app from aerotizen. The TV must report the app as visible and provide both a
+key sound signal and a change in the Samsung bar. The fallback waits while the
+on-screen keyboard is open.
 
-If aerotizen opens when you did not press Home, turn this option off. Include
-your model, firmware, app, and remote key in a [TV report](tv-compatibility.md).
+If aerotizen opens when you did not press Home, turn off **Settings → Appearance
+→ Home return on older TVs (experimental)**. Include your model, firmware, app,
+and remote key in a [TV report](tv-compatibility.md).
 This option is based on [measurements on a Tizen 5.5 TU7103](https://github.com/oghuzrustamli/samsung-tizen-home-launcher/blob/main/docs/FINDINGS.md).
 
 ## Native Home setup

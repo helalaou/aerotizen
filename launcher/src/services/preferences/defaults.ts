@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS: SettingsDefaults = {
   home: null, // null selects first-launch defaults; [] retains an empty Home.
   theme: "classic",
   automaticReturn: true,
-  legacyHomeOverlay: false,
+  legacyHomeOverlay: true,
   performanceMode: false,
   homeCardColumns: 3,
   homeAppLayout: "grid",

@@ -622,7 +622,7 @@ test("handoffs carry the automatic return choice, and changing it tells the serv
   ]);
 });
 
-test("only selected legacy Tizen versions send the enabled overlay option on app handoff", () => {
+test("the overlay preference is sent only on supported app handoffs and supports opt-out", () => {
   for (const version of ["5.0.0", "5.5.0", "6.0.0", "10.0.0"]) {
     const h = harness({ version });
     const supported = version.startsWith("5.");
@@ -630,8 +630,12 @@ test("only selected legacy Tizen versions send the enabled overlay option on app
     h.A.homewatch.watch("AppA");
     assert.match(h.requests.at(-1).url, /\/watch\?id=AppA$/);
     h.A.homewatch.setAutomaticReturn(true, true);
+    assert.equal(h.requests.length, 1, "changing the overlay does not report that Home is visible");
     h.A.homewatch.watch("AppA");
     assert.equal(h.requests.at(-1).url.endsWith("&overlay=1"), supported);
+    h.A.homewatch.setAutomaticReturn(true, false);
+    h.A.homewatch.watch("AppA");
+    assert.match(h.requests.at(-1).url, /\/watch\?id=AppA$/);
     h.A.homewatch.setAutomaticReturn(false, true);
     h.A.homewatch.watch("AppA");
     assert.match(h.requests.at(-1).url, /\/watch\?id=AppA&return=0$/);

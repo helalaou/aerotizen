@@ -385,13 +385,15 @@ export const createHomeWatcherService = ({
       );
     },
     setAutomaticReturn(enabled, overlayEnabled = false) {
-      const overlay = overlayEnabled && supportsHomeOverlay();
-      if (disposed || (enabled === automaticReturn && overlay === legacyHomeOverlay)) {
+      if (disposed) {
         return;
       }
-      automaticReturn = enabled;
-      legacyHomeOverlay = overlay;
-      tell(PATHS.home);
+      // Only the next app handoff needs the overlay choice.
+      legacyHomeOverlay = overlayEnabled && supportsHomeOverlay();
+      if (enabled !== automaticReturn) {
+        automaticReturn = enabled;
+        tell(PATHS.home);
+      }
     },
     supportsHomeOverlay,
     reportApps(ids) {
