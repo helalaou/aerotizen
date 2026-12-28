@@ -1,4 +1,4 @@
-import { Cable, Download, History, Languages, LayoutGrid, RefreshCw, Sparkles } from "lucide-preact";
+import { Cable, Clock, Download, History, Image, Languages, LayoutGrid, Palette, RefreshCw, Tv } from "lucide-preact";
 import { useEffect } from "preact/hooks";
 
 import type { LauncherInstallStatus, LauncherUpdateCheck } from "../../../contracts/updates";
@@ -19,10 +19,13 @@ const updateCommand = "aerotizen update launcher";
 const MINIMUM_TIZEN_VERSION = "6.5";
 const projectUrl = "github.com/helalaou/aerotizen";
 const FEATURES = [
+  { id: "themes", icon: Palette },
+  { id: "wallpapers", icon: Image },
   { id: "apps", icon: LayoutGrid },
   { id: "continue", icon: History },
   { id: "inputs", icon: Cable },
-  { id: "look", icon: Sparkles },
+  { id: "clock", icon: Clock },
+  { id: "tv", icon: Tv },
   { id: "languages", icon: Languages },
 ] as const;
 const CHECK_MESSAGES: Readonly<Record<LauncherUpdateCheck, MessageKey | null>> = {
