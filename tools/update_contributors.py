@@ -20,7 +20,10 @@ README = Path(__file__).resolve().parent.parent / "README.md"
 START, END = "<!-- contributors:start -->", "<!-- contributors:end -->"
 MAINTAINERS = ("helalaou", "metacurb", "motorgrid-ita", "DmzTheo")
 # (login, merged_at) for work merged through a pull request someone else opened.
-CREDITED = (("saelyne", "2026-12-24T20:46:29Z"),)  # Korean translation, #542
+CREDITED = (
+    ("saelyne", "2026-12-24T20:46:29Z"),  # Korean translation, #542
+    ("atiehtaheri", "2026-12-28T15:21:06Z"),  # Farsi translation, #568
+)
 MAINTAINERS_TEXT = "They manage issues, work on branches in this repo, and review and merge pull requests."
 CONTRIBUTORS_TEXT = "They've had at least one pull request merged. Anyone can become one."
 

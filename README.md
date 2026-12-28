@@ -213,6 +213,7 @@ They've had at least one pull request merged. Anyone can become one.
     <td align="center"><a href="https://github.com/YueJiang-nj"><img src="https://github.com/YueJiang-nj.png?size=100" width="64" height="64" alt="YueJiang-nj"><br><sub>YueJiang-nj</sub></a></td>
     <td align="center"><a href="https://github.com/kaz004"><img src="https://github.com/kaz004.png?size=100" width="64" height="64" alt="kaz004"><br><sub>kaz004</sub></a></td>
     <td align="center"><a href="https://github.com/Aarpit688"><img src="https://github.com/Aarpit688.png?size=100" width="64" height="64" alt="Aarpit688"><br><sub>Aarpit688</sub></a></td>
+    <td align="center"><a href="https://github.com/atiehtaheri"><img src="https://github.com/atiehtaheri.png?size=100" width="64" height="64" alt="atiehtaheri"><br><sub>atiehtaheri</sub></a></td>
   </tr>
 </table>
 
