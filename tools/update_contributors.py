@@ -3,8 +3,7 @@
   python3 tools/update_contributors.py [OWNER/REPO]
 
 Maintainers come from MAINTAINERS below, in that order. Contributors are everyone else who has
-had a pull request merged (bots excluded), by lines changed. People whose work was merged
-through someone else's pull request are listed in CREDITED.
+opened or co-authored a merged pull request (bots excluded), by lines changed.
 Set GITHUB_TOKEN: the GraphQL API needs one.
 CI runs this after each merge and opens a pull request when someone new appears.
 """
@@ -19,52 +18,103 @@ from pathlib import Path
 README = Path(__file__).resolve().parent.parent / "README.md"
 START, END = "<!-- contributors:start -->", "<!-- contributors:end -->"
 MAINTAINERS = ("helalaou", "metacurb", "DmzTheo", "motorgrid-ita")
-# (login, lines changed) for work merged through a pull request someone else opened.
-CREDITED = (
-    ("saelyne", 419),  # Korean translation, #542
-    ("atiehtaheri", 420),  # Farsi translation, #568
-)
 MAINTAINERS_TEXT = "They manage issues, work on branches in this repo, and review and merge pull requests."
 CONTRIBUTORS_TEXT = "They've had at least one pull request merged. Anyone can become one."
 
 
-QUERY = """
+PULLS = """
 query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: MERGED, first: 100, after: $after) {
       pageInfo { hasNextPage endCursor }
-      nodes { additions deletions author { login __typename } }
+      nodes {
+        number additions deletions
+        author { login __typename }
+        mergeCommit { authors(first: 50) { nodes { email user { login } } } }
+      }
+    }
+  }
+}
+"""
+COMMITS = """
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      commits(first: 100) {
+        nodes {
+          commit {
+            additions deletions
+            parents { totalCount }
+            authors(first: 50) { nodes { email user { login } } }
+          }
+        }
+      }
     }
   }
 }
 """
 
 
-def merged_pull_lines(repo):
-    """Return [(login, lines changed)] for every merged, non-bot pull request."""
+def query(repo, text, **variables):
     owner, name = repo.split("/")
+    body = json.dumps({"query": text, "variables": {"owner": owner, "name": name, **variables}})
     headers = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"}
-    found, after = [], None
+    req = urllib.request.Request("https://api.github.com/graphql", body.encode(), headers)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        reply = json.load(r)
+    if reply.get("errors"):
+        raise SystemExit(f"GitHub API error: {reply['errors']}")
+    return reply["data"]["repository"]
+
+
+def merged_pulls(repo):
+    after = None
     while True:
-        body = json.dumps({"query": QUERY, "variables": {"owner": owner, "name": name, "after": after}})
-        req = urllib.request.Request("https://api.github.com/graphql", body.encode(), headers)
-        with urllib.request.urlopen(req, timeout=30) as r:
-            reply = json.load(r)
-        if reply.get("errors"):
-            raise SystemExit(f"GitHub API error: {reply['errors']}")
-        pulls = reply["data"]["repository"]["pullRequests"]
-        for pr in pulls["nodes"]:
-            author = pr["author"] or {}
-            if author.get("__typename") == "User":
-                found.append((author["login"], pr["additions"] + pr["deletions"]))
+        pulls = query(repo, PULLS, after=after)["pullRequests"]
+        yield from pulls["nodes"]
         if not pulls["pageInfo"]["hasNextPage"]:
-            return found
+            return
         after = pulls["pageInfo"]["endCursor"]
+
+
+def people(commit):
+    """Return the logins of a commit's authors, without bots and shared noreply@ addresses."""
+    found = set()
+    for author in commit["authors"]["nodes"] if commit else ():
+        login = (author["user"] or {}).get("login")
+        if login and not login.endswith("[bot]") and not (author["email"] or "").startswith("noreply@"):
+            found.add(login)
+    return found
+
+
+def lines_by_author(repo, number):
+    """Return {login: lines changed in the commits they worked on} for one pull request."""
+    lines = {}
+    for node in query(repo, COMMITS, number=number)["pullRequest"]["commits"]["nodes"]:
+        commit = node["commit"]
+        if commit["parents"]["totalCount"] < 2:  # Merges bring in other people's work.
+            for login in people(commit):
+                lines[login] = lines.get(login, 0) + commit["additions"] + commit["deletions"]
+    return lines
+
+
+def merged_pull_lines(repo):
+    """Return [(login, lines changed)] for everyone who opened or co-authored a merged pull request."""
+    found = []
+    for pr in merged_pulls(repo):
+        author = pr["author"] or {}
+        if author.get("__typename") == "User":
+            found.append((author["login"], pr["additions"] + pr["deletions"]))
+        helpers = people(pr["mergeCommit"]) - {author.get("login"), *MAINTAINERS}
+        if helpers:
+            lines = lines_by_author(repo, pr["number"])
+            found += [(login, lines.get(login, 0)) for login in sorted(helpers)]
+    return found
 
 
 def contributors(repo):
     lines = {}
-    for login, changed in [*merged_pull_lines(repo), *CREDITED]:
+    for login, changed in merged_pull_lines(repo):
         if login not in MAINTAINERS:
             lines[login] = lines.get(login, 0) + changed
     return sorted(lines, key=lambda login: (-lines[login], login.lower()))
