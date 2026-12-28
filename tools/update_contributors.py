@@ -3,9 +3,9 @@
   python3 tools/update_contributors.py [OWNER/REPO]
 
 Maintainers come from MAINTAINERS below, in that order. Contributors are everyone else who has
-had a pull request merged (bots excluded), in order of their first merged PR. People whose work
-was merged through someone else's pull request are listed in CREDITED.
-Set GITHUB_TOKEN to avoid API rate limits.
+had a pull request merged (bots excluded), by lines changed. People whose work was merged
+through someone else's pull request are listed in CREDITED.
+Set GITHUB_TOKEN: the GraphQL API needs one.
 CI runs this after each merge and opens a pull request when someone new appears.
 """
 
@@ -18,44 +18,56 @@ from pathlib import Path
 
 README = Path(__file__).resolve().parent.parent / "README.md"
 START, END = "<!-- contributors:start -->", "<!-- contributors:end -->"
-MAINTAINERS = ("helalaou", "metacurb", "motorgrid-ita", "DmzTheo")
-# (login, merged_at) for work merged through a pull request someone else opened.
+MAINTAINERS = ("helalaou", "metacurb", "DmzTheo", "motorgrid-ita")
+# (login, lines changed) for work merged through a pull request someone else opened.
 CREDITED = (
-    ("saelyne", "2026-12-24T20:46:29Z"),  # Korean translation, #542
-    ("atiehtaheri", "2026-12-28T15:21:06Z"),  # Farsi translation, #568
+    ("saelyne", 419),  # Korean translation, #542
+    ("atiehtaheri", 420),  # Farsi translation, #568
 )
 MAINTAINERS_TEXT = "They manage issues, work on branches in this repo, and review and merge pull requests."
 CONTRIBUTORS_TEXT = "They've had at least one pull request merged. Anyone can become one."
 
 
-def merged_pull_authors(repo):
-    """Return [(login, merged_at)] for every merged, non-bot pull request."""
-    token = os.environ.get("GITHUB_TOKEN")
-    found, page = [], 1
+QUERY = """
+query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: MERGED, first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { additions deletions author { login __typename } }
+    }
+  }
+}
+"""
+
+
+def merged_pull_lines(repo):
+    """Return [(login, lines changed)] for every merged, non-bot pull request."""
+    owner, name = repo.split("/")
+    headers = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"}
+    found, after = [], None
     while True:
-        url = f"https://api.github.com/repos/{repo}/pulls?state=closed&per_page=100&page={page}"
-        req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
-        if token:
-            req.add_header("Authorization", f"Bearer {token}")
+        body = json.dumps({"query": QUERY, "variables": {"owner": owner, "name": name, "after": after}})
+        req = urllib.request.Request("https://api.github.com/graphql", body.encode(), headers)
         with urllib.request.urlopen(req, timeout=30) as r:
-            pulls = json.load(r)
-        if not pulls:
+            reply = json.load(r)
+        if reply.get("errors"):
+            raise SystemExit(f"GitHub API error: {reply['errors']}")
+        pulls = reply["data"]["repository"]["pullRequests"]
+        for pr in pulls["nodes"]:
+            author = pr["author"] or {}
+            if author.get("__typename") == "User":
+                found.append((author["login"], pr["additions"] + pr["deletions"]))
+        if not pulls["pageInfo"]["hasNextPage"]:
             return found
-        for pr in pulls:
-            user = pr.get("user") or {}
-            if pr.get("merged_at") and user.get("type") == "User":
-                found.append((user["login"], pr["merged_at"]))
-        page += 1
+        after = pulls["pageInfo"]["endCursor"]
 
 
 def contributors(repo):
-    first = {}
-    for login, merged_at in [*merged_pull_authors(repo), *CREDITED]:
-        if login in MAINTAINERS:
-            continue
-        if login not in first or merged_at < first[login]:
-            first[login] = merged_at
-    return sorted(first, key=lambda login: (first[login], login.lower()))
+    lines = {}
+    for login, changed in [*merged_pull_lines(repo), *CREDITED]:
+        if login not in MAINTAINERS:
+            lines[login] = lines.get(login, 0) + changed
+    return sorted(lines, key=lambda login: (-lines[login], login.lower()))
 
 
 PER_ROW = 7
@@ -97,12 +109,17 @@ def update(text, logins):
     return pattern.sub(lambda _: render(logins), text)
 
 
+def listed(text):
+    return set(re.findall(r'<img [^>]*alt="([^"]+)"', text.partition(START)[2].partition(END)[0]))
+
+
 def main():
     repo = sys.argv[1] if len(sys.argv) > 1 else "helalaou/aerotizen"
     text = README.read_text()
-    new = update(text, contributors(repo))
-    if new != text:
-        README.write_text(new)
+    logins = contributors(repo)
+    # The order shifts with most merges, so only a change of people is worth a pull request.
+    if listed(text) != {*MAINTAINERS, *logins}:
+        README.write_text(update(text, logins))
         print("README.md updated")
     else:
         print("README.md already up to date")
