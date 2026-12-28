@@ -104,8 +104,6 @@ includes its dependencies. Developer Mode is sufficient for setup.
    [backup step below](#set-up-native-home) before you open aerotizen. The gear
    icon opens Settings.
 
-To update later, see [how to update aerotizen](docs/manage-installation.md#update-the-launcher).
-
 To test before publication, [install a local build from `main`](docs/manage-installation.md#test-a-local-build).
 
 ## Choose how Home works
