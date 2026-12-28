@@ -148,6 +148,21 @@ test("keyboard cancellation counts as the first tap without starting a hold", ({
   expect(h.home).not.toHaveBeenCalled();
 });
 
+test.for([
+  { delay: 500, closes: true },
+  { delay: 501, closes: false },
+])("Back $delay ms after keyboard dismissal closes Settings: $closes", ({ delay, closes }, { onTestFinished }) => {
+  const h = createHarness(onTestFinished);
+  h.dispatch("keydown", KEY.IME_CANCEL);
+  h.dispatch("keyup", KEY.IME_CANCEL);
+  vi.advanceTimersByTime(delay);
+  h.dispatch("keydown", KEY.BACK);
+  expect(h.close).not.toHaveBeenCalled();
+  h.dispatch("keyup", KEY.BACK);
+  expect(h.close).toHaveBeenCalledTimes(closes ? 1 : 0);
+  expect(h.home).not.toHaveBeenCalled();
+});
+
 test("spaced short presses only step back", ({ onTestFinished }) => {
   const h = createHarness(onTestFinished);
   for (let press = 1; press <= 3; press++) {

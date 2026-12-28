@@ -2,6 +2,7 @@ import type { LauncherConfig, SettingsBridge } from "../contracts/launcher";
 import type { InputScope } from "../contracts/remoteInput";
 
 const DOUBLE_BACK_MS = 350;
+const BACK_AFTER_IME_MS = 500;
 
 interface Options {
   readonly document: Document;
@@ -18,7 +19,7 @@ interface Options {
 export const bindSettingsBackHold = ({ document, holdMs, keys, scopes, settings }: Options) => {
   const window = document.defaultView;
   let secondTap = false;
-  let firstBackDown: number | undefined;
+  let secondTapDeadline: number | undefined;
   let heldCode: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const isSettingsOnTop = () => scopes.find((scope) => scope.getPath().length > 0) === settings.inputScope;
@@ -29,7 +30,7 @@ export const bindSettingsBackHold = ({ document, holdMs, keys, scopes, settings 
   };
   const cancel = () => {
     release();
-    firstBackDown = undefined;
+    secondTapDeadline = undefined;
   };
   const stops = scopes.map((scope) =>
     scope.subscribe(() => {
@@ -46,7 +47,7 @@ export const bindSettingsBackHold = ({ document, holdMs, keys, scopes, settings 
     // Count the cancellation as a first tap only, without arming a hold.
     if (keyCode === keys.IME_CANCEL && !repeat && isSettingsOnTop()) {
       release();
-      firstBackDown = performance.now();
+      secondTapDeadline = performance.now() + BACK_AFTER_IME_MS;
       return;
     }
     if (repeat || isComposing || (keyCode !== keys.BACK && keyCode !== keys.ESC) || !isSettingsOnTop()) {
@@ -55,8 +56,8 @@ export const bindSettingsBackHold = ({ document, holdMs, keys, scopes, settings 
     }
     release();
     const now = performance.now();
-    secondTap = keyCode === keys.BACK && firstBackDown !== undefined && now - firstBackDown <= DOUBLE_BACK_MS;
-    firstBackDown = keyCode === keys.BACK ? now : undefined;
+    secondTap = keyCode === keys.BACK && secondTapDeadline !== undefined && now <= secondTapDeadline;
+    secondTapDeadline = keyCode === keys.BACK ? now + DOUBLE_BACK_MS : undefined;
     heldCode = keyCode;
     timer = setTimeout(() => {
       if (isSettingsOnTop()) {
