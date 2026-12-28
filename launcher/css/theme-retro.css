@@ -249,8 +249,9 @@ body[data-theme="retro"] [data-app-store-part="subtitle"] {
   --muted: #c9b59c;
 }
 
-/* Tajawal runs wide in bold, which cuts the date and leaves the city no room. */
-body[data-theme="retro"]:lang(ar) {
+/* Arabic script runs wide in bold, which cuts the date and leaves the city no room. */
+body[data-theme="retro"]:lang(ar),
+body[data-theme="retro"]:lang(fa) {
   --clock-date-weight: 400;
   --clock-time-weight: 500;
 }
@@ -258,4 +259,10 @@ body[data-theme="retro"]:lang(ar) {
 /* Jost has no Vietnamese letters, so whole words use one font that does. */
 body[data-theme="retro"]:lang(vi) {
   --font-ui: "Manrope", SamsungOne, Arial, sans-serif;
+}
+
+/* Tajawal has no Persian letters or digits, so whole words use one font that does. */
+body[data-theme="retro"]:lang(fa) {
+  --font-ui: "Jost", "Alexandria", SamsungOne, Arial, sans-serif;
+  --clock-digits-font: "Jost", "Alexandria", "SamsungOne", Arial, sans-serif;
 }
