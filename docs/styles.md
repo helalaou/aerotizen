@@ -17,8 +17,9 @@ never changes another.
 A theme's fonts ship with the launcher: `launcher/css/fonts.css` declares them, and
 each family sits in `launcher/fonts/<family>/` next to its licence, `OFL.txt`.
 When a theme's font lacks letters that a language needs, give that language another
-shipped font with `:lang()`, so one font draws whole words. `theme_fonts.spec.cjs`
-checks every language in every theme.
+shipped font with `:lang()`, so one font draws whole words. A language that needs its
+own font in every theme, like Farsi, sets `--font-script` in `base.css`.
+`theme_fonts.spec.cjs` checks every language in every theme.
 On Home, give a surface that moves or changes with the focus a flat colour, or an
 image when it needs a gradient, as Gloss does for its tile sheen: a TV that rasters
 with its CPU draws a CSS gradient again on every frame while its layer animates.

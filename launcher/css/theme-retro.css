@@ -260,9 +260,3 @@ body[data-theme="retro"]:lang(fa) {
 body[data-theme="retro"]:lang(vi) {
   --font-ui: "Manrope", SamsungOne, Arial, sans-serif;
 }
-
-/* Tajawal has no Persian letters or digits, so whole words use one font that does. */
-body[data-theme="retro"]:lang(fa) {
-  --font-ui: "Jost", "Alexandria", SamsungOne, Arial, sans-serif;
-  --clock-digits-font: "Jost", "Alexandria", "SamsungOne", Arial, sans-serif;
-}
