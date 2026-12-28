@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/helalaou/aerotizen/actions/workflows/ci.yml"><img src="https://github.com/helalaou/aerotizen/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/helalaou/aerotizen/releases"><img src="https://img.shields.io/github/v/release/helalaou/aerotizen?filter=launcher-v*&amp;label=release" alt="Latest launcher version" /></a>
-  <a href="https://github.com/helalaou/aerotizen/graphs/contributors"><img src="https://img.shields.io/github/contributors/helalaou/aerotizen" alt="Number of contributors" /></a>
+  <a href="https://github.com/helalaou/aerotizen/graphs/contributors"><img src="https://img.shields.io/badge/contributors-32-brightgreen" alt="Number of contributors" /></a>
   <a href="https://github.com/helalaou/aerotizen/stargazers"><img src="https://img.shields.io/github/stars/helalaou/aerotizen?style=flat" alt="Number of stars" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
 </p>

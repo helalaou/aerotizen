@@ -91,6 +91,13 @@ def test_update_replaces_only_the_marked_block_and_wraps_rows():
     assert 'alt="user8"' in new
 
 
+def test_badge_counts_everyone_listed():
+    badge = "https://img.shields.io/badge/contributors-{}-brightgreen"
+    new = uc.update(f"{badge.format(1)}\n{uc.START}{uc.END}", ["first", "second"])
+    assert new.startswith(badge.format(len(uc.MAINTAINERS) + 2) + "\n")
+    assert len(uc.listed(new)) == len(uc.MAINTAINERS) + 2
+
+
 def test_update_requires_markers():
     with pytest.raises(SystemExit):
         uc.update("no markers here", ["helalaou"])
@@ -99,3 +106,4 @@ def test_update_requires_markers():
 def test_readme_has_markers():
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
     assert uc.START in readme and uc.END in readme
+    assert f"/badge/contributors-{len(uc.listed(readme))}-" in readme

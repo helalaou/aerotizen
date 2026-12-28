@@ -1,4 +1,4 @@
-"""Regenerate the maintainer and contributor avatars in README.md.
+"""Regenerate the maintainer and contributor avatars, and their count badge, in README.md.
 
   python3 tools/update_contributors.py [OWNER/REPO]
 
@@ -16,6 +16,7 @@ import urllib.request
 from pathlib import Path
 
 README = Path(__file__).resolve().parent.parent / "README.md"
+BADGE = re.compile(r"(img\.shields\.io/badge/contributors-)\d+")
 START, END = "<!-- contributors:start -->", "<!-- contributors:end -->"
 MAINTAINERS = ("helalaou", "metacurb", "DmzTheo", "motorgrid-ita")
 MAINTAINERS_TEXT = "They manage issues, work on branches in this repo, and review and merge pull requests."
@@ -156,7 +157,9 @@ def update(text, logins):
     pattern = re.compile(re.escape(START) + ".*?" + re.escape(END), re.S)
     if not pattern.search(text):
         raise SystemExit(f"README.md has no {START} … {END} block")
-    return pattern.sub(lambda _: render(logins), text)
+    text = pattern.sub(lambda _: render(logins), text)
+    # The stock shields.io counter leaves out co-authors, so the badge holds this list's own count.
+    return BADGE.sub(rf"\g<1>{len(MAINTAINERS) + len(logins)}", text)
 
 
 def listed(text):
