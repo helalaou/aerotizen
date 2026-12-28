@@ -399,6 +399,8 @@
   "appearance.performanceHint": "关闭背景动画和界面过渡效果，让操作更流畅。",
   "appearance.automaticReturn": "自动返回 {{appName}}",
   "appearance.automaticReturnHint": "如果 {{appName}} 遮挡了 AirPlay 或浏览器，请关闭此选项。关闭后，主页键可能会打开 {{samsung}} 主页。",
+  "appearance.legacyHomeOverlay": "在旧款电视上按主页键返回（实验性）",
+  "appearance.legacyHomeOverlayHint": "如果按主页键会在应用上方打开{{samsung}}菜单栏，请使用此选项。仅适用于从 {{appName}} 打开的部分应用。",
   "common.cancel": "取消",
   "weather.homeDisplay": "主页天气",
   "weather.showLocationName": "显示位置名称",

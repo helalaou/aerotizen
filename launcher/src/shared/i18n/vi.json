@@ -399,6 +399,8 @@
   "appearance.performanceHint": "Tắt hình nền động và hiệu ứng chuyển cảnh để điều hướng mượt hơn.",
   "appearance.automaticReturn": "Tự động quay lại {{appName}}",
   "appearance.automaticReturnHint": "Tắt nếu {{appName}} che AirPlay hoặc trình duyệt. Khi đó, nút Home có thể mở {{samsung}} Home.",
+  "appearance.legacyHomeOverlay": "Quay lại bằng nút Home trên TV cũ (thử nghiệm)",
+  "appearance.legacyHomeOverlayHint": "Bật nếu nút Home mở thanh {{samsung}} ở trên ứng dụng. Hoạt động với một số ứng dụng mở từ {{appName}}.",
   "common.cancel": "Hủy",
   "weather.homeDisplay": "Thời tiết trên Trang chủ",
   "weather.showLocationName": "Hiện tên vị trí",

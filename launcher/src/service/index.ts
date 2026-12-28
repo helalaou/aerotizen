@@ -9,12 +9,17 @@ import type artFactory from "./createArtMode";
 import type { ArtModeStatus } from "./createArtMode";
 import type modeFactory from "./createHomeMode";
 import type { HomePreference } from "./createHomeMode";
+import { createHomeOverlayDetector } from "./createHomeOverlayDetector";
 import type ipControlFactory from "./createIpControl";
 import type { IpControlServiceHost } from "./createIpControl";
 import type storeFactory from "./openHomeStore";
 import {
+  HOME_OVERLAY_QUERY_NAME,
+  HOME_OVERLAY_QUERY_VALUE,
   LAUNCHER_APP_ID,
+  legacyHomePlatform,
   LOOPBACK_HOST,
+  PLATFORM_VERSION_CAPABILITY,
   SAMSUNG_API_PORT,
   SAMSUNG_APPLICATIONS_PATH,
   SAMSUNG_INFO_PATH,
@@ -75,6 +80,7 @@ interface WatcherState {
   watchedHiddenSince: number;
   watchedRan?: boolean;
   watchedStoppedSince?: number;
+  watchHomeOverlay: boolean;
 }
 
 interface ServiceDiagnostics {
@@ -96,6 +102,7 @@ declare const tizen: DiagnosticsStorageHost &
     readonly application: {
       launch(id: string, ready: () => void, failed: (error?: { message?: string } | null) => void): void;
     };
+    readonly systeminfo?: { getCapability(key: string): string };
   };
 declare const require: {
   (name: "fs"): typeof import("fs");
@@ -197,6 +204,9 @@ const WATCH_COVER_GRACE_MS = 10000; // an app the launcher opened may take this 
 const INVENTORY_SCAN_INTERVAL_MS = 5000; // same pace as the visible snapshot: other apps while one is unseen
 const BOOT_DELAY_MS = 3000;
 const BOOT_FALLBACK_MS = 15000; // launch anyway if the TV type is still unknown
+const BOOT_RETRY_DELAY_MS = 8000;
+const BOOT_RETRY_WINDOW_MS = 5000;
+const BOOT_RETRY_REASON = "boot visibility retry";
 const API_REQUEST_TIMEOUT_MS = 1500;
 const MAX_API_REPLY_CHARACTERS = 65536;
 const LAUNCH_COOLDOWN_MS = 2000;
@@ -241,6 +251,7 @@ if (!Object.values) {
 
 let started = false;
 let stopped = false;
+let legacyPlatform: boolean | null = null;
 let server: Server | null = null;
 let interval: ServiceTimer | undefined;
 let capabilityRetry: ServiceTimer | undefined;
@@ -252,6 +263,8 @@ let pending: LaunchCandidate | null = null;
 let bootUntil = 0;
 let bootDone = false;
 let bootHeld = false; // the boot fallback waits for the watched app to leave the screen
+// Kept after the retry to suppress repeated launches until the launcher is seen.
+let bootRecovery: { readonly retryAt: number; finished: boolean } | null = null;
 let bootIdentity: BootIdentity | null = null;
 let sessionStore: HomePreference | null = null;
 let savedSession: WatchSession | null = null; // read from storage, not applied yet
@@ -275,6 +288,7 @@ const state: WatcherState = {
   hiddenSince: 0,
   watchedHiddenSince: 0,
   watchAt: 0,
+  watchHomeOverlay: false,
   lastLaunch: 0,
   last: null,
   epoch: 0,
@@ -295,6 +309,21 @@ let homeMode = createHomeMode(null, updateMode, true);
 let ownsPort = false;
 function watcherEnabled() {
   return !stopped && ownsPort && homeMode.read().mode === "watcher";
+}
+const homeOverlay = createHomeOverlayDetector(() => require("fs"));
+let homeOverlayAvailable: boolean | null = null;
+
+function detectHomeOverlay(now: number) {
+  if (!state.watchHomeOverlay || !state.automaticReturn || !nonFrameTv()) {
+    return false;
+  }
+  const signal = homeOverlay.sample(now);
+  const available = signal !== "unavailable";
+  if (homeOverlayAvailable !== available) {
+    homeOverlayAvailable = available;
+    record("overlay", available ? "Home overlay signals available" : "Home overlay signals unavailable");
+  }
+  return signal === "home";
 }
 
 function record(kind: string, detail: string) {
@@ -325,6 +354,9 @@ function invalidate(reason: string) {
 }
 // Call whenever state.watched changes: what we learned about the previous app doesn't carry over.
 function resetWatchedTiming() {
+  homeOverlay.reset();
+  homeOverlayAvailable = null;
+  state.watchHomeOverlay = false;
   state.watchedHiddenSince = 0;
   state.watchedRan = false;
   state.watchedStoppedSince = 0;
@@ -337,6 +369,7 @@ function resetHiddenTiming() {
   state.watchAt = Date.now();
 }
 function resetTracking() {
+  bootRecovery = null;
   bootHeld = false;
   state.watched = null;
   state.seen = false;
@@ -397,6 +430,7 @@ function resumeSession() {
     state.leaving = saved.leaving;
     state.watched = saved.watched;
     state.seen = saved.seen;
+    state.watchHomeOverlay = legacyPlatform !== false && saved.watchHomeOverlay;
   }
   record("resumed", "service restarted");
   saveSession();
@@ -611,6 +645,7 @@ function standAside(result: AppSnapshot, knownApp?: string | null, visibleOnly =
     return false;
   }
   invalidate("another app is active");
+  bootRecovery = null;
   wakeUntil = 0;
   state.watched = id;
   state.seen = result.visible === id;
@@ -621,6 +656,9 @@ function standAside(result: AppSnapshot, knownApp?: string | null, visibleOnly =
 }
 function isFrame() {
   return state.guard.capability === "frame";
+}
+function nonFrameTv() {
+  return state.guard.capability === "non-frame" || state.guard.capability === "not-advertised";
 }
 function hiddenGrace() {
   return isFrame() ? FRAME_HIDDEN_GRACE_MS : HIDDEN_GRACE_MS;
@@ -634,11 +672,25 @@ function launchNow(why: string) {
   }
   commitLaunch(why);
 }
+function readLegacyHomePlatform() {
+  try {
+    const version = parseFloat(tizen.systeminfo?.getCapability(PLATFORM_VERSION_CAPABILITY) || "");
+    return isFinite(version) ? legacyHomePlatform(version) : null;
+  } catch {
+    return null;
+  }
+}
 function commitLaunch(why: string) {
-  state.lastLaunch = Date.now();
+  const launchedAt = Date.now();
+  const launchEpoch = state.epoch;
+  state.lastLaunch = launchedAt;
+  if (why !== BOOT_RETRY_REASON) {
+    bootRecovery = null;
+  }
   bootHeld = false;
   wakeUntil = 0;
   state.watched = null;
+  resetWatchedTiming();
   state.seen = false;
   state.guard.lastBlocked = null;
   state.guard.launchCalls += 1;
@@ -649,6 +701,17 @@ function commitLaunch(why: string) {
       SELF,
       function () {
         state.last = "relaunched: " + why;
+        if (
+          why === "boot" &&
+          nonFrameTv() &&
+          legacyPlatform === true &&
+          watcherEnabled() &&
+          state.epoch === launchEpoch &&
+          state.lastLaunch === launchedAt &&
+          state.selfVisible !== true
+        ) {
+          bootRecovery = { retryAt: launchedAt + BOOT_RETRY_DELAY_MS, finished: false };
+        }
       },
       function (e?: { message?: string } | null) {
         state.last = "relaunch failed: " + (e && e.message);
@@ -691,7 +754,7 @@ function permitted() {
     block("Native Home or handoff mode");
     return false;
   }
-  if (state.guard.capability === "non-frame" || state.guard.capability === "not-advertised") {
+  if (nonFrameTv()) {
     return true;
   }
   if (state.guard.capability !== "frame") {
@@ -708,7 +771,7 @@ function permitted() {
   return true;
 }
 function freshOff(cb: (value: ArtModeStatus) => void) {
-  if (state.guard.capability === "non-frame" || state.guard.capability === "not-advertised") {
+  if (nonFrameTv()) {
     cb("off");
     return;
   }
@@ -821,6 +884,7 @@ function noticeWake(sinceLastTick: number) {
       return;
     }
     if (power === "standby" || power === "off") {
+      bootRecovery = null;
       slept = true;
       wakeUntil = 0;
       saveSession();
@@ -894,6 +958,9 @@ function tick() {
   state.heartbeats += 1;
   const sinceLastTick = lastTickAt ? Date.now() - lastTickAt : 0;
   lastTickAt = Date.now();
+  if (sinceLastTick > SUSPEND_GAP_MS) {
+    bootRecovery = null;
+  }
   if (!state.automaticReturn && watcherEnabled()) {
     noticeWake(sinceLastTick);
   }
@@ -947,11 +1014,16 @@ function tick() {
   }
   appStatus(SELF, function (me) {
     if (!valid() || !me) {
+      if (valid()) {
+        homeOverlay.reset();
+      }
       done();
       return;
     }
     const now = Date.now();
     if (me.visible) {
+      bootRecovery = null;
+      homeOverlay.reset();
       state.selfVisible = true;
       state.hiddenSince = 0;
       wakeUntil = 0;
@@ -991,6 +1063,9 @@ function tick() {
       const id = state.watched;
       appStatus(id, function (watched) {
         if (!valid() || state.watched !== id || !watched) {
+          if (valid() && state.watched === id) {
+            homeOverlay.reset();
+          }
           done();
           return;
         }
@@ -999,7 +1074,11 @@ function tick() {
           wakeUntil = 0;
           state.watchedHiddenSince = 0;
           saveSession();
+          if (!settling && detectHomeOverlay(now)) {
+            launchSelf("Home overlay detected");
+          }
         } else if (state.seen) {
+          homeOverlay.reset();
           if (!state.watchedHiddenSince) {
             state.watchedHiddenSince = Date.now();
           }
@@ -1060,6 +1139,41 @@ function tick() {
     }
     if (settling) {
       done();
+      return;
+    }
+    const recovery = bootRecovery;
+    if (recovery) {
+      const expiresAt = recovery.retryAt + BOOT_RETRY_WINDOW_MS;
+      if (now >= expiresAt) {
+        recovery.finished = true;
+      }
+      if (recovery.finished || now < recovery.retryAt || !state.apps.length) {
+        done();
+        return;
+      }
+      scanBeforeBootFallback(function (result) {
+        if (!valid() || bootRecovery !== recovery) {
+          done();
+          return;
+        }
+        recovery.finished = true;
+        if (!result.complete || standAside(result, null, true)) {
+          done();
+          return;
+        }
+        get(SAMSUNG_INFO_PATH, function (info) {
+          if (!valid() || !nonFrameTv() || object(info?.device)?.PowerState !== "on") {
+            done();
+            return;
+          }
+          appStatus(SELF, function (launcher) {
+            if (valid() && bootRecovery === recovery && Date.now() < expiresAt && launcher && !launcher.visible) {
+              launchNow(BOOT_RETRY_REASON);
+            }
+            done();
+          });
+        });
+      });
       return;
     }
     if (!returnAllowed()) {
@@ -1274,6 +1388,7 @@ export const onStart = () => {
     return;
   }
   started = true;
+  legacyPlatform = readLegacyHomePlatform();
   diagnostics.record("service.start");
   try {
     disposeIpControl = require("./ip-control")(typeof tizen !== "undefined" ? tizen : null, (event, data) =>
@@ -1350,10 +1465,16 @@ export const onStart = () => {
     }
     if (pathname === "/watch" && watcherEnabled()) {
       invalidate("app launch requested");
+      bootRecovery = null;
       state.watched = typeof query.id === "string" ? query.id || null : null;
       state.seen = false;
       state.leaving = false;
       resetWatchedTiming();
+      // The launcher checks its SDK version before sending this option. Some services lack systeminfo.
+      state.watchHomeOverlay =
+        legacyPlatform !== false &&
+        state.automaticReturn &&
+        query[HOME_OVERLAY_QUERY_NAME] === HOME_OVERLAY_QUERY_VALUE;
       state.watchAt = Date.now();
     } else if (pathname === "/apps") {
       invalidate("app inventory changed");

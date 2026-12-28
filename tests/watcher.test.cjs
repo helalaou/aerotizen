@@ -36,6 +36,10 @@ function harness(options = {}) {
   const statuses = new Map([[SELF, { running: true, visible: false }]]);
   let capability = options.capability === undefined ? true : options.capability;
   let powerState = "on";
+  let tone = 1;
+  let bar = 6208;
+  let keyboard = 2664;
+  let overlayReadable = true;
   let artOptions;
   let artValue = "unknown";
   const stored = options.stored || new Map();
@@ -155,9 +159,19 @@ function harness(options = {}) {
     require(name) {
       if (name === "./protocol") return loadTypeScript("launcher/src/service/protocol.ts");
       if (name === "./watchSession") return loadTypeScript("launcher/src/service/watchSession.ts");
+      if (name === "./createHomeOverlayDetector")
+        return loadTypeScript("launcher/src/service/createHomeOverlayDetector.ts");
       if (name === "fs")
         return {
+          statSync(path) {
+            assert.equal(path, "/tmp/keytone");
+            return { mtime: new Date(tone) };
+          },
           readFileSync(path) {
+            if (path === "/sys/kernel/debug/mali0/gpu_memory") {
+              if (!overlayReadable) throw new Error("denied");
+              return "ise-default-tv 123 " + keyboard + "\nDN_sung.tv.csfs 456 " + bar + "\n";
+            }
             assert.equal(path, "/proc/sys/kernel/random/boot_id");
             if (options.boot === null) throw new Error("denied");
             return (options.boot || "boot-1") + "\n";
@@ -210,10 +224,11 @@ function harness(options = {}) {
     clearInterval: (id) => timers.delete(id),
     tizen: {
       preference,
+      systeminfo: { getCapability: () => options.platformVersion ?? "9.0.0" },
       application: {
         launch(id, success) {
           launches.push({ at: clock, id });
-          statuses.set(SELF, { running: true, visible: true });
+          if (!options.launchStaysHidden) statuses.set(SELF, { running: true, visible: true });
           if (success) success();
         },
       },
@@ -315,6 +330,12 @@ function harness(options = {}) {
     },
     setPowerState(value) {
       powerState = value;
+    },
+    setOverlay({ keyPressed = false, barMemory = bar, keyboardMemory = keyboard, readable = overlayReadable }) {
+      if (keyPressed) tone += 1;
+      bar = barMemory;
+      keyboard = keyboardMemory;
+      overlayReadable = readable;
     },
     now: () => clock,
   };
@@ -620,6 +641,135 @@ test("non-Frame TVs return from a watched app without the Frame debounce", () =>
   h.statuses.set("AppA", { running: true, visible: false });
   h.advance(1800);
   assert.equal(h.launches.length, 2);
+});
+
+function watchOverlay(h, query = "&overlay=1") {
+  h.statuses.set("AppA", { running: true, visible: true });
+  h.statuses.set(SELF, { running: true, visible: false });
+  h.control("/apps?ids=AppA");
+  h.control("/watch?id=AppA" + query);
+  h.advance(3000);
+}
+
+test("the opt-in overlay needs a recent key tone and a rising Samsung bar", () => {
+  const h = harness({ capability: false, node4: true, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.advance(4000);
+  watchOverlay(h);
+  h.setOverlay({ keyPressed: true });
+  h.advance(2100);
+  assert.equal(h.launches.length, 1, "a key tone alone cannot return to the launcher");
+  h.setOverlay({ barMemory: 6600 });
+  h.advance(300);
+  assert.equal(h.launches.length, 1, "the old tone cannot confirm the rising bar");
+  h.setOverlay({ keyPressed: true });
+  h.advance(300);
+  assert.equal(h.launches.length, 2, "the tone can arrive after the bar");
+  assert.ok(h.state().guard.history.some((event) => event.detail === "Home overlay detected"));
+  assert.equal(h.state().watchHomeOverlay, false);
+});
+
+test("keyboard input and unavailable overlay data leave the watched app alone", () => {
+  const h = harness({ capability: false, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.advance(4000);
+  watchOverlay(h);
+  h.setOverlay({ keyPressed: true, barMemory: 6600, keyboardMemory: 5900 });
+  h.advance(300);
+  h.setOverlay({ keyboardMemory: 2664 });
+  h.advance(300);
+  assert.equal(h.launches.length, 1);
+  h.setOverlay({ keyPressed: true, barMemory: 7000, readable: false });
+  h.advance(300);
+  assert.ok(h.state().guard.history.some((event) => event.detail === "Home overlay signals unavailable"));
+  h.setOverlay({ readable: true });
+  h.advance(300);
+  assert.equal(h.launches.length, 1, "reading resumes with a fresh baseline");
+});
+
+test("the overlay fallback stays off by default, with Automatic Return off, and on unsupported TVs", () => {
+  for (const [capability, platformVersion, query] of [
+    [false, "5.5.0", ""],
+    [false, "5.5.0", "&overlay=1&return=0"],
+    [true, "5.5.0", "&overlay=1"],
+    [false, "9.0.0", "&overlay=1"],
+  ]) {
+    const h = ready({ capability, platformVersion });
+    h.advance(4000);
+    watchOverlay(h, query);
+    const launches = h.launches.length;
+    h.setOverlay({ keyPressed: true, barMemory: 6600 });
+    h.advance(300);
+    assert.equal(h.launches.length, launches);
+    assert.ok(!h.state().guard.history.some((event) => event.kind === "overlay"));
+  }
+});
+
+test("switching watched apps clears evidence from the previous app", () => {
+  // The launcher's SDK can identify the platform even when the service cannot.
+  const h = harness({ capability: false, platformVersion: "" });
+  h.api.onStart();
+  h.advance(4000);
+  watchOverlay(h);
+  h.setOverlay({ barMemory: 6600 });
+  h.advance(300);
+  h.statuses.set("AppB", { running: true, visible: true });
+  h.control("/watch?id=AppB&overlay=1");
+  h.setOverlay({ keyPressed: true });
+  h.advance(3000);
+  assert.equal(h.launches.length, 1);
+  h.setOverlay({ keyPressed: true });
+  h.advance(300);
+  h.setOverlay({ barMemory: 6900 });
+  h.advance(300);
+  assert.equal(h.launches.length, 2, "the tone can arrive before the bar");
+});
+
+test("a restarted service keeps the overlay opt-in and takes a new baseline", () => {
+  const options = { capability: false, platformVersion: "5.5.0", session: {} };
+  const before = harness(options);
+  before.api.onStart();
+  before.advance(4000);
+  watchOverlay(before);
+  before.api.onExit();
+
+  const after = harness(options);
+  after.statuses.set("AppA", { running: true, visible: true });
+  after.setOverlay({ keyPressed: true, barMemory: 6600 });
+  after.api.onStart();
+  after.advance(3000);
+  assert.equal(after.state().watchHomeOverlay, true);
+  assert.equal(after.launches.length, 0, "existing signals are not treated as a new Home press");
+  after.setOverlay({ keyPressed: true, barMemory: 7000 });
+  after.advance(300);
+  assert.equal(after.launches.length, 1);
+});
+
+test("an accepted boot launch that stays hidden retries only once", () => {
+  const h = harness({ capability: false, launchStaysHidden: true, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.statuses.set("AppA", { running: false, visible: false });
+  h.control("/apps?ids=AppA");
+  h.advance(10999);
+  assert.equal(h.launches.length, 1, "gives the launcher time to appear");
+  h.advance(500);
+  assert.equal(h.launches.length, 2);
+  assert.ok(h.state().guard.history.some((event) => event.detail === "boot visibility retry"));
+  h.advance(20000);
+  assert.equal(h.launches.length, 2);
+});
+
+test("the boot visibility retry leaves a visible app or standby alone", () => {
+  for (const power of ["on", "standby"]) {
+    const h = harness({ capability: false, launchStaysHidden: true, platformVersion: "5.0.0" });
+    h.api.onStart();
+    h.statuses.set("AppA", { running: true, visible: power === "on" });
+    h.control("/apps?ids=AppA");
+    h.advance(4000);
+    h.setPowerState(power);
+    h.advance(20000);
+    assert.equal(h.launches.length, 1);
+  }
 });
 
 // The TV ends the service while an app is open, then starts a new instance of it.

@@ -399,6 +399,8 @@
   "appearance.performanceHint": "انیمیشن پس‌زمینه و جلوه‌های حرکتی را غیرفعال می‌کند تا جابه‌جایی در منوها روان‌تر شود.",
   "appearance.automaticReturn": "بازگشت خودکار به {{appName}}",
   "appearance.automaticReturnHint": "اگر {{appName}} روی AirPlay یا مرورگر ظاهر می‌شود، این گزینه را خاموش کنید. آن‌وقت ممکن است دکمه Home صفحه اصلی {{samsung}} را باز کند.",
+  "appearance.legacyHomeOverlay": "بازگشت با دکمه خانه در تلویزیون‌های قدیمی (آزمایشی)",
+  "appearance.legacyHomeOverlayHint": "اگر دکمه خانه نوار {{samsung}} را روی برنامه باز می‌کند، از این گزینه استفاده کنید. برای برخی برنامه‌هایی که از {{appName}} باز می‌شوند کار می‌کند.",
   "common.cancel": "لغو",
   "weather.homeDisplay": "آب‌وهوا در صفحه اصلی",
   "weather.showLocationName": "نمایش نام مکان",

@@ -23,7 +23,11 @@ const HOME_APP_LAYOUT_OPTIONS = [
   { value: "scroll", labelKey: "appearance.scroll" },
 ] as const;
 
-export const AppearanceSettings = ({ settings, actions }: SettingsSectionProps) => {
+export const AppearanceSettings = ({
+  settings,
+  actions,
+  supportsHomeOverlay,
+}: SettingsSectionProps & { supportsHomeOverlay: boolean }) => {
   const { t } = useTranslation();
   const appArrangement = getHomeLayout(settings.homeLayout).appArrangement;
   return (
@@ -80,6 +84,17 @@ export const AppearanceSettings = ({ settings, actions }: SettingsSectionProps) 
           onChange={actions.setAutomaticReturn}
         />
       </SettingsField>
+      {supportsHomeOverlay && (
+        <SettingsField title={t("appearance.legacyHomeOverlay")} description={t("appearance.legacyHomeOverlayHint")}>
+          <SettingsToggle
+            focusKey="legacy-home-overlay"
+            label={t("appearance.legacyHomeOverlay")}
+            checked={settings.legacyHomeOverlay}
+            disabled={!settings.automaticReturn}
+            onChange={actions.setLegacyHomeOverlay}
+          />
+        </SettingsField>
+      )}
     </>
   );
 };

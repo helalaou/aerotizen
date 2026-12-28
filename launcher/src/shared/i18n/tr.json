@@ -399,6 +399,8 @@
   "appearance.performanceHint": "Daha akıcı gezinme için arka plan animasyonlarını ve arayüz geçişlerini kapatır.",
   "appearance.automaticReturn": "{{appName}}'e otomatik dön",
   "appearance.automaticReturnHint": "{{appName}}, AirPlay'in veya tarayıcınızın önüne geçiyorsa kapatın. Bu durumda ana ekran düğmesi {{samsung}} Ana Ekranını açabilir.",
+  "appearance.legacyHomeOverlay": "Eski TV’lerde Ana Ekran düğmesiyle dön (deneysel)",
+  "appearance.legacyHomeOverlayHint": "Ana Ekran düğmesi bir uygulamanın üzerinde {{samsung}} çubuğunu açarsa kullanın. {{appName}} üzerinden açılan bazı uygulamalarda çalışır.",
   "common.cancel": "İptal",
   "weather.homeDisplay": "Ana ekranda hava durumu",
   "weather.showLocationName": "Konum adını göster",

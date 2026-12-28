@@ -36,8 +36,9 @@ export interface HomeWatcherService {
   reportApps(ids: readonly string[]): void;
   reportStartup(trace: unknown): void;
   request(path: string, done?: (status: HomeWatcherReply) => void, failed?: AppFailure): void;
-  setAutomaticReturn(enabled: boolean): void;
+  setAutomaticReturn(enabled: boolean, legacyHomeOverlay?: boolean): void;
   start(done?: () => void, failed?: AppFailure): void;
+  supportsHomeOverlay(): boolean;
   useSamsungHome(): void;
   watch(id: string, done?: () => void, failed?: AppFailure): void;
 }

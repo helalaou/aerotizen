@@ -76,6 +76,7 @@ export const normalizeSettings = (
       defaults.theme,
     ),
     automaticReturn: boolean(data.automaticReturn, defaults.automaticReturn),
+    legacyHomeOverlay: boolean(data.legacyHomeOverlay, defaults.legacyHomeOverlay),
     performanceMode: boolean(data.performanceMode, defaults.performanceMode),
     homeCardColumns:
       typeof columns === "number" && [3, 4, 5, 6, 7, 8].includes(columns) ? columns : defaults.homeCardColumns,

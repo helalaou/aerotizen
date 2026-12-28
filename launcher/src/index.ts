@@ -105,6 +105,7 @@ const homewatch =
     catalog: appCatalog,
     now: () => Date.now(),
     platform: createHomeWatcherPlatform(window),
+    previewHomeOverlay: import.meta.env.DEV && !runtime.tizen,
     timers: window,
   });
 runtime.homewatch = homewatch;

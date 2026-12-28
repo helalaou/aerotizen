@@ -399,6 +399,8 @@
   "appearance.performanceHint": "Disables background animations and UI transitions for smoother navigation.",
   "appearance.automaticReturn": "Return to {{appName}} automatically",
   "appearance.automaticReturnHint": "Turn off if {{appName}} covers AirPlay or your browser. The Home button may then open {{samsung}} Home.",
+  "appearance.legacyHomeOverlay": "Home return on older TVs (experimental)",
+  "appearance.legacyHomeOverlayHint": "Use if Home opens the {{samsung}} bar over an app. Works with some apps opened from {{appName}}.",
   "common.cancel": "Cancel",
   "weather.homeDisplay": "Home weather",
   "weather.showLocationName": "Show location name",

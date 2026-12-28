@@ -1,6 +1,7 @@
 import type { AppFailure } from "../contracts/apps";
 import type { HomeWatcherPlatform, HomeWatcherReply, HomeWatcherService } from "../contracts/homeWatcher";
 import { AUTOMATIC_RETURN_OFF_QUERY, HOME_WATCHER_PATHS as PATHS } from "../contracts/homeWatcher";
+import { HOME_OVERLAY_QUERY_NAME, HOME_OVERLAY_QUERY_VALUE, legacyHomePlatform } from "../service/protocol";
 import type { AppCatalog } from "../shared/apps/appCatalog";
 
 const REQUEST_TIMEOUT_MS = 1_500;
@@ -14,6 +15,7 @@ const WRT_FIRST_PLATFORM = 10;
 const HOME_CONTROL_PROTOCOL = 1;
 const INVENTORY_QUERY = PATHS.apps + "?ids=";
 const WATCH_QUERY = PATHS.watch + "?id=";
+const HOME_OVERLAY_QUERY = HOME_OVERLAY_QUERY_NAME + "=" + HOME_OVERLAY_QUERY_VALUE;
 const HANDOFF_PATH = /^\/(home|leave|watch)(\?|$)/;
 const START_METHODS = { appControl: "app_control", wrt: "wrt_service" } as const;
 
@@ -32,6 +34,7 @@ interface Dependencies {
   catalog: Pick<AppCatalog, "preloadedStoreId">;
   now(): number;
   platform: HomeWatcherPlatform;
+  previewHomeOverlay?: boolean;
   timers: Pick<Window, "clearTimeout" | "setTimeout">;
 }
 
@@ -57,11 +60,13 @@ export const createHomeWatcherService = ({
   catalog,
   now,
   platform,
+  previewHomeOverlay = false,
   timers,
 }: Dependencies): HomeWatcherService => {
   let disposed = false;
   let leaving = false;
   let automaticReturn = true;
+  let legacyHomeOverlay = false;
   let starting: StartupAttempt | undefined;
   let inventory: string | null = null;
   let transition = 0;
@@ -288,11 +293,14 @@ export const createHomeWatcherService = ({
     poll();
   };
 
+  const supportsHomeOverlay = () => previewHomeOverlay || legacyHomePlatform(platform.platformVersion());
   // Read when a request goes out, so a retried handoff carries the latest choice.
-  const withReturnMode = (path: string) =>
-    automaticReturn || !HANDOFF_PATH.test(path)
-      ? path
-      : path + (path.includes("?") ? "&" : "?") + AUTOMATIC_RETURN_OFF_QUERY;
+  const withReturnMode = (path: string) => {
+    if (!automaticReturn && HANDOFF_PATH.test(path)) {
+      return path + (path.includes("?") ? "&" : "?") + AUTOMATIC_RETURN_OFF_QUERY;
+    }
+    return legacyHomeOverlay && path.startsWith(WATCH_QUERY) ? path + "&" + HOME_OVERLAY_QUERY : path;
+  };
 
   const tell = (
     path: string,
@@ -376,13 +384,16 @@ export const createHomeWatcherService = ({
         failed,
       );
     },
-    setAutomaticReturn(enabled) {
-      if (disposed || enabled === automaticReturn) {
+    setAutomaticReturn(enabled, overlayEnabled = false) {
+      const overlay = overlayEnabled && supportsHomeOverlay();
+      if (disposed || (enabled === automaticReturn && overlay === legacyHomeOverlay)) {
         return;
       }
       automaticReturn = enabled;
+      legacyHomeOverlay = overlay;
       tell(PATHS.home);
     },
+    supportsHomeOverlay,
     reportApps(ids) {
       if (!disposed) {
         inventory = INVENTORY_QUERY + ids.map(encodeURIComponent).join(",");

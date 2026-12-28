@@ -622,6 +622,22 @@ test("handoffs carry the automatic return choice, and changing it tells the serv
   ]);
 });
 
+test("only selected legacy Tizen versions send the enabled overlay option on app handoff", () => {
+  for (const version of ["5.0.0", "5.5.0", "6.0.0", "10.0.0"]) {
+    const h = harness({ version });
+    const supported = version.startsWith("5.");
+    assert.equal(h.A.homewatch.supportsHomeOverlay(), supported);
+    h.A.homewatch.watch("AppA");
+    assert.match(h.requests.at(-1).url, /\/watch\?id=AppA$/);
+    h.A.homewatch.setAutomaticReturn(true, true);
+    h.A.homewatch.watch("AppA");
+    assert.equal(h.requests.at(-1).url.endsWith("&overlay=1"), supported);
+    h.A.homewatch.setAutomaticReturn(false, true);
+    h.A.homewatch.watch("AppA");
+    assert.match(h.requests.at(-1).url, /\/watch\?id=AppA&return=0$/);
+  }
+});
+
 test("typed watcher remains idle after readiness and retains request deadlines", () => {
   const h = harness({ version: "10.0" });
   h.A.homewatch.start();

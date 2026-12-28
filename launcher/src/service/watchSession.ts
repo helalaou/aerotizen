@@ -9,6 +9,7 @@ export interface WatchSession {
   // The TV went to standby and hasn't been turned on since.
   readonly slept: boolean;
   readonly watched: string | null;
+  readonly watchHomeOverlay: boolean;
 }
 
 export interface BootIdentity {
@@ -41,6 +42,7 @@ export const encodeSession = (session: WatchSession, boot: BootIdentity) => {
     seen: session.seen,
     slept: session.slept,
     watched: session.watched,
+    watchHomeOverlay: session.watchHomeOverlay,
   });
 };
 
@@ -76,5 +78,6 @@ export const decodeSession = (text: string, boot: BootIdentity): WatchSession | 
     seen: saved.seen,
     slept: saved.slept,
     watched: saved.watched,
+    watchHomeOverlay: saved.watchHomeOverlay === true,
   };
 };

@@ -47,6 +47,7 @@ export const createSettingsServices = (runtime: LauncherRuntime, platform: Launc
     },
     clearHomeFocus: () => runtime.homeScreen?.blur(),
     canLearnIpControlInput: () => runtime.inputs.canLearnIpControlInput(),
+    supportsHomeOverlay: () => runtime.homewatch.supportsHomeOverlay(),
     async learnIpControlInput() {
       const result = await runtime.inputs.learnIpControlInput();
       if (result.status === "added") {

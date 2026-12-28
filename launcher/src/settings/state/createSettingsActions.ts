@@ -86,6 +86,7 @@ export const createSettingsActions = (
     },
     setTheme: (theme) => commit({ theme }),
     setAutomaticReturn: (automaticReturn) => commit({ automaticReturn }),
+    setLegacyHomeOverlay: (legacyHomeOverlay) => commit({ legacyHomeOverlay }),
     setPerformanceMode: (performanceMode) => commit({ performanceMode }, services.applyBackground),
     setWeatherPhoto: (weatherPhoto) => commit({ weatherPhoto }, services.applyBackground),
     setContinueWatching: (continueWatching) => commit({ continueWatching }),

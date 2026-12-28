@@ -197,7 +197,7 @@ function watcherHarness() {
             ? loadTypeScript("launcher/src/service/createHomeMode.ts").default
             : name === "./home-store"
               ? (tz, ready) => ready(null, false)
-              : name === "./protocol" || name === "./watchSession"
+              : name === "./protocol" || name === "./watchSession" || name === "./createHomeOverlayDetector"
                 ? loadTypeScript("launcher/src/service/" + name.slice(2) + ".ts")
                 : require(name),
     module: { exports: {} },

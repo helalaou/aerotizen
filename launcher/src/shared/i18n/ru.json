@@ -399,6 +399,8 @@
   "appearance.performanceHint": "Отключает анимацию фона и переходы интерфейса для более плавной навигации.",
   "appearance.automaticReturn": "Автоматически возвращаться в {{appName}}",
   "appearance.automaticReturnHint": "Отключите, если {{appName}} перекрывает AirPlay или браузер. Кнопка Home тогда может открывать {{samsung}} Home.",
+  "appearance.legacyHomeOverlay": "Возврат кнопкой Home на старых телевизорах (экспериментально)",
+  "appearance.legacyHomeOverlayHint": "Используйте, если Home открывает панель {{samsung}} поверх приложения. Работает в некоторых приложениях, открытых из {{appName}}.",
   "common.cancel": "Отмена",
   "weather.homeDisplay": "Погода на главном экране",
   "weather.showLocationName": "Показывать название места",
