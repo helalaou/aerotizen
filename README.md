@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/helalaou/aerotizen/actions/workflows/ci.yml"><img src="https://github.com/helalaou/aerotizen/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/helalaou/aerotizen/releases"><img src="https://img.shields.io/github/v/release/helalaou/aerotizen?filter=launcher-v*&amp;label=release" alt="Latest launcher version" /></a>
-  <a href="https://github.com/helalaou/aerotizen/graphs/contributors"><img src="https://img.shields.io/github/contributors/helalaou/aerotizen" alt="Number of contributors" /></a>
+  <a href="https://github.com/helalaou/aerotizen/graphs/contributors"><img src="https://img.shields.io/badge/contributors-32-brightgreen" alt="Number of contributors" /></a>
   <a href="https://github.com/helalaou/aerotizen/stargazers"><img src="https://img.shields.io/github/stars/helalaou/aerotizen?style=flat" alt="Number of stars" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
 </p>
@@ -186,34 +186,36 @@ They've had at least one pull request merged. Anyone can become one.
     <td align="center"><a href="https://github.com/sambbaaer"><img src="https://github.com/sambbaaer.png?size=100" width="64" height="64" alt="sambbaaer"><br><sub>sambbaaer</sub></a></td>
     <td align="center"><a href="https://github.com/reyzzprjkt"><img src="https://github.com/reyzzprjkt.png?size=100" width="64" height="64" alt="reyzzprjkt"><br><sub>reyzzprjkt</sub></a></td>
     <td align="center"><a href="https://github.com/inluxc"><img src="https://github.com/inluxc.png?size=100" width="64" height="64" alt="inluxc"><br><sub>inluxc</sub></a></td>
+    <td align="center"><a href="https://github.com/Estavaringo"><img src="https://github.com/Estavaringo.png?size=100" width="64" height="64" alt="Estavaringo"><br><sub>Estavaringo</sub></a></td>
     <td align="center"><a href="https://github.com/Aarpit688"><img src="https://github.com/Aarpit688.png?size=100" width="64" height="64" alt="Aarpit688"><br><sub>Aarpit688</sub></a></td>
     <td align="center"><a href="https://github.com/YueJiang-nj"><img src="https://github.com/YueJiang-nj.png?size=100" width="64" height="64" alt="YueJiang-nj"><br><sub>YueJiang-nj</sub></a></td>
-    <td align="center"><a href="https://github.com/atiehtaheri"><img src="https://github.com/atiehtaheri.png?size=100" width="64" height="64" alt="atiehtaheri"><br><sub>atiehtaheri</sub></a></td>
   </tr>
   <tr>
+    <td align="center"><a href="https://github.com/atiehtaheri"><img src="https://github.com/atiehtaheri.png?size=100" width="64" height="64" alt="atiehtaheri"><br><sub>atiehtaheri</sub></a></td>
     <td align="center"><a href="https://github.com/saelyne"><img src="https://github.com/saelyne.png?size=100" width="64" height="64" alt="saelyne"><br><sub>saelyne</sub></a></td>
     <td align="center"><a href="https://github.com/Fikretsun"><img src="https://github.com/Fikretsun.png?size=100" width="64" height="64" alt="Fikretsun"><br><sub>Fikretsun</sub></a></td>
     <td align="center"><a href="https://github.com/newgame812007-bit"><img src="https://github.com/newgame812007-bit.png?size=100" width="64" height="64" alt="newgame812007-bit"><br><sub>newgame812007-bit</sub></a></td>
     <td align="center"><a href="https://github.com/oflarcade"><img src="https://github.com/oflarcade.png?size=100" width="64" height="64" alt="oflarcade"><br><sub>oflarcade</sub></a></td>
+    <td align="center"><a href="https://github.com/kaz004"><img src="https://github.com/kaz004.png?size=100" width="64" height="64" alt="kaz004"><br><sub>kaz004</sub></a></td>
     <td align="center"><a href="https://github.com/dbdefault"><img src="https://github.com/dbdefault.png?size=100" width="64" height="64" alt="dbdefault"><br><sub>dbdefault</sub></a></td>
-    <td align="center"><a href="https://github.com/gabriel1larocca"><img src="https://github.com/gabriel1larocca.png?size=100" width="64" height="64" alt="gabriel1larocca"><br><sub>gabriel1larocca</sub></a></td>
-    <td align="center"><a href="https://github.com/cheack"><img src="https://github.com/cheack.png?size=100" width="64" height="64" alt="cheack"><br><sub>cheack</sub></a></td>
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/DdotCDotP2015"><img src="https://github.com/DdotCDotP2015.png?size=100" width="64" height="64" alt="DdotCDotP2015"><br><sub>DdotCDotP2015</sub></a></td>
+    <td align="center"><a href="https://github.com/gabriel1larocca"><img src="https://github.com/gabriel1larocca.png?size=100" width="64" height="64" alt="gabriel1larocca"><br><sub>gabriel1larocca</sub></a></td>
+    <td align="center"><a href="https://github.com/cheack"><img src="https://github.com/cheack.png?size=100" width="64" height="64" alt="cheack"><br><sub>cheack</sub></a></td>
     <td align="center"><a href="https://github.com/jamesmcnicholas"><img src="https://github.com/jamesmcnicholas.png?size=100" width="64" height="64" alt="jamesmcnicholas"><br><sub>jamesmcnicholas</sub></a></td>
     <td align="center"><a href="https://github.com/abaza7"><img src="https://github.com/abaza7.png?size=100" width="64" height="64" alt="abaza7"><br><sub>abaza7</sub></a></td>
     <td align="center"><a href="https://github.com/jaydeep-pipaliya"><img src="https://github.com/jaydeep-pipaliya.png?size=100" width="64" height="64" alt="jaydeep-pipaliya"><br><sub>jaydeep-pipaliya</sub></a></td>
+    <td align="center"><a href="https://github.com/nirhau"><img src="https://github.com/nirhau.png?size=100" width="64" height="64" alt="nirhau"><br><sub>nirhau</sub></a></td>
+  </tr>
+  <tr>
     <td align="center"><a href="https://github.com/cvvspb"><img src="https://github.com/cvvspb.png?size=100" width="64" height="64" alt="cvvspb"><br><sub>cvvspb</sub></a></td>
     <td align="center"><a href="https://github.com/sailingrotevista"><img src="https://github.com/sailingrotevista.png?size=100" width="64" height="64" alt="sailingrotevista"><br><sub>sailingrotevista</sub></a></td>
     <td align="center"><a href="https://github.com/tjmcleod8"><img src="https://github.com/tjmcleod8.png?size=100" width="64" height="64" alt="tjmcleod8"><br><sub>tjmcleod8</sub></a></td>
-  </tr>
-  <tr>
     <td align="center"><a href="https://github.com/twomore"><img src="https://github.com/twomore.png?size=100" width="64" height="64" alt="twomore"><br><sub>twomore</sub></a></td>
-    <td align="center"><a href="https://github.com/Estavaringo"><img src="https://github.com/Estavaringo.png?size=100" width="64" height="64" alt="Estavaringo"><br><sub>Estavaringo</sub></a></td>
-    <td align="center"><a href="https://github.com/kaz004"><img src="https://github.com/kaz004.png?size=100" width="64" height="64" alt="kaz004"><br><sub>kaz004</sub></a></td>
     <td align="center"><a href="https://github.com/minecraft8472025"><img src="https://github.com/minecraft8472025.png?size=100" width="64" height="64" alt="minecraft8472025"><br><sub>minecraft8472025</sub></a></td>
     <td align="center"><a href="https://github.com/Gomes343"><img src="https://github.com/Gomes343.png?size=100" width="64" height="64" alt="Gomes343"><br><sub>Gomes343</sub></a></td>
+    <td align="center"><a href="https://github.com/kshatriya-abhay"><img src="https://github.com/kshatriya-abhay.png?size=100" width="64" height="64" alt="kshatriya-abhay"><br><sub>kshatriya-abhay</sub></a></td>
   </tr>
 </table>
 

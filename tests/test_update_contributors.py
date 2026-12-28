@@ -13,8 +13,53 @@ spec.loader.exec_module(uc)
 def test_contributors_are_ordered_by_lines_changed_without_maintainers(monkeypatch):
     pulls = [("small", 5), ("helalaou", 900), ("Even", 30), ("big", 20), ("big", 25), ("also", 30)]
     monkeypatch.setattr(uc, "merged_pull_lines", lambda repo: pulls)
-    monkeypatch.setattr(uc, "CREDITED", (("helped", 40), ("small", 1)))
-    assert uc.contributors("helalaou/aerotizen") == ["big", "helped", "also", "Even", "small"]
+    assert uc.contributors("helalaou/aerotizen") == ["big", "also", "Even", "small"]
+
+
+def authors(*people):
+    nodes = [{"email": email, "user": login and {"login": login}} for login, email in people]
+    return {"authors": {"nodes": nodes}}
+
+
+def test_co_authors_count_with_the_lines_of_their_own_commits(monkeypatch):
+    helper = ("helper", "1+helper@users.noreply.github.com")
+    owner = ("helalaou", "owner@example.com")
+    pull = {
+        "number": 7,
+        "additions": 90,
+        "deletions": 10,
+        "author": {"login": "helalaou", "__typename": "User"},
+        "mergeCommit": authors(
+            owner,
+            helper,
+            ("thanked", "thanked@example.com"),
+            ("some-app[bot]", "2+some-app[bot]@users.noreply.github.com"),
+            ("tool", "noreply@example.com"),
+            (None, "unknown@example.com"),
+        ),
+    }
+    release = {
+        "number": 8,
+        "additions": 5,
+        "deletions": 0,
+        "author": {"login": "some-app", "__typename": "Bot"},
+        "mergeCommit": None,
+    }
+    commits = [
+        {"additions": 60, "deletions": 0, "parents": {"totalCount": 1}, **authors(owner)},
+        {"additions": 20, "deletions": 5, "parents": {"totalCount": 1}, **authors(owner, helper)},
+        {"additions": 500, "deletions": 0, "parents": {"totalCount": 2}, **authors(helper)},
+    ]
+
+    def query(repo, text, **variables):
+        if text == uc.PULLS:
+            page = {"hasNextPage": False, "endCursor": None}
+            return {"pullRequests": {"pageInfo": page, "nodes": [pull, release]}}
+        assert variables == {"number": 7}
+        return {"pullRequest": {"commits": {"nodes": [{"commit": commit} for commit in commits]}}}
+
+    monkeypatch.setattr(uc, "query", query)
+    assert uc.merged_pull_lines("helalaou/aerotizen") == [("helalaou", 100), ("helper", 25), ("thanked", 0)]
 
 
 def test_readme_changes_only_when_the_people_do(monkeypatch, tmp_path):
@@ -46,6 +91,13 @@ def test_update_replaces_only_the_marked_block_and_wraps_rows():
     assert 'alt="user8"' in new
 
 
+def test_badge_counts_everyone_listed():
+    badge = "https://img.shields.io/badge/contributors-{}-brightgreen"
+    new = uc.update(f"{badge.format(1)}\n{uc.START}{uc.END}", ["first", "second"])
+    assert new.startswith(badge.format(len(uc.MAINTAINERS) + 2) + "\n")
+    assert len(uc.listed(new)) == len(uc.MAINTAINERS) + 2
+
+
 def test_update_requires_markers():
     with pytest.raises(SystemExit):
         uc.update("no markers here", ["helalaou"])
@@ -54,3 +106,4 @@ def test_update_requires_markers():
 def test_readme_has_markers():
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
     assert uc.START in readme and uc.END in readme
+    assert f"/badge/contributors-{len(uc.listed(readme))}-" in readme

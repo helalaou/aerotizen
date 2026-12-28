@@ -6,8 +6,12 @@ Use **Home** for favourites and **All apps** for the installed apps. Hold **OK**
 on a tile to move it or add it to or remove it from Home. aerotizen uses artwork
 from the TV. If artwork is unavailable, the tile shows the app icon and name.
 
-| All apps | Settings |
-| --- | --- |
+In **Settings**, press **Back** once to go back one step. To close Settings
+from a nested screen, tap **Back** twice quickly on the remote. Avoid holding
+the button on TVs that use a long press to exit aerotizen.
+
+| All apps                                   | Settings                                                        |
+| ------------------------------------------ | --------------------------------------------------------------- |
 | ![All apps grid](screenshots/all-apps.png) | ![Settings drawer open to Appearance](screenshots/settings.png) |
 
 These browser previews use sample data.

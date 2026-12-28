@@ -128,6 +128,15 @@ Closing, hiding or replacing a scope cancels its pending input; releases never m
 to the newly exposed screen. Activation subscriptions cancel pending input before
 another key event, including Home's long-press timer.
 
+`bindSettingsBackHold` can close Settings only if the launcher receives a Back keydown
+and the key stays down for the shared long-press time. Some TVs send a short press
+on release or exit the app without delivering the hold.
+Two separate remote Back presses within 350 ms close Settings on the second release.
+If the TV consumes the first Back to dismiss its keyboard, IME_CANCEL allows 500 ms for the next Back press to account for keyboard dismissal latency.
+Keyboard Escape keeps its normal step-by-step behaviour on repeated presses.
+The listener is bound before the launcher keys and acts only while Settings is the front screen, because the
+first Back can replace the scope that received the press.
+
 `createLauncherInputScopes` adapts Fireplace and input playback, then receives the
 Settings and Home input scopes in that priority order. Screen-owned scopes keep
 existing commands while controls adopt scoped actions. Services retain device calls
