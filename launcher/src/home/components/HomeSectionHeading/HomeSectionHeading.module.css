@@ -1,5 +1,5 @@
 .heading {
-  font-family: var(--font-ui, "SamsungOne", "Roboto", Arial, sans-serif);
+  font-family: var(--font-script, none), var(--font-ui, "SamsungOne", "Roboto", Arial, sans-serif);
   font-size: 21px;
   font-weight: var(--home-section-heading-weight, 500);
   letter-spacing: var(--home-section-heading-tracking, 2.5px);

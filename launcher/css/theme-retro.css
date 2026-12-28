@@ -249,8 +249,9 @@ body[data-theme="retro"] [data-app-store-part="subtitle"] {
   --muted: #c9b59c;
 }
 
-/* Tajawal runs wide in bold, which cuts the date and leaves the city no room. */
-body[data-theme="retro"]:lang(ar) {
+/* Arabic script runs wide in bold, which cuts the date and leaves the city no room. */
+body[data-theme="retro"]:lang(ar),
+body[data-theme="retro"]:lang(fa) {
   --clock-date-weight: 400;
   --clock-time-weight: 500;
 }
