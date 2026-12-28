@@ -61,3 +61,26 @@ for (const theme of ["gloss", "amethyst", "mint", "halo", "pop", "frost", "retro
     expect(mixed).toEqual({});
   });
 }
+
+test("Farsi uses its own font in every theme and keeps the theme's font for other words", async ({ page }) => {
+  await page.route("https://**/*", (route) => route.fulfill({ json: {} }));
+  await page.route("http://127.0.0.1:47790/**", (route) => route.fulfill({ body: "{}" }));
+  await page.addInitScript(() => {
+    localStorage.setItem("aerotizen.settings.v1", JSON.stringify({ background: "black", language: "fa" }));
+  });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fa");
+  const fonts = await page.evaluate(() =>
+    ["classic", "glass", "gloss", "amethyst", "mint", "halo", "pop", "frost", "retro"].map((theme) => {
+      document.body.dataset.theme = theme;
+      const farsi = getComputedStyle(document.body).fontFamily;
+      document.documentElement.lang = "en";
+      const english = getComputedStyle(document.body).fontFamily;
+      document.documentElement.lang = "fa";
+      return { farsi, english };
+    }),
+  );
+  for (const { farsi, english } of fonts) {
+    expect(farsi).toBe(english.replace(/^none/, "Vazirmatn"));
+  }
+});
