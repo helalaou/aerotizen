@@ -10,25 +10,25 @@ uc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(uc)
 
 
-def test_contributors_are_ordered_by_first_merged_pr_without_maintainers(monkeypatch):
-    pulls = [
-        ("later", "2026-10-25T00:00:00Z"),
-        ("helalaou", "2026-10-20T00:00:00Z"),
-        ("early", "2026-10-21T00:00:00Z"),
-        ("later", "2026-10-22T00:00:00Z"),
-    ]
-    monkeypatch.setattr(uc, "merged_pull_authors", lambda repo: pulls)
-    monkeypatch.setattr(uc, "CREDITED", ())
-    assert uc.contributors("helalaou/aerotizen") == ["early", "later"]
+def test_contributors_are_ordered_by_lines_changed_without_maintainers(monkeypatch):
+    pulls = [("small", 5), ("helalaou", 900), ("Even", 30), ("big", 20), ("big", 25), ("also", 30)]
+    monkeypatch.setattr(uc, "merged_pull_lines", lambda repo: pulls)
+    monkeypatch.setattr(uc, "CREDITED", (("helped", 40), ("small", 1)))
+    assert uc.contributors("helalaou/aerotizen") == ["big", "helped", "also", "Even", "small"]
 
 
-def test_credited_people_are_listed_once_by_date(monkeypatch):
-    pulls = [("early", "2026-10-21T00:00:00Z"), ("later", "2026-10-23T00:00:00Z")]
-    monkeypatch.setattr(uc, "merged_pull_authors", lambda repo: pulls)
-    monkeypatch.setattr(
-        uc, "CREDITED", (("helped", "2026-10-22T00:00:00Z"), ("later", "2026-10-24T00:00:00Z"))
-    )
-    assert uc.contributors("helalaou/aerotizen") == ["early", "helped", "later"]
+def test_readme_changes_only_when_the_people_do(monkeypatch, tmp_path):
+    readme = tmp_path / "README.md"
+    readme.write_text(uc.update(f"{uc.START}{uc.END}", ["first", "second"]))
+    before = readme.read_text()
+    monkeypatch.setattr(uc, "README", readme)
+    monkeypatch.setattr(uc.sys, "argv", ["update_contributors.py"])
+    monkeypatch.setattr(uc, "contributors", lambda repo: ["second", "first"])
+    uc.main()
+    assert readme.read_text() == before
+    monkeypatch.setattr(uc, "contributors", lambda repo: ["second", "new", "first"])
+    uc.main()
+    assert readme.read_text() == uc.update(before, ["second", "new", "first"])
 
 
 def test_update_replaces_only_the_marked_block_and_wraps_rows():

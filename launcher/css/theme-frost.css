@@ -271,3 +271,8 @@ body[data-theme="frost"] [data-continue-part="overlay"] {
 body[data-theme="frost"]:lang(vi) {
   --font-ui: "Manrope", SamsungOne, Arial, sans-serif;
 }
+
+/* Tajawal has no Persian letters or digits, so whole words use one font that does. */
+body[data-theme="frost"]:lang(fa) {
+  --font-ui: "Jost", "Alexandria", SamsungOne, Arial, sans-serif;
+}

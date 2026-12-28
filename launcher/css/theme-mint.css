@@ -256,3 +256,8 @@ body[data-theme="mint"] [data-input-dock] {
   --input-empty-opacity: 1;
   --input-status-text: #fff;
 }
+
+/* This cut of Noto Sans KR has no Turkish letters, so whole words use one font that does. */
+body[data-theme="mint"]:lang(tr) {
+  --font-ui: "Manrope", SamsungOne, Arial, sans-serif;
+}
