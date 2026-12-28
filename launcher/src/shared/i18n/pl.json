@@ -399,8 +399,6 @@
   "appearance.performanceHint": "Wyłącza animacje tła i przejścia w interfejsie, aby nawigacja była płynniejsza.",
   "appearance.automaticReturn": "Automatycznie wracaj do {{appName}}",
   "appearance.automaticReturnHint": "Wyłącz, jeśli {{appName}} zasłania AirPlay lub przeglądarkę. Przycisk Home może wtedy otwierać {{samsung}} Home.",
-  "appearance.legacyHomeOverlay": "Powrót przyciskiem Home na starszych TV (eksperymentalne)",
-  "appearance.legacyHomeOverlayHint": "Użyj, jeśli Home otwiera pasek {{samsung}} nad aplikacją. Działa w niektórych aplikacjach otwartych z {{appName}}.",
   "common.cancel": "Anuluj",
   "weather.homeDisplay": "Pogoda na ekranie głównym",
   "weather.showLocationName": "Pokaż nazwę lokalizacji",

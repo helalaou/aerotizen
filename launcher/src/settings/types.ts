@@ -61,7 +61,6 @@ export interface SettingsServices {
   previewBackground(preview: BackgroundPreview | null): void;
   readDeviceInfo(done: (info: DeviceInfo) => void): () => void;
   searchLocations(query: string, done: (results: WeatherLocation[] | null) => void): () => void;
-  supportsHomeOverlay(): boolean;
   useSamsungHome(): void;
   weather: Store<WeatherSnapshot>;
 }
@@ -91,7 +90,6 @@ export interface SettingsActions {
   setHomeCardColumns(columns: number): void;
   setHomeLayout(layout: SettingsValues["homeLayout"]): void;
   setInputsHeadingVisible(visible: boolean): void;
-  setLegacyHomeOverlay(enabled: boolean): void;
   setLiveTvVisible(visible: boolean): void;
   setLocation(location: WeatherLocation | null): void;
   setLocationVisible(visible: boolean): void;

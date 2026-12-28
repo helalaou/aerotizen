@@ -643,7 +643,7 @@ test("non-Frame TVs return from a watched app without the Frame debounce", () =>
   assert.equal(h.launches.length, 2);
 });
 
-function watchOverlay(h, query = "&overlay=1") {
+function watchOverlay(h, query = "") {
   h.statuses.set("AppA", { running: true, visible: true });
   h.statuses.set(SELF, { running: true, visible: false });
   h.control("/apps?ids=AppA");
@@ -651,7 +651,7 @@ function watchOverlay(h, query = "&overlay=1") {
   h.advance(3000);
 }
 
-test("the opt-in overlay needs a recent key tone and a rising Samsung bar", () => {
+test("legacy Home detection needs a recent key tone and a rising Samsung bar", () => {
   const h = harness({ capability: false, node4: true, platformVersion: "5.5.0" });
   h.api.onStart();
   h.advance(4000);
@@ -687,11 +687,11 @@ test("keyboard input and unavailable overlay data leave the watched app alone", 
   assert.equal(h.launches.length, 1, "reading resumes with a fresh baseline");
 });
 
-test("the overlay fallback stays off by default, with Automatic Return off, and on unsupported TVs", () => {
+test("the overlay fallback stays off with Automatic Return off and on unsupported TVs", () => {
   for (const [capability, platformVersion, query] of [
-    [false, "5.5.0", ""],
-    [false, "5.5.0", "&overlay=1&return=0"],
-    [true, "5.5.0", "&overlay=1"],
+    [false, "", ""],
+    [false, "5.5.0", "&return=0"],
+    [true, "5.5.0", ""],
     [false, "9.0.0", "&overlay=1"],
   ]) {
     const h = ready({ capability, platformVersion });
@@ -710,7 +710,7 @@ test("switching watched apps clears evidence from the previous app", () => {
   const h = harness({ capability: false, platformVersion: "" });
   h.api.onStart();
   h.advance(4000);
-  watchOverlay(h);
+  watchOverlay(h, "&overlay=1");
   h.setOverlay({ barMemory: 6600 });
   h.advance(300);
   h.statuses.set("AppB", { running: true, visible: true });
@@ -725,7 +725,7 @@ test("switching watched apps clears evidence from the previous app", () => {
   assert.equal(h.launches.length, 2, "the tone can arrive before the bar");
 });
 
-test("a restarted service keeps the overlay opt-in and takes a new baseline", () => {
+test("a restarted service resumes legacy Home detection with a new baseline", () => {
   const options = { capability: false, platformVersion: "5.5.0", session: {} };
   const before = harness(options);
   before.api.onStart();

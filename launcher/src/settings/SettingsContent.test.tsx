@@ -71,7 +71,6 @@ const openSettings = () => {
     },
     clock,
     config: launcherConfig,
-    homewatch: { supportsHomeOverlay: () => false },
     inputs: {
       ...inputs,
       canLearnIpControlInput: () => false,

@@ -399,8 +399,6 @@
   "appearance.performanceHint": "Desactiva las animaciones de fondo y las transiciones para que la navegación sea más fluida.",
   "appearance.automaticReturn": "Volver a {{appName}} automáticamente",
   "appearance.automaticReturnHint": "Desactiva esta opción si {{appName}} tapa AirPlay o el navegador. El botón Inicio podría abrir Inicio de {{samsung}}.",
-  "appearance.legacyHomeOverlay": "Volver con Inicio en televisores antiguos (experimental)",
-  "appearance.legacyHomeOverlayHint": "Úsalo si Inicio abre la barra de {{samsung}} sobre una aplicación. Funciona con algunas aplicaciones abiertas desde {{appName}}.",
   "common.cancel": "Cancelar",
   "weather.homeDisplay": "El tiempo en Inicio",
   "weather.showLocationName": "Mostrar nombre de la ubicación",

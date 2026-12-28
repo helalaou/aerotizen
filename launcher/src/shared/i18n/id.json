@@ -399,8 +399,6 @@
   "appearance.performanceHint": "Menonaktifkan animasi latar belakang dan transisi antarmuka untuk navigasi yang lebih mulus.",
   "appearance.automaticReturn": "Kembali ke {{appName}} secara otomatis",
   "appearance.automaticReturnHint": "Matikan jika {{appName}} menutupi AirPlay atau browser. Tombol Home kemudian mungkin membuka {{samsung}} Home.",
-  "appearance.legacyHomeOverlay": "Kembali dengan Home di TV lama (eksperimental)",
-  "appearance.legacyHomeOverlayHint": "Gunakan jika Home membuka bilah {{samsung}} di atas aplikasi. Berfungsi pada beberapa aplikasi yang dibuka dari {{appName}}.",
   "common.cancel": "Batal",
   "weather.homeDisplay": "Cuaca Beranda",
   "weather.showLocationName": "Tampilkan nama lokasi",

@@ -399,8 +399,6 @@
   "appearance.performanceHint": "बिना अटके इस्तेमाल के लिए बैकग्राउंड एनिमेशन और इंटरफ़ेस ट्रांज़िशन बंद करता है।",
   "appearance.automaticReturn": "अपने आप {{appName}} पर लौटें",
   "appearance.automaticReturnHint": "अगर {{appName}} AirPlay या ब्राउज़र के ऊपर आ जाता है, तो इसे बंद करें। तब होम बटन से {{samsung}} होम खुल सकता है।",
-  "appearance.legacyHomeOverlay": "पुराने टीवी पर Home से वापसी (प्रायोगिक)",
-  "appearance.legacyHomeOverlayHint": "अगर Home दबाने पर ऐप के ऊपर {{samsung}} बार खुलता है, तो इसका उपयोग करें। यह {{appName}} से खोले गए कुछ ऐप में काम करता है।",
   "common.cancel": "रद्द करें",
   "weather.homeDisplay": "होम पर मौसम",
   "weather.showLocationName": "जगह का नाम दिखाएँ",

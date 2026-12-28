@@ -42,7 +42,6 @@ export interface SettingsValues {
   homeLayout: HomeLayoutId;
   inputNames: Record<string, string>;
   language: string;
-  legacyHomeOverlay: boolean;
   numerals: "latn" | "arab";
   performanceMode: boolean;
   showContinueWatchingHeading: boolean;

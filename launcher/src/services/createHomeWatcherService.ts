@@ -34,7 +34,6 @@ interface Dependencies {
   catalog: Pick<AppCatalog, "preloadedStoreId">;
   now(): number;
   platform: HomeWatcherPlatform;
-  previewHomeOverlay?: boolean;
   timers: Pick<Window, "clearTimeout" | "setTimeout">;
 }
 
@@ -60,13 +59,11 @@ export const createHomeWatcherService = ({
   catalog,
   now,
   platform,
-  previewHomeOverlay = false,
   timers,
 }: Dependencies): HomeWatcherService => {
   let disposed = false;
   let leaving = false;
   let automaticReturn = true;
-  let legacyHomeOverlay = false;
   let starting: StartupAttempt | undefined;
   let inventory: string | null = null;
   let transition = 0;
@@ -293,13 +290,15 @@ export const createHomeWatcherService = ({
     poll();
   };
 
-  const supportsHomeOverlay = () => previewHomeOverlay || legacyHomePlatform(platform.platformVersion());
   // Read when a request goes out, so a retried handoff carries the latest choice.
   const withReturnMode = (path: string) => {
     if (!automaticReturn && HANDOFF_PATH.test(path)) {
       return path + (path.includes("?") ? "&" : "?") + AUTOMATIC_RETURN_OFF_QUERY;
     }
-    return legacyHomeOverlay && path.startsWith(WATCH_QUERY) ? path + "&" + HOME_OVERLAY_QUERY : path;
+    // The service can use the launcher's SDK version if its own systeminfo is unavailable.
+    return path.startsWith(WATCH_QUERY) && legacyHomePlatform(platform.platformVersion())
+      ? path + "&" + HOME_OVERLAY_QUERY
+      : path;
   };
 
   const tell = (
@@ -384,18 +383,13 @@ export const createHomeWatcherService = ({
         failed,
       );
     },
-    setAutomaticReturn(enabled, overlayEnabled = false) {
-      if (disposed) {
+    setAutomaticReturn(enabled) {
+      if (disposed || enabled === automaticReturn) {
         return;
       }
-      // Only the next app handoff needs the overlay choice.
-      legacyHomeOverlay = overlayEnabled && supportsHomeOverlay();
-      if (enabled !== automaticReturn) {
-        automaticReturn = enabled;
-        tell(PATHS.home);
-      }
+      automaticReturn = enabled;
+      tell(PATHS.home);
     },
-    supportsHomeOverlay,
     reportApps(ids) {
       if (!disposed) {
         inventory = INVENTORY_QUERY + ids.map(encodeURIComponent).join(",");

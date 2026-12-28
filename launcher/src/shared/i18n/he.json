@@ -399,8 +399,6 @@
   "appearance.performanceHint": "משבית את אנימציות הרקע ואת מעברי הממשק לניווט חלק יותר.",
   "appearance.automaticReturn": "חזרה אוטומטית ל-{{appName}}",
   "appearance.automaticReturnHint": "כבו אם {{appName}} מכסה את AirPlay או את הדפדפן. ייתכן שלחצן Home יפתח אז את מסך הבית של {{samsung}}.",
-  "appearance.legacyHomeOverlay": "חזרה עם כפתור הבית בטלוויזיות ישנות (ניסיוני)",
-  "appearance.legacyHomeOverlayHint": "השתמשו באפשרות אם כפתור הבית מציג את סרגל {{samsung}} מעל יישום. פועל בחלק מהיישומים שנפתחו דרך {{appName}}.",
   "common.cancel": "ביטול",
   "weather.homeDisplay": "מזג אוויר במסך הבית",
   "weather.showLocationName": "הצגת שם המיקום",

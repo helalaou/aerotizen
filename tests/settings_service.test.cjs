@@ -60,15 +60,6 @@ test("the current key wins without reading older storage; derived and unknown fi
   assert.equal("unrelated" in saved, false);
 });
 
-test("legacy Home return defaults on and preserves an explicit opt-out", () => {
-  const h = harness({ "aerotizen.settings.v1": JSON.stringify({ background: "snow" }) });
-  h.service.load();
-  assert.equal(h.service.getSnapshot().legacyHomeOverlay, true);
-  h.service.update({ legacyHomeOverlay: false });
-  h.service.load();
-  assert.equal(h.service.getSnapshot().legacyHomeOverlay, false);
-});
-
 test("old storage keys are ignored when the current key is missing", () => {
   const h = harness(
     Object.fromEntries(

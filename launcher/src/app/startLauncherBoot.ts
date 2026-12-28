@@ -83,10 +83,7 @@ export const startLauncherBoot = (host: BootHost, runtime: BootRuntime, startup:
     weather.start();
     inputs.start();
     homewatch.start();
-    const syncAutomaticReturn = () => {
-      const { automaticReturn, legacyHomeOverlay } = settings.getSnapshot();
-      homewatch.setAutomaticReturn(automaticReturn, legacyHomeOverlay);
-    };
+    const syncAutomaticReturn = () => homewatch.setAutomaticReturn(settings.getSnapshot().automaticReturn);
     syncAutomaticReturn();
     unsubscribeSettings = settings.subscribe(syncAutomaticReturn);
     startupReportTimer = host.setTimeout(() => {

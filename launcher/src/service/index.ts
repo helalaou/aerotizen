@@ -1470,11 +1470,9 @@ export const onStart = () => {
       state.seen = false;
       state.leaving = false;
       resetWatchedTiming();
-      // The launcher checks its SDK version before sending this option. Some services lack systeminfo.
+      // Use the launcher's platform hint only when the service cannot read its own SDK version.
       state.watchHomeOverlay =
-        legacyPlatform !== false &&
-        state.automaticReturn &&
-        query[HOME_OVERLAY_QUERY_NAME] === HOME_OVERLAY_QUERY_VALUE;
+        state.automaticReturn && (legacyPlatform ?? query[HOME_OVERLAY_QUERY_NAME] === HOME_OVERLAY_QUERY_VALUE);
       state.watchAt = Date.now();
     } else if (pathname === "/apps") {
       invalidate("app inventory changed");

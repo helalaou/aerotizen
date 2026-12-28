@@ -399,8 +399,6 @@
   "appearance.performanceHint": "Désactive les animations de fond et les transitions de l’interface pour une navigation plus fluide.",
   "appearance.automaticReturn": "Revenir automatiquement à {{appName}}",
   "appearance.automaticReturnHint": "À désactiver si {{appName}} recouvre AirPlay ou le navigateur. La touche Home peut alors ouvrir {{samsung}} Home.",
-  "appearance.legacyHomeOverlay": "Retour avec Accueil sur les anciens téléviseurs (expérimental)",
-  "appearance.legacyHomeOverlayHint": "À utiliser si Accueil affiche la barre {{samsung}} par-dessus une app. Fonctionne avec certaines apps ouvertes depuis {{appName}}.",
   "common.cancel": "Annuler",
   "weather.homeDisplay": "Météo sur l’accueil",
   "weather.showLocationName": "Afficher le lieu",

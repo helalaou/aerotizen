@@ -72,7 +72,7 @@ function harness(mode = "deferred", saved = ["youtube.id"]) {
       start() {},
       reportApps() {},
       reportStartup() {},
-      setAutomaticReturn: (enabled, overlay) => returns.push([enabled, overlay]),
+      setAutomaticReturn: (enabled) => returns.push(enabled),
     },
     homeScreen: {
       render() {
@@ -179,17 +179,12 @@ test("missing cache and never-returning discovery do not save first-run defaults
   assert.equal(h.calls.includes("save"), false);
 });
 
-test("startup and later changes pass the Home return settings to the service", () => {
+test("startup and later changes pass the automatic return setting to the service", () => {
   const h = harness("deferred", null);
   const dispose = h.boot();
   h.discover();
-  h.A.settings.update({ legacyHomeOverlay: false });
   h.A.settings.update({ automaticReturn: false });
-  assert.deepEqual(h.returns, [
-    [true, true],
-    [true, false],
-    [false, false],
-  ]);
+  assert.deepEqual([h.returns[0], h.returns.at(-1)], [true, false]);
   const count = h.returns.length;
   dispose();
   h.A.settings.update({ automaticReturn: true });

@@ -64,13 +64,7 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
             homeLayout: settings.homeLayout,
           }}
           panes={{
-            appearance: (
-              <AppearanceSettings
-                settings={settings}
-                actions={actions}
-                supportsHomeOverlay={services.supportsHomeOverlay()}
-              />
-            ),
+            appearance: <AppearanceSettings settings={settings} actions={actions} />,
             apps: (
               <>
                 {homeApps}
