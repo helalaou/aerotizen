@@ -5,6 +5,7 @@ import en from "./en.json";
 import enGB from "./en-GB.json";
 import es419 from "./es-419.json";
 import esES from "./es-ES.json";
+import fa from "./fa.json";
 import fr from "./fr.json";
 import gsw from "./gsw.json";
 import he from "./he.json";
@@ -28,6 +29,7 @@ const english = { name: "English (US)", messages: en };
 const britishEnglish = { name: "English (UK)", messages: enGB };
 const europeanSpanish = { name: "Español (España)", messages: esES };
 const latinAmericanSpanish = { name: "Español (Latinoamérica)", messages: es419 };
+const farsi = { name: "فارسی", messages: fa, direction: "rtl" as const };
 const french = { name: "Français", messages: fr };
 const swissGerman = { name: "Schwiizerdütsch", messages: gsw };
 const hebrew = { name: "עברית", messages: he, direction: "rtl" as const };
@@ -52,6 +54,7 @@ export const catalogues: Readonly<
   "en-GB": britishEnglish,
   "es-ES": europeanSpanish,
   "es-419": latinAmericanSpanish,
+  fa: farsi,
   fr: french,
   gsw: swissGerman,
   he: hebrew,
