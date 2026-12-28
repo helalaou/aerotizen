@@ -257,7 +257,8 @@ body[data-theme="mint"] [data-input-dock] {
   --input-status-text: #fff;
 }
 
-/* This cut of Noto Sans KR has no Turkish letters, so whole words use one font that does. */
-body[data-theme="mint"]:lang(tr) {
+/* This cut of Noto Sans KR is missing Turkish and Polish letters, so whole words use one font that does. */
+body[data-theme="mint"]:lang(tr),
+body[data-theme="mint"]:lang(pl) {
   --font-ui: "Manrope", SamsungOne, Arial, sans-serif;
 }
