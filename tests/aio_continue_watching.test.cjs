@@ -74,9 +74,7 @@ test("AIOStreams rejects replies from other apps and cancelled requests", () => 
 });
 
 test("local feed uses its own ID and respects Samsung multi-store sources", () => {
-  const { normalizeContinueItems } = loadTypeScript(
-    "launcher/src/services/continueWatching/normalizeItems.ts",
-  );
+  const { normalizeContinueItems } = loadTypeScript("launcher/src/services/continueWatching/normalizeItems.ts");
   const records = decodeAioSnapshot(JSON.stringify([movie]), nonce);
   const source = { id: AIO_APP_ID, name: "AIOStreams", storeIds: [], localFeedId: AIO_APP_ID };
   const items = normalizeContinueItems(source, records, Date.now());
