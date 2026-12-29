@@ -1,0 +1,141 @@
+import { CircleCheck, CircleX, LoaderCircle } from "lucide-preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+
+import { FIXED_NAMES } from "../../../shared/fixedNames";
+import { useStore } from "../../../shared/hooks/useStore";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { Icon } from "../../../shared/icons/Icon/Icon";
+import { useInputScope } from "../../../shared/input/useInputScope";
+import { focusControl } from "../../../shared/navigation/focusControl";
+import {
+  formatSpeed,
+  getInternetState,
+  getSignalLabelKey,
+  getSpeedVerdictKey,
+} from "../../../status/presentation/connection";
+import { getNetworkPresentation } from "../../../status/presentation/network";
+import { NETWORK_KEY } from "../../homeControls";
+import type { HomeEnvironment } from "../../types";
+
+import styles from "./ConnectionBox.module.css";
+
+const TITLE_ID = "connection-title";
+const BOX_WIDTH_PX = 460;
+const ICON_GAP_PX = 14;
+const SCREEN_MARGIN_PX = 24;
+const TAB_KEY_CODE = 9;
+const INTERNET_STATES = {
+  checking: { icon: LoaderCircle, labelKey: "connection.checking" },
+  offline: { icon: CircleX, labelKey: "connection.offline" },
+  online: { icon: CircleCheck, labelKey: "connection.online" },
+} as const;
+
+export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
+  const { language, rtl, t } = useTranslation();
+  const { connectionTest } = env.runtime;
+  const network = useStore(env.status.network);
+  const result = useStore(connectionTest);
+  const button = useRef<HTMLButtonElement>(null);
+  const [position, setPosition] = useState({ left: "0px", top: "0px" });
+  const internet = getInternetState(result, network);
+  const signalKey =
+    network.kind === "wifi" && network.strength !== null
+      ? getSignalLabelKey(getNetworkPresentation(network).symbol)
+      : undefined;
+  const { speedMbps, measuring } = result;
+
+  useInputScope({
+    modal: true,
+    handle({ action, code, phase }) {
+      if (phase === "up") {
+        return "native";
+      }
+      if (action === "confirm" || action === "back" || code === TAB_KEY_CODE) {
+        env.dismiss();
+        return "handled";
+      }
+      return action ? "handled" : "native";
+    },
+  });
+  // A cable or Wi-Fi change while the box is open needs a new answer.
+  useEffect(() => {
+    connectionTest.start();
+    return connectionTest.stop;
+  }, [connectionTest, network.kind]);
+  useLayoutEffect(() => {
+    focusControl(button.current);
+  }, []);
+  useLayoutEffect(() => {
+    const icon = env.nodes.get(NETWORK_KEY)?.getBoundingClientRect();
+    if (!icon) {
+      return;
+    }
+    const left = rtl ? icon.right - BOX_WIDTH_PX : icon.left;
+    const furthestLeft = window.innerWidth - BOX_WIDTH_PX - SCREEN_MARGIN_PX;
+    setPosition({
+      left: Math.max(SCREEN_MARGIN_PX, Math.min(furthestLeft, left)) + "px",
+      top: icon.bottom + ICON_GAP_PX + "px",
+    });
+  }, [env, rtl]);
+
+  const speed = () => {
+    if (speedMbps !== null) {
+      return t("connection.mbps", { speed: formatSpeed(speedMbps, language) });
+    }
+    return t(measuring ? "connection.measuring" : "settings.tv.notAvailable");
+  };
+  return (
+    <>
+      <div class={styles.outside} data-connection-outside aria-hidden="true" onClick={env.dismiss} />
+      <section
+        class={styles.box}
+        style={{ ...position, width: BOX_WIDTH_PX + "px" }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={TITLE_ID}
+        data-connection-box
+        data-internet={internet}
+      >
+        <h2 id={TITLE_ID} class={styles.title} aria-live="polite">
+          <Icon icon={INTERNET_STATES[internet].icon} class={styles.state} />
+          <span>{t(INTERNET_STATES[internet].labelKey)}</span>
+        </h2>
+        {internet === "offline" && (
+          <p class={styles.advice}>
+            {t(network.kind === "offline" ? "connection.connectTv" : "connection.checkRouter")}
+          </p>
+        )}
+        <dl class={styles.facts}>
+          {(network.kind === "wifi" || network.kind === "ethernet") && (
+            <>
+              <dt class={styles.term}>{t("settings.tv.connection")}</dt>
+              <dd class={styles.value}>{network.kind === "wifi" ? FIXED_NAMES.wifi : t("network.ethernet")}</dd>
+            </>
+          )}
+          {signalKey && (
+            <>
+              <dt class={styles.term}>{t("connection.signal")}</dt>
+              <dd class={styles.value}>{t(signalKey)}</dd>
+            </>
+          )}
+          {internet === "online" && (
+            <>
+              <dt class={styles.term}>{t("connection.speed")}</dt>
+              <dd class={styles.value} data-connection-speed>
+                <bdi>{speed()}</bdi>
+              </dd>
+            </>
+          )}
+        </dl>
+        {internet === "online" && (
+          <p class={styles.verdict} data-connection-verdict>
+            {!measuring && speedMbps !== null && t(getSpeedVerdictKey(speedMbps))}
+          </p>
+        )}
+        <button ref={button} type="button" class={styles.dismiss} onClick={env.dismiss}>
+          {t("update.dismiss")}
+        </button>
+      </section>
+    </>
+  );
+};

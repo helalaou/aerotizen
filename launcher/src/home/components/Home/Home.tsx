@@ -10,6 +10,7 @@ import type { HomeEnvironment } from "../../types";
 import { AllAppsHint } from "../AllAppsHint/AllAppsHint";
 import { AppActionsMenu } from "../AppActionsMenu/AppActionsMenu";
 import { AppGrid } from "../AppGrid/AppGrid";
+import { ConnectionBox } from "../ConnectionBox/ConnectionBox";
 import { ContinueWatchingRow } from "../ContinueWatchingRow/ContinueWatchingRow";
 import { HomeControl } from "../HomeControl/HomeControl";
 import { HomeHeader } from "../HomeHeader/HomeHeader";
@@ -28,6 +29,7 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
   const page = useStoreSelector(env.state, (state) => state.page);
   const active = useStoreSelector(env.state, (state) => state.active);
   const appsEndOffset = useStoreSelector(env.state, (state) => state.appsEndOffset);
+  const connectionOpen = useStoreSelector(env.state, (state) => state.connectionOpen);
   const draft = useStoreSelector(env.state, (state) => state.draft);
   const scroll = useStoreSelector(env.state, (state) => state.scroll);
   const { apps, inputs, items, ready } = useStore(env.inventory);
@@ -180,6 +182,7 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
         </div>
       </div>
       <AppActionsMenu env={env} />
+      {connectionOpen && <ConnectionBox env={env} />}
     </div>
   );
 };

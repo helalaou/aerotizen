@@ -9,6 +9,7 @@ export const createCardEnvironment = (selected = "", presentation: Partial<AppPr
     active: true,
     appOffset: 0,
     appsEndOffset: 0,
+    connectionOpen: false,
     continueOffset: 0,
     draft: null,
     menu: null,

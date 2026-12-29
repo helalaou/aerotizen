@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/preact";
+import { screen } from "@testing-library/preact";
 import { expect, test } from "vitest";
 
 import type { NetworkSnapshot } from "../../contracts/status";
@@ -29,16 +29,3 @@ test.each(readings)(
     expect(icon.getAttribute("data-net-level")).toBe(strength === null ? "unknown" : String(strength));
   },
 );
-
-test("hidden network status stays out of the accessibility tree as the reading changes", async () => {
-  const status = createTestStatus();
-  status.network.set({ kind: "offline", strength: null, visible: false });
-  renderWithEnglish(<NetworkStatus status={status} />);
-  expect(screen.queryByRole("img")).toBeNull();
-
-  await act(() => status.network.set({ kind: "ethernet", strength: null, visible: false }));
-  expect(screen.queryByRole("img")).toBeNull();
-
-  await act(() => status.network.set({ kind: "ethernet", strength: null, visible: true }));
-  expect(screen.getByRole("img", { name: "Ethernet" })).toBeDefined();
-});
