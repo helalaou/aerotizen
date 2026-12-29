@@ -22,7 +22,7 @@ screens need the same behavior, rather than because they have a similar shape.
 | `shared/components/AppArtworkContent`                                | Shared full-size artwork and compact package-icon/name layout                   | Image request lifetime and app identity lookup                               |
 | `shared/components/AppCard`                                          | Shared app frame, artwork lifetime, selection badge and layout variants         | Each screen supplies its navigation control and activation                   |
 | `shared/components/StoreCard`                                        | Shared store frame, focus ring, icon, labels and size variants                  | Translation state; each screen supplies its navigation control and command   |
-| `ConnectionBox`                                                      | Internet status, signal and download speed under the network icon               | `connectionTest` and network snapshots; checks only while open               |
+| `ConnectionBox`                                                      | Internet status, signal and speeds shown under the network icon                 | `connectionTest` and network snapshots; checks only while open               |
 | `AppActionsMenu`, `ReorderControls`                                  | App actions and move/drop controls                                              | Home action commands; menu selection, focus and input are local              |
 | `status/Clock`                                                       | One time/date view with compact, vertical, horizontal, minimal and bold layouts | Shared time snapshot and formatter; no timer                                 |
 | `WeatherStatus`, `NetworkStatus`                                     | Render status data                                                              | Shared snapshots; no requests or DOM scraping                                |
@@ -420,7 +420,8 @@ Cancelled discovery cannot start a later Wi-Fi query or publish a stale reading.
 `services/createConnectionTest.ts` checks the internet only while the connection box is
 open. It asks several public LibreSpeed servers at once: the first answer means the TV is
 online, and that server is used for the download. The TV is offline only when all of them
-fail. The download runs in small pieces and stops after five seconds or 60 MiB.
+fail. The download, then the upload, run in small pieces. They stop after five seconds or
+60 MiB, and four seconds or 30 MiB.
 
 ## Device information ownership
 

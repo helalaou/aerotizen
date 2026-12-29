@@ -175,6 +175,7 @@
   "connection.signalFair": "보통",
   "connection.signalWeak": "약함",
   "connection.speed": "다운로드 속도",
+  "connection.uploadSpeed": "업로드 속도",
   "connection.measuring": "측정 중…",
   "connection.mbps": "{{speed}} Mbps",
   "connection.goodFor4k": "4K를 보기에 충분합니다.",

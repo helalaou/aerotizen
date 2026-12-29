@@ -175,6 +175,7 @@
   "connection.signalFair": "متوسط",
   "connection.signalWeak": "ضعیف",
   "connection.speed": "سرعت دانلود",
+  "connection.uploadSpeed": "سرعت آپلود",
   "connection.measuring": "در حال اندازه‌گیری…",
   "connection.mbps": "{{speed}} Mbps",
   "connection.goodFor4k": "برای 4K کافی است.",

@@ -175,6 +175,7 @@
   "connection.signalFair": "Moyen",
   "connection.signalWeak": "Faible",
   "connection.speed": "Débit descendant",
+  "connection.uploadSpeed": "Débit montant",
   "connection.measuring": "Mesure en cours…",
   "connection.mbps": "{{speed}} Mbit/s",
   "connection.goodFor4k": "Suffisant pour la 4K.",

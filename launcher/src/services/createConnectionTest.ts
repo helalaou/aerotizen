@@ -13,23 +13,38 @@ const SERVERS = [
   "https://speedtest.kamilszczepanski.com/",
 ] as const;
 const BYTES_PER_MEBIBYTE = 1_048_576;
-// Small pieces keep a long download out of the TV's memory.
-const CHUNK_MEBIBYTES = 4;
-const CHUNK_BYTES = CHUNK_MEBIBYTES * BYTES_PER_MEBIBYTE;
-// One connection to a faraway server cannot fill a fast line.
-const PARALLEL_DOWNLOADS = 4;
 const SERVER_TIMEOUT_MS = 8_000;
-const MEASURE_MS = 5_000;
+// One connection to a faraway server cannot fill a fast line.
+const PARALLEL_TRANSFERS = 4;
 // The first second is slower than the line, because connections start slowly.
 const WARM_UP_MS = 1_000;
 const REFRESH_MS = 500;
-// The servers are donated, so a fast line stops early.
-const MAX_BYTES = 60 * BYTES_PER_MEBIBYTE;
+// Small pieces keep a long transfer out of the TV's memory. The servers are donated, so a fast line stops early.
+const DOWNLOAD_PIECE_MEBIBYTES = 4;
+const DOWNLOAD = {
+  speed: "downloadMbps",
+  page: `garbage.php?cors=true&ckSize=${DOWNLOAD_PIECE_MEBIBYTES}`,
+  pieceBytes: DOWNLOAD_PIECE_MEBIBYTES * BYTES_PER_MEBIBYTE,
+  durationMs: 5_000,
+  maxBytes: 60 * BYTES_PER_MEBIBYTE,
+} as const;
+const UPLOAD = {
+  speed: "uploadMbps",
+  page: "empty.php?cors=true",
+  pieceBytes: BYTES_PER_MEBIBYTE,
+  durationMs: 4_000,
+  maxBytes: 30 * BYTES_PER_MEBIBYTE,
+} as const;
 const BITS_PER_BYTE = 8;
 const BITS_PER_MEGABIT = 1_000_000;
 const MS_PER_SECOND = 1_000;
 
-const CHECKING: ConnectionTestSnapshot = Object.freeze({ internet: "checking", measuring: false, speedMbps: null });
+const CHECKING: ConnectionTestSnapshot = Object.freeze({
+  downloadMbps: null,
+  internet: "checking",
+  measuring: null,
+  uploadMbps: null,
+});
 
 interface Sample {
   readonly at: number;
@@ -66,51 +81,48 @@ export const createConnectionTest = ({
     pending.forEach((cancel) => cancel());
   };
 
-  const measure = (server: string) => {
+  const measure = (
+    server: string,
+    { speed, page, pieceBytes, durationMs, maxBytes }: typeof DOWNLOAD | typeof UPLOAD,
+    body: ArrayBuffer | undefined,
+    next: () => void,
+  ) => {
     release();
     const current = run;
     const start: Sample = { at: now(), bytes: 0 };
     let baseline = start;
     let bytes = 0;
-    let downloads = PARALLEL_DOWNLOADS;
-    store.set({ internet: "online", measuring: true, speedMbps: null });
-
-    const publish = (measuring: boolean) =>
-      store.set({
-        internet: "online",
-        measuring,
-        speedMbps: bytes > 0 ? megabitsPerSecond(baseline, { at: now(), bytes }) : null,
-      });
-    const finish = () => {
+    let transfers = PARALLEL_TRANSFERS;
+    const publish = (megabits: number | null) => store.set({ ...store.getSnapshot(), [speed]: megabits });
+    const finish = (megabits: number | null) => {
       release();
-      publish(false);
+      publish(megabits);
+      next();
     };
-    const giveUp = () => {
-      release();
-      store.set({ internet: "online", measuring: false, speedMbps: null });
-    };
-    const download = (index: number) => {
-      let loaded = 0;
+    const currentSpeed = () => (bytes > 0 ? megabitsPerSecond(baseline, { at: now(), bytes }) : null);
+    const transfer = (index: number) => {
+      let moved = 0;
       const cancel = platform.request({
-        url: `${server}garbage.php?cors=true&ckSize=${CHUNK_MEBIBYTES}&r=${Math.random()}`,
-        timeoutMs: MEASURE_MS * 2,
+        body,
+        url: `${server}${page}&r=${Math.random()}`,
+        timeoutMs: durationMs * 2,
         progress(total) {
           if (current === run) {
-            bytes += total - loaded;
-            loaded = total;
+            bytes += total - moved;
+            moved = total;
           }
         },
         done(succeeded) {
           if (current !== run) {
             return;
           }
-          if (succeeded && loaded >= CHUNK_BYTES) {
-            download(index);
+          if (succeeded && moved >= pieceBytes) {
+            transfer(index);
             return;
           }
-          downloads--;
-          if (downloads === 0) {
-            giveUp();
+          transfers--;
+          if (transfers === 0) {
+            finish(null);
           }
         },
       });
@@ -120,19 +132,31 @@ export const createConnectionTest = ({
     };
     interval = timers.setInterval(() => {
       const elapsed = now() - start.at;
-      if (elapsed >= MEASURE_MS || bytes >= MAX_BYTES) {
-        finish();
+      if (elapsed >= durationMs || bytes >= maxBytes) {
+        finish(currentSpeed());
         return;
       }
       if (elapsed >= WARM_UP_MS && baseline === start) {
         baseline = { at: now(), bytes };
         return;
       }
-      publish(true);
+      publish(currentSpeed());
     }, REFRESH_MS);
-    for (let index = 0; index < PARALLEL_DOWNLOADS && current === run; index++) {
-      download(index);
+    for (let index = 0; index < PARALLEL_TRANSFERS && current === run; index++) {
+      transfer(index);
     }
+  };
+
+  const measureUpload = (server: string) => {
+    store.set({ ...store.getSnapshot(), measuring: "upload" });
+    measure(server, UPLOAD, new ArrayBuffer(UPLOAD.pieceBytes), () =>
+      store.set({ ...store.getSnapshot(), measuring: null }),
+    );
+  };
+
+  const measureDownload = (server: string) => {
+    store.set({ ...CHECKING, internet: "online", measuring: "download" });
+    measure(server, DOWNLOAD, undefined, () => measureUpload(server));
   };
 
   return {
@@ -153,12 +177,12 @@ export const createConnectionTest = ({
               return;
             }
             if (succeeded) {
-              measure(server);
+              measureDownload(server);
               return;
             }
             waiting--;
             if (waiting === 0) {
-              store.set({ internet: "offline", measuring: false, speedMbps: null });
+              store.set({ ...CHECKING, internet: "offline" });
             }
           },
         });

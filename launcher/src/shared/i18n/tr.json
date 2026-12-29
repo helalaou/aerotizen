@@ -175,6 +175,7 @@
   "connection.signalFair": "Orta",
   "connection.signalWeak": "Zayıf",
   "connection.speed": "İndirme hızı",
+  "connection.uploadSpeed": "Yükleme hızı",
   "connection.measuring": "Ölçülüyor…",
   "connection.mbps": "{{speed}} Mb/sn",
   "connection.goodFor4k": "4K için yeterince hızlı.",

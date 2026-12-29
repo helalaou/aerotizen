@@ -175,6 +175,7 @@
   "connection.signalFair": "Trung bình",
   "connection.signalWeak": "Yếu",
   "connection.speed": "Tốc độ tải xuống",
+  "connection.uploadSpeed": "Tốc độ tải lên",
   "connection.measuring": "Đang đo…",
   "connection.mbps": "{{speed}} Mbps",
   "connection.goodFor4k": "Đủ nhanh cho 4K.",

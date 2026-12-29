@@ -175,6 +175,7 @@
   "connection.signalFair": "Średni",
   "connection.signalWeak": "Słaby",
   "connection.speed": "Prędkość pobierania",
+  "connection.uploadSpeed": "Prędkość wysyłania",
   "connection.measuring": "Mierzenie…",
   "connection.mbps": "{{speed}} Mb/s",
   "connection.goodFor4k": "Wystarczy do 4K.",

@@ -175,6 +175,7 @@
   "connection.signalFair": "ठीक",
   "connection.signalWeak": "कमज़ोर",
   "connection.speed": "डाउनलोड स्पीड",
+  "connection.uploadSpeed": "अपलोड स्पीड",
   "connection.measuring": "मापा जा रहा है…",
   "connection.mbps": "{{speed}} Mbps",
   "connection.goodFor4k": "4K के लिए काफ़ी तेज़।",

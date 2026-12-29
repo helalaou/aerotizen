@@ -30,13 +30,14 @@ const harness = () => {
       clearInterval: (id) => intervals.delete(id),
     },
   });
-  const pings = () => requests.filter(({ url }) => url.includes("empty.php"));
+  const pings = () => requests.filter(({ url, body }) => url.includes("empty.php") && !body);
+  const uploads = () => requests.filter(({ body }) => body);
   const downloads = () => requests.filter(({ url }) => url.includes("garbage.php"));
   const tick = (ms) => {
     time += ms;
     [...intervals.values()].forEach(({ callback }) => callback());
   };
-  return { service, pings, downloads, intervals, tick };
+  return { service, pings, downloads, uploads, intervals, tick };
 };
 
 test("the first server to answer proves the internet works and runs the download", () => {
@@ -47,7 +48,10 @@ test("the first server to answer proves the internet works and runs the download
   first.done(false);
   assert.equal(h.service.getSnapshot().internet, "checking");
   second.done(true);
-  assert.deepEqual({ ...h.service.getSnapshot() }, { internet: "online", measuring: true, speedMbps: null });
+  assert.deepEqual(
+    { ...h.service.getSnapshot() },
+    { downloadMbps: null, internet: "online", measuring: "download", uploadMbps: null },
+  );
   assert.equal(third.cancelled, true);
   third.done(true);
   const origin = second.url.split("empty.php")[0];
@@ -62,7 +66,10 @@ test("the internet is offline only when every server fails", () => {
   pings.slice(1).forEach(({ done }) => done(false));
   assert.equal(h.service.getSnapshot().internet, "checking");
   pings[0].done(false);
-  assert.deepEqual({ ...h.service.getSnapshot() }, { internet: "offline", measuring: false, speedMbps: null });
+  assert.deepEqual(
+    { ...h.service.getSnapshot() },
+    { downloadMbps: null, internet: "offline", measuring: null, uploadMbps: null },
+  );
   assert.equal(h.downloads().length, 0);
 });
 
@@ -75,11 +82,16 @@ test("the speed leaves out the slow start and settles when the measurement ends"
   h.tick(1_000);
   download.progress(1_001_000);
   h.tick(1_000);
-  assert.deepEqual({ ...h.service.getSnapshot() }, { internet: "online", measuring: true, speedMbps: 8 });
+  assert.deepEqual(
+    { ...h.service.getSnapshot() },
+    { downloadMbps: 8, internet: "online", measuring: "download", uploadMbps: null },
+  );
   download.progress(3_001_000);
   h.tick(4_000);
-  assert.deepEqual({ ...h.service.getSnapshot() }, { internet: "online", measuring: false, speedMbps: 4.8 });
-  assert.equal(h.intervals.size, 0);
+  assert.deepEqual(
+    { ...h.service.getSnapshot() },
+    { downloadMbps: 4.8, internet: "online", measuring: "upload", uploadMbps: null },
+  );
   assert.ok(h.downloads().every(({ cancelled }) => cancelled));
 });
 
@@ -94,7 +106,10 @@ test("a finished piece starts the next one, and a server that sends no data stop
   assert.equal(h.downloads().length, started + 1);
   [...others, h.downloads()[started]].forEach(({ done }) => done(true));
   assert.equal(h.downloads().length, started + 1);
-  assert.deepEqual({ ...h.service.getSnapshot() }, { internet: "online", measuring: false, speedMbps: null });
+  assert.deepEqual(
+    { ...h.service.getSnapshot() },
+    { downloadMbps: null, internet: "online", measuring: "upload", uploadMbps: null },
+  );
 });
 
 test("a very fast line stops at the data limit", () => {
@@ -103,8 +118,27 @@ test("a very fast line stops at the data limit", () => {
   h.pings()[0].done(true);
   h.downloads()[0].progress(200 * 1_048_576);
   h.tick(500);
-  assert.equal(h.service.getSnapshot().measuring, false);
+  assert.equal(h.service.getSnapshot().measuring, "upload");
   assert.ok(h.downloads().every(({ cancelled }) => cancelled));
+});
+
+test("the upload follows on the same server and ends the measurement", () => {
+  const h = harness();
+  h.service.start();
+  h.pings()[0].done(true);
+  h.downloads()[0].progress(1_000_000);
+  assert.equal(h.uploads().length, 0);
+  h.tick(5_000);
+  const [upload] = h.uploads();
+  assert.equal(new URL(upload.url).origin, new URL(h.downloads()[0].url).origin);
+  upload.progress(500_000);
+  h.tick(4_000);
+  assert.deepEqual(
+    { ...h.service.getSnapshot() },
+    { downloadMbps: 1.6, internet: "online", measuring: null, uploadMbps: 1 },
+  );
+  assert.equal(h.intervals.size, 0);
+  assert.ok(h.uploads().every(({ cancelled }) => cancelled));
 });
 
 test("stopping cancels everything and late answers change nothing", () => {

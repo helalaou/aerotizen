@@ -175,6 +175,7 @@
   "connection.signalFair": "中",
   "connection.signalWeak": "弱",
   "connection.speed": "下载速度",
+  "connection.uploadSpeed": "上传速度",
   "connection.measuring": "正在测速…",
   "connection.mbps": "{{speed}} Mbps",
   "connection.goodFor4k": "可流畅观看 4K。",

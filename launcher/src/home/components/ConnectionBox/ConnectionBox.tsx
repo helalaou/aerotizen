@@ -20,10 +20,11 @@ import type { HomeEnvironment } from "../../types";
 import styles from "./ConnectionBox.module.css";
 
 const TITLE_ID = "connection-title";
-const BOX_WIDTH_PX = 460;
+const BOX_WIDTH_PX = 490;
 const ICON_GAP_PX = 14;
 const SCREEN_MARGIN_PX = 24;
 const TAB_KEY_CODE = 9;
+const WAITING = "–";
 const INTERNET_STATES = {
   checking: { icon: LoaderCircle, labelKey: "connection.checking" },
   offline: { icon: CircleX, labelKey: "connection.offline" },
@@ -42,7 +43,7 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
     network.kind === "wifi" && network.strength !== null
       ? getSignalLabelKey(getNetworkPresentation(network).symbol)
       : undefined;
-  const { speedMbps, measuring } = result;
+  const { downloadMbps, measuring, uploadMbps } = result;
 
   useInputScope({
     modal: true,
@@ -78,11 +79,11 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
     });
   }, [env, rtl]);
 
-  const speed = () => {
-    if (speedMbps !== null) {
-      return t("connection.mbps", { speed: formatSpeed(speedMbps, language) });
+  const speedText = (direction: "download" | "upload", megabits: number | null) => {
+    if (megabits !== null) {
+      return t("connection.mbps", { speed: formatSpeed(megabits, language) });
     }
-    return t(measuring ? "connection.measuring" : "settings.tv.notAvailable");
+    return t(measuring === direction ? "connection.measuring" : "settings.tv.notAvailable");
   };
   return (
     <>
@@ -121,15 +122,19 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
           {internet === "online" && (
             <>
               <dt class={styles.term}>{t("connection.speed")}</dt>
-              <dd class={styles.value} data-connection-speed>
-                <bdi>{speed()}</bdi>
+              <dd class={styles.value} data-connection-speed="download">
+                <bdi>{speedText("download", downloadMbps)}</bdi>
+              </dd>
+              <dt class={styles.term}>{t("connection.uploadSpeed")}</dt>
+              <dd class={styles.value} data-connection-speed="upload">
+                <bdi>{measuring === "download" ? WAITING : speedText("upload", uploadMbps)}</bdi>
               </dd>
             </>
           )}
         </dl>
         {internet === "online" && (
           <p class={styles.verdict} data-connection-verdict>
-            {!measuring && speedMbps !== null && t(getSpeedVerdictKey(speedMbps))}
+            {measuring !== "download" && downloadMbps !== null && t(getSpeedVerdictKey(downloadMbps))}
           </p>
         )}
         <button ref={button} type="button" class={styles.dismiss} onClick={env.dismiss}>

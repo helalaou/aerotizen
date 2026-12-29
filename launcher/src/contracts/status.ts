@@ -73,8 +73,10 @@ export interface NetworkService extends Store<NetworkSnapshot> {
 }
 
 export interface ConnectionTestRequest {
+  // Sent to the server when present; progress then counts the bytes sent.
+  readonly body?: ArrayBuffer;
   done(succeeded: boolean): void;
-  progress?(loadedBytes: number): void;
+  progress?(movedBytes: number): void;
   readonly timeoutMs: number;
   readonly url: string;
 }
@@ -84,9 +86,10 @@ export interface ConnectionTestPlatform {
 }
 
 export interface ConnectionTestSnapshot {
+  readonly downloadMbps: number | null;
   readonly internet: "checking" | "online" | "offline";
-  readonly measuring: boolean;
-  readonly speedMbps: number | null;
+  readonly measuring: "download" | "upload" | null;
+  readonly uploadMbps: number | null;
 }
 
 export interface ConnectionTest extends Store<ConnectionTestSnapshot> {

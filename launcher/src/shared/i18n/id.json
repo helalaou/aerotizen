@@ -175,6 +175,7 @@
   "connection.signalFair": "Sedang",
   "connection.signalWeak": "Lemah",
   "connection.speed": "Kecepatan unduh",
+  "connection.uploadSpeed": "Kecepatan unggah",
   "connection.measuring": "Mengukur…",
   "connection.mbps": "{{speed}} Mbps",
   "connection.goodFor4k": "Cukup cepat untuk 4K.",

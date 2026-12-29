@@ -27,7 +27,7 @@ test("the remote opens the connection box, and OK or Back returns to the icon", 
   await test.step("the box opens under the icon and shows a speed", async () => {
     await page.keyboard.press("Enter");
     await expect(box).toHaveAttribute("data-internet", "online");
-    await expect(box.locator("[data-connection-speed]")).toContainText("Mbps");
+    await expect(box.locator("[data-connection-speed=download]")).toContainText("Mbps");
     await expect(box).toBeInViewport({ ratio: 1 });
     const edges = await page.evaluate(() =>
       ["#network", "[data-connection-box]"].map((part) =>

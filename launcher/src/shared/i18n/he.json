@@ -175,6 +175,7 @@
   "connection.signalFair": "בינוני",
   "connection.signalWeak": "חלש",
   "connection.speed": "מהירות הורדה",
+  "connection.uploadSpeed": "מהירות העלאה",
   "connection.measuring": "מודד…",
   "connection.mbps": "{{speed}} Mbps",
   "connection.goodFor4k": "מהיר מספיק ל-4K.",
