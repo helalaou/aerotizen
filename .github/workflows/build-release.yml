@@ -164,9 +164,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.tag }}
           EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
-          # The CLI is what people download first (it fetches the launcher), so its
-          # releases get GitHub's "Latest" badge. Launcher releases never take it.
-          LATEST: ${{ inputs.component == 'cli' }}
+          # GitHub shows one release on the main page. It is the launcher, so CLI
+          # releases never take the "Latest" badge.
+          LATEST: ${{ inputs.component == 'launcher' }}
         run: |
           # Retry uploads only while the release is still a draft.
           gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft | grep -qx true
