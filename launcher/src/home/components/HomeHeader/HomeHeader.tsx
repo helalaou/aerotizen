@@ -7,6 +7,7 @@ import { HeaderStatus } from "../../../status/HeaderStatus/HeaderStatus";
 import { NetworkStatus } from "../../../status/NetworkStatus/NetworkStatus";
 import { getNetworkLabel } from "../../../status/presentation/network";
 import { NETWORK_KEY } from "../../homeControls";
+import { clockInPage } from "../../presentation/clockPlace";
 import type { HomeEnvironment } from "../../types";
 import { HeaderFocusIndicator } from "../HeaderFocusIndicator/HeaderFocusIndicator";
 import { HomeControl } from "../HomeControl/HomeControl";
@@ -27,6 +28,7 @@ export const HomeHeader = ({ env }: { env: HomeEnvironment }) => {
       data-home-header
       data-expanded={settings.clockLayout === "custom" ? "true" : "false"}
       data-clock-position={settings.clockPosition}
+      data-clock-in-page={clockInPage(settings, page) ? "true" : "false"}
       aria-hidden={!active}
     >
       <div class={styles.shortcuts} data-header-shortcuts>
