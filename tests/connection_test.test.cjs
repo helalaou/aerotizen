@@ -5,13 +5,14 @@ const { createConnectionTest } = loadTypeScript("launcher/src/services/createCon
 
 const CHUNK_BYTES = 4 * 1_048_576;
 
-const harness = () => {
+const harness = ({ tvInternet = null } = {}) => {
   const requests = [];
   const intervals = new Map();
   let time = 0;
   let nextTimer = 0;
   const service = createConnectionTest({
     platform: {
+      readInternet: () => tvInternet,
       request(options) {
         const request = { ...options, cancelled: false };
         requests.push(request);
@@ -37,8 +38,25 @@ const harness = () => {
     time += ms;
     [...intervals.values()].forEach(({ callback }) => callback());
   };
-  return { service, pings, downloads, uploads, intervals, tick };
+  return { service, requests, pings, downloads, uploads, intervals, tick };
 };
+
+for (const [tvInternet, internet] of [
+  [true, "online"],
+  [false, "offline"],
+  [null, "unknown"],
+]) {
+  test(`the TV's own answer ${tvInternet} reads as ${internet} without sending anything`, () => {
+    const h = harness({ tvInternet });
+    h.service.readTv();
+    assert.deepEqual(
+      { ...h.service.getSnapshot() },
+      { downloadMbps: null, internet, measuring: null, uploadMbps: null },
+    );
+    assert.equal(h.requests.length, 0);
+    assert.equal(h.intervals.size, 0);
+  });
+}
 
 test("the first server to answer proves the internet works and runs the download", () => {
   const h = harness();

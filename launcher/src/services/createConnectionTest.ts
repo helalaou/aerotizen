@@ -162,6 +162,12 @@ export const createConnectionTest = ({
   return {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
+    readTv() {
+      release();
+      const connected = platform.readInternet();
+      const answer = connected ? "online" : "offline";
+      store.set({ ...CHECKING, internet: connected === null ? "unknown" : answer });
+    },
     // Every server is asked at once: the first answer proves the internet works, and comes from a nearby server.
     start() {
       release();

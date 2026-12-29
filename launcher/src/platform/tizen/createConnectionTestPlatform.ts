@@ -2,7 +2,16 @@ import type { ConnectionTestPlatform } from "../../contracts/status";
 
 export const createConnectionTestPlatform = (host: {
   XMLHttpRequest: typeof XMLHttpRequest;
+  webapis?: { network?: { isConnectedToInternet?(): unknown } };
 }): ConnectionTestPlatform => ({
+  readInternet() {
+    try {
+      const connected = host.webapis?.network?.isConnectedToInternet?.();
+      return typeof connected === "boolean" ? connected : null;
+    } catch {
+      return null;
+    }
+  },
   request({ url, timeoutMs, done, progress, body }) {
     const request = new host.XMLHttpRequest();
     let finished = false;

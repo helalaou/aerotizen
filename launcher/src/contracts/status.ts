@@ -82,17 +82,21 @@ export interface ConnectionTestRequest {
 }
 
 export interface ConnectionTestPlatform {
+  // What the TV already knows, without sending anything; null when it cannot say.
+  readInternet(): boolean | null;
   request(request: ConnectionTestRequest): () => void;
 }
 
 export interface ConnectionTestSnapshot {
   readonly downloadMbps: number | null;
-  readonly internet: "checking" | "online" | "offline";
+  readonly internet: "checking" | "online" | "offline" | "unknown";
   readonly measuring: "download" | "upload" | null;
   readonly uploadMbps: number | null;
 }
 
 export interface ConnectionTest extends Store<ConnectionTestSnapshot> {
+  // Shows the TV's own answer; only start() sends requests.
+  readTv(): void;
   start(): void;
   stop(): void;
 }
