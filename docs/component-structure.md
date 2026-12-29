@@ -436,8 +436,12 @@ including unavailable readings. Native watch IDs are released through the
 [SystemInfo API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/systeminfo-api.html).
 Cancelled discovery cannot start a later Wi-Fi query or publish a stale reading.
 
-`services/createConnectionTest.ts` checks the internet only while the connection box is
-open. It asks several public LibreSpeed servers at once: the first answer means the TV is
+`services/createConnectionTest.ts` works only while the connection box is open. By default
+it shows the TV's own answer from `isConnectedToInternet`, which needs the Samsung
+`network.public` privilege in `config.xml`, and sends nothing. A TV that cannot answer
+shows only its network connection.
+
+The speed test runs from its button, or right away with `speedTestAutomatic`. It asks several public LibreSpeed servers at once: the first answer means the TV is
 online, and that server is used for the download. The TV is offline only when all of them
 fail. The download, then the upload, run in small pieces. They stop after five seconds or
 60 MiB, and four seconds or 30 MiB.

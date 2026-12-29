@@ -31,8 +31,9 @@ These browser previews use sample data.
   wallpapers are off.
 - **Clock & status.** Choose **No time** or **No date** to hide either item.
   Use **Network indicator visibility** to show or hide Ethernet or Wi-Fi status.
-  Press OK on that icon on Home to see whether the TV has internet, its Wi-Fi signal and
-  its download and upload speed. Each check uses up to about 95 MB.
+  Press OK on that icon on Home to see whether the TV has internet and its Wi-Fi signal.
+  **Speed test** then measures the download and upload speed with public servers and uses
+  up to about 95 MB. Turn on **Automatic speed test** to start it when the icon opens.
 - **Inputs.** Rename HDMI inputs and choose whether to show disconnected ports
   or Live TV.
 - **Bluetooth.** Pair controllers, headphones, keyboards and other devices, give them
