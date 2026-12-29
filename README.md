@@ -6,10 +6,9 @@
 </h1>
 
 <p align="center">
-  A modern, lightweight, open-source reimplementation of the Samsung Smart TV interface.<br />
-  It has an ad-free home screen, Continue Watching, HDMI input access, Bluetooth controls and
-  extensive customization, with themes, animated wallpapers, layouts and clocks. It also comes
-  with tools for debloating, ad blocking and system optimization. <b>No root required.</b>
+  A modern, lightweight, ad-free, open-source reimplementation of the Samsung Smart TV interface.<br />
+  Clear out ads and clutter, optimize and enhance your TV, and customize the experience to fit
+  your needs. <b>No root required.</b>
 </p>
 
 <p align="center">
