@@ -72,6 +72,28 @@ export interface NetworkService extends Store<NetworkSnapshot> {
   start(): void;
 }
 
+export interface ConnectionTestRequest {
+  done(succeeded: boolean): void;
+  progress?(loadedBytes: number): void;
+  readonly timeoutMs: number;
+  readonly url: string;
+}
+
+export interface ConnectionTestPlatform {
+  request(request: ConnectionTestRequest): () => void;
+}
+
+export interface ConnectionTestSnapshot {
+  readonly internet: "checking" | "online" | "offline";
+  readonly measuring: boolean;
+  readonly speedMbps: number | null;
+}
+
+export interface ConnectionTest extends Store<ConnectionTestSnapshot> {
+  start(): void;
+  stop(): void;
+}
+
 export interface StatusStores {
   readonly network: Store<NetworkSnapshot>;
   readonly time: Store<number>;
