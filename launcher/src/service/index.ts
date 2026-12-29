@@ -392,6 +392,21 @@ function readBootIdentity(): BootIdentity {
   }
   return { id, uptimeSeconds };
 }
+// Only the instance that owns the port uses the session. A TV may start the service twice, and the other
+// instance would save the new boot ID first, so that a TV boot looks like a restart.
+function readSession() {
+  if (!ownsPort || !sessionStore || bootIdentity) {
+    return;
+  }
+  bootIdentity = readBootIdentity();
+  try {
+    if (sessionStore.exists(WATCH_SESSION_KEY)) {
+      savedSession = decodeSession(sessionStore.getValue(WATCH_SESSION_KEY), bootIdentity);
+    }
+  } catch (e) {
+    /* An unreadable session starts afresh. */
+  }
+}
 // Call after any change to what the watcher follows. Unchanged sessions are not written again.
 function saveSession() {
   if (!sessionStore || !bootIdentity || savedSession) {
@@ -1503,7 +1518,9 @@ export const onStart = () => {
   });
   server.on("listening", function () {
     ownsPort = true;
+    readSession();
     updateMode();
+    saveSession();
   });
   server.on("error", function (e?: { code?: string } | null) {
     if (e && e.code === "EADDRINUSE") {
@@ -1513,34 +1530,17 @@ export const onStart = () => {
     updateMode();
   });
   server.listen(WATCHER_PORT, LOOPBACK_HOST);
-  require("./home-store")(typeof tizen !== "undefined" ? tizen : null, function (storage, failed) {
+  require("./home-store")(typeof tizen !== "undefined" ? tizen : null, function (storage, failed, open) {
     if (stopped) {
       return;
     }
     homeMode = createHomeMode(storage, updateMode, failed);
     homeReady = true;
+    sessionStore = open ? open(WATCH_SESSION_FILENAME) : null;
+    readSession();
     updateMode();
+    saveSession();
   });
-  bootIdentity = readBootIdentity();
-  require("./home-store")(
-    typeof tizen !== "undefined" ? tizen : null,
-    function (storage) {
-      if (stopped || !storage || !bootIdentity) {
-        return;
-      }
-      sessionStore = storage;
-      try {
-        if (storage.exists(WATCH_SESSION_KEY)) {
-          savedSession = decodeSession(storage.getValue(WATCH_SESSION_KEY), bootIdentity);
-        }
-      } catch (e) {
-        /* An unreadable session starts afresh. */
-      }
-      resumeSession();
-      saveSession();
-    },
-    WATCH_SESSION_FILENAME,
-  );
 };
 export const onRequest = () => {};
 export const onExit = () => {
