@@ -209,6 +209,7 @@
   "common.hide": "إخفاء",
   "appearance.title": "مظهر الواجهة",
   "appearance.network": "مؤشر الشبكة",
+  "appearance.networkHint": "يعرض اتصالك أعلى الشاشة الرئيسية. افتحه لمعرفة التفاصيل.",
   "appearance.networkVisibility": "إظهار مؤشر الشبكة",
   "appearance.size": "حجم التطبيقات",
   "appearance.tiny": "صغير للغاية",

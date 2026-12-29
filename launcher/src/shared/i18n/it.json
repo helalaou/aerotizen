@@ -209,6 +209,7 @@
   "common.hide": "Nascondi",
   "appearance.title": "Aspetto dell’interfaccia",
   "appearance.network": "Indicatore di rete",
+  "appearance.networkHint": "Mostra la connessione in alto nella Home. Aprilo per i dettagli.",
   "appearance.networkVisibility": "Visibilità dell’indicatore di rete",
   "appearance.size": "Dimensione delle app",
   "appearance.tiny": "Minuscola",

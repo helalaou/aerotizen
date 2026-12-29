@@ -209,6 +209,7 @@
   "common.hide": "Скрыть",
   "appearance.title": "Внешний вид интерфейса",
   "appearance.network": "Индикатор сети",
+  "appearance.networkHint": "Показывает подключение вверху главного экрана. Откройте его, чтобы узнать подробности.",
   "appearance.networkVisibility": "Показ индикатора сети",
   "appearance.size": "Размер значков приложений",
   "appearance.tiny": "Крошечный",

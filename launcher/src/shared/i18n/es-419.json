@@ -209,6 +209,7 @@
   "common.hide": "Ocultar",
   "appearance.title": "Apariencia de la interfaz",
   "appearance.network": "Indicador de red",
+  "appearance.networkHint": "Muestra tu conexión en la parte superior de Inicio. Ábrelo para ver los detalles.",
   "appearance.networkVisibility": "Visibilidad del indicador de red",
   "appearance.size": "Tamaño de las apps",
   "appearance.tiny": "Diminuto",

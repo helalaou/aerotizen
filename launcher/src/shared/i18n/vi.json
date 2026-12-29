@@ -209,6 +209,7 @@
   "common.hide": "Ẩn",
   "appearance.title": "Kiểu giao diện",
   "appearance.network": "Biểu tượng mạng",
+  "appearance.networkHint": "Hiện kết nối của bạn ở đầu Trang chủ. Mở để xem chi tiết.",
   "appearance.networkVisibility": "Hiển thị biểu tượng mạng",
   "appearance.size": "Kích thước ứng dụng",
   "appearance.tiny": "Tí hon",

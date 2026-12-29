@@ -209,6 +209,7 @@
   "common.hide": "Gizle",
   "appearance.title": "Arayüz görünümü",
   "appearance.network": "Ağ göstergesi",
+  "appearance.networkHint": "Bağlantınızı ana ekranın üstünde gösterir. Ayrıntılar için açın.",
   "appearance.networkVisibility": "Ağ göstergesinin görünürlüğü",
   "appearance.size": "Uygulama boyutu",
   "appearance.tiny": "Minik",

@@ -209,6 +209,7 @@
   "common.hide": "Ukryj",
   "appearance.title": "Wygląd interfejsu",
   "appearance.network": "Wskaźnik sieci",
+  "appearance.networkHint": "Pokazuje połączenie u góry ekranu głównego. Otwórz go, aby zobaczyć szczegóły.",
   "appearance.networkVisibility": "Widoczność wskaźnika sieci",
   "appearance.size": "Rozmiar kafelków",
   "appearance.tiny": "Najmniejszy",

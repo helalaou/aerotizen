@@ -209,6 +209,7 @@
   "common.hide": "Sembunyikan",
   "appearance.title": "Tampilan antarmuka",
   "appearance.network": "Indikator jaringan",
+  "appearance.networkHint": "Menampilkan koneksi Anda di bagian atas Beranda. Buka untuk melihat detail.",
   "appearance.networkVisibility": "Visibilitas indikator jaringan",
   "appearance.size": "Ukuran aplikasi",
   "appearance.tiny": "Paling kecil",

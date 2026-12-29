@@ -209,6 +209,7 @@
   "common.hide": "Ausblenden",
   "appearance.title": "Darstellung der Oberfläche",
   "appearance.network": "Netzwerkanzeige",
+  "appearance.networkHint": "Zeigt deine Verbindung oben auf dem Startbildschirm. Öffne die Anzeige für Details.",
   "appearance.networkVisibility": "Sichtbarkeit der Netzwerkanzeige",
   "appearance.size": "App-Größe",
   "appearance.tiny": "Winzig",

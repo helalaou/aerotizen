@@ -209,6 +209,7 @@
   "common.hide": "הסתרה",
   "appearance.title": "מראה הממשק",
   "appearance.network": "מחוון רשת",
+  "appearance.networkHint": "מציג את החיבור שלך בראש מסך הבית. אפשר לפתוח אותו לפרטים.",
   "appearance.networkVisibility": "הצגת מחוון הרשת",
   "appearance.size": "גודל האפליקציות",
   "appearance.tiny": "זעיר",

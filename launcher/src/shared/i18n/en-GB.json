@@ -209,6 +209,7 @@
   "common.hide": "Hide",
   "appearance.title": "Interface appearance",
   "appearance.network": "Network indicator",
+  "appearance.networkHint": "Shows your connection at the top of Home. Open it for details.",
   "appearance.networkVisibility": "Network indicator visibility",
   "appearance.size": "App size",
   "appearance.tiny": "Tiny",

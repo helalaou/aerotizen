@@ -209,6 +209,7 @@
   "common.hide": "پنهان کردن",
   "appearance.title": "ظاهر رابط کاربری",
   "appearance.network": "نشانگر شبکه",
+  "appearance.networkHint": "اتصال شما را بالای صفحه اصلی نشان می‌دهد. برای جزئیات بازش کنید.",
   "appearance.networkVisibility": "قابلیت نمایش نشانگر شبکه",
   "appearance.size": "اندازه برنامه‌ها",
   "appearance.tiny": "ریز",

@@ -209,6 +209,7 @@
   "common.hide": "छिपाएँ",
   "appearance.title": "इंटरफ़ेस का रूप-रंग",
   "appearance.network": "नेटवर्क इंडिकेटर",
+  "appearance.networkHint": "होम में सबसे ऊपर आपका कनेक्शन दिखाता है। जानकारी के लिए इसे खोलें।",
   "appearance.networkVisibility": "नेटवर्क इंडिकेटर दिखाना",
   "appearance.size": "ऐप का आकार",
   "appearance.tiny": "सबसे छोटा",

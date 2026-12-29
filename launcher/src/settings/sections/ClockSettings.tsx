@@ -134,7 +134,11 @@ export const ClockSettings = ({ settings, actions, clock, openedAt }: Props) => 
           />
         </SettingsField>
       )}
-      <SettingsField title={t("appearance.network")}>
+      <SettingsField
+        title={t("appearance.network")}
+        description={t("appearance.networkHint")}
+        groupsNext={settings.showNetwork}
+      >
         <SettingsToggle
           focusKey="network-visibility"
           label={t("appearance.networkVisibility")}

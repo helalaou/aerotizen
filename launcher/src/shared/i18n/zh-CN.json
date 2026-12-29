@@ -209,6 +209,7 @@
   "common.hide": "隐藏",
   "appearance.title": "界面外观",
   "appearance.network": "网络指示图标",
+  "appearance.networkHint": "在主页顶部显示您的网络连接。打开可查看详情。",
   "appearance.networkVisibility": "网络指示图标显示设置",
   "appearance.size": "应用大小",
   "appearance.tiny": "极小",
