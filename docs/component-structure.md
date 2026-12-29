@@ -11,6 +11,10 @@ screens need the same behavior, rather than because they have a similar shape.
 | `home/components/Home`                                               | Compose the screen and refresh focus when its inventory or layout changes       | Shared settings/inventory and Home controller                                |
 | `HomeHeader`                                                         | Shortcuts, page tabs and status placement                                       | Home navigation and shared status stores                                     |
 | `HomeGreeting`                                                       | Greeting, day's weather and next sunrise or sunset on the Cinema home screen    | Status clock and weather, the clock formatter and translated text            |
+| `FocusCaption`                                                       | Name of the programme, app or input in focus, with its details                  | Home state, inventory and input presentation                                 |
+| `PageClock`                                                          | Custom clock and weather inside a layout page                                   | Status clock and weather, clock settings                                     |
+| `ProgrammeBackdrop`                                                  | Picture of the focused programme behind a layout page                           | Continue Watching backdrop lookup                                            |
+| `ContinueScroller`                                                   | Continue Watching as a sideways row inside a layout page                        | Home state offsets and the Continue Watching refs                            |
 | `HeaderFocusIndicator`                                               | Measure a registered shortcut/tab and render its focus position                 | Explicit `shortcuts` or `tabs` group                                         |
 | `AppGrid`                                                            | Render one keyed page of apps, preserving artwork while another page is active  | Ordered IDs, app records, layout settings and visibility                     |
 | `AppCard`, `FireplaceCard`                                           | Launchable Home app and fireplace presentation                                  | Existing app commands through `HomeControl`                                  |
@@ -26,8 +30,8 @@ screens need the same behavior, rather than because they have a similar shape.
 | `status/Clock`                                                       | One time/date view with compact, vertical, horizontal, minimal and bold layouts | Shared time snapshot and formatter; no timer                                 |
 | `WeatherStatus`, `NetworkStatus`                                     | Render status data                                                              | Shared snapshots; no requests or DOM scraping                                |
 | `settings/SettingsRoot`                                              | Open/closed shell and lazy content lifetime                                     | Settings view state                                                          |
-| `SettingsContent`                                                    | Assemble sections and bind screen navigation                                    | Shared preferences and Settings inventory/actions                            |
-| `layout/SettingsDrawer`                                              | Category sidebar and active pane, shared by both themes                         | Drawer state and registered pane refs                                        |
+| `SettingsContent`                                                    | Assemble sections                                                               | Shared preferences and Settings inventory/actions                            |
+| `layout/SettingsDrawer`                                              | Category sidebar, active pane and screen navigation, shared by both themes      | Drawer state and registered pane refs                                        |
 | `SettingsCategory`, `SettingsHelp`                                   | Sidebar rows, update notice and remote help                                     | Explicit row props and translations                                          |
 | `SettingsFocusIndicator`                                             | Measure registered Settings controls and render the focus position              | Sidebar/content container refs                                               |
 | `AppearanceSettings`, `ClockSettings`, `InputSettings`               | Appearance/card choices, clock choices and Live TV/HDMI controls respectively   | Section-specific settings and named actions                                  |
@@ -88,9 +92,24 @@ arrangement, vertical scroll mode, whether its first screen and the sections bel
 it are separate screens, and whether the layout looks up backdrops for Continue
 Watching. Home rendering and remote navigation read the same ordered groups,
 including sections below the first screen. A layout with separate screens
-returns to the Continue Watching card that was left.
+returns to the Continue Watching card that was left. A layout whose registry entry
+sets `clock: "pageWhenCustom"` shows a custom clock inside its page, and the header
+then keeps its compact height.
 `home/layouts` supplies the rendering and CSS for each layout. Shared cards
 receive presentation options and keep their focus and launch behaviour.
+`InputCard` owns the shapes a layout can ask for with `variant`: `pill` and `inline`. `ContinueWatchingCard` takes
+`details`: `below` the artwork, `overlay` on it, or `bare` (the picture alone, with its progress, at the size the layout
+gives the card). Each shape lives in the card's own CSS.
+
+A layout that places its items on the screen rather than in rows supplies a `Page`
+instead of `Sections`. Home gives it the apps, inputs, Continue Watching items and
+settings, and the page fills the height under the header. Its registry entry sets
+`navigation: "nearest"`, so an arrow moves to the nearest item in that direction
+(`home/state/layoutNavigation.ts`). The page marks each block of items with
+`data-layout-block`; blocks whose heights overlap form a band, and Left and Right stay
+in their band. `appsBesideInputs` makes the first row of apps and the inputs one band
+for navigation. `rememberMoves` sends the opposite Up or Down arrow back along the
+last moves, up to eight, and repeating a move just undone goes forward again.
 
 ## Preference ownership
 
@@ -127,6 +146,15 @@ in UI scopes; native editors retain browser repeat behaviour.
 Closing, hiding or replacing a scope cancels its pending input; releases never move
 to the newly exposed screen. Activation subscriptions cancel pending input before
 another key event, including Home's long-press timer.
+
+`bindSettingsBackHold` can close Settings only if the launcher receives a Back keydown
+and the key stays down for the shared long-press time. Some TVs send a short press
+on release or exit the app without delivering the hold.
+Two separate remote Back presses within 350 ms close Settings on the second release.
+If the TV consumes the first Back to dismiss its keyboard, IME_CANCEL allows 500 ms for the next Back press to account for keyboard dismissal latency.
+Keyboard Escape keeps its normal step-by-step behaviour on repeated presses.
+The listener is bound before the launcher keys and acts only while Settings is the front screen, because the
+first Back can replace the scope that received the press.
 
 `createLauncherInputScopes` adapts Fireplace and input playback, then receives the
 Settings and Home input scopes in that priority order. Screen-owned scopes keep
@@ -458,7 +486,7 @@ a device** stays at the top. **Manage** opens a paired device's actions; Back cl
 removal prompt, then the actions. Devices that share a name also show their address.
 
 Tizen cannot rename a remote device. Local names live in the `bluetoothNames`
-preference, keyed by upper-case MAC address, and appear only in AeroTizen.
+preference, keyed by upper-case MAC address, and appear only in aerotizen.
 Removing a device also deletes its name. The development preview supplies a sample
 adapter through `PlatformOverrides.bluetooth`; elsewhere a browser has no Bluetooth API
 and the pane says Bluetooth is unavailable.
@@ -558,6 +586,10 @@ keys and values also remain compatible.
 | `home/components/Home/Home.module.css`                                                           | Home viewport, fades, page reveals, section spacing and content clearance     |
 | `home/components/HomeHeader/HomeHeader.module.css`                                               | Header layout, shortcuts, tabs, clock position and expanded clock clearance   |
 | `home/components/HomeGreeting/HomeGreeting.module.css`                                           | Greeting and weather lines and their share of the free space                  |
+| `home/components/FocusCaption/FocusCaption.module.css`                                           | Caption type and progress, light accent over the picture                      |
+| `home/components/PageClock/PageClock.module.css`                                                 | Placement of the clock inside a layout page                                   |
+| `home/components/ProgrammeBackdrop/ProgrammeBackdrop.module.css`                                 | Layer of the programme picture behind a layout page                           |
+| `home/layouts/DiptychLayout/DiptychLayout.module.css`                                            | Diptych columns, programme and app tracks, input grid                         |
 | `home/components/HeaderFocusIndicator/HeaderFocusIndicator.module.css`                           | Measured shortcut/tab focus plates and shared motion durations                |
 | `status/Clock/Clock.module.css`                                                                  | Compact, vertical, horizontal, minimal and bold time/date layouts             |
 | `status/HeaderStatus/HeaderStatus.module.css`                                                    | Compact/expanded status placement                                             |

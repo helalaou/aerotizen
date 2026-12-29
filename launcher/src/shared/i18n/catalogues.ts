@@ -5,16 +5,21 @@ import en from "./en.json";
 import enGB from "./en-GB.json";
 import es419 from "./es-419.json";
 import esES from "./es-ES.json";
+import fa from "./fa.json";
 import fr from "./fr.json";
 import gsw from "./gsw.json";
 import he from "./he.json";
+import hi from "./hi.json";
 import id from "./id.json";
 import it from "./it.json";
+import ko from "./ko.json";
+import pl from "./pl.json";
 import ptBR from "./pt-BR.json";
 import ptPT from "./pt-PT.json";
 import ru from "./ru.json";
 import tr from "./tr.json";
 import vi from "./vi.json";
+import zhCN from "./zh-CN.json";
 
 export type MessageKey = keyof typeof en;
 
@@ -25,16 +30,21 @@ const english = { name: "English (US)", messages: en };
 const britishEnglish = { name: "English (UK)", messages: enGB };
 const europeanSpanish = { name: "Español (España)", messages: esES };
 const latinAmericanSpanish = { name: "Español (Latinoamérica)", messages: es419 };
+const farsi = { name: "فارسی", messages: fa, direction: "rtl" as const };
 const french = { name: "Français", messages: fr };
 const swissGerman = { name: "Schwiizerdütsch", messages: gsw };
 const hebrew = { name: "עברית", messages: he, direction: "rtl" as const };
+const hindi = { name: "हिन्दी", messages: hi };
 const indonesian = { name: "Bahasa Indonesia", messages: id };
 const italian = { name: "Italiano", messages: it };
+const korean = { name: "한국어", messages: ko };
+const polish = { name: "Polski", messages: pl };
 const brazilianPortuguese = { name: "Português (Brasil)", messages: ptBR };
 const europeanPortuguese = { name: "Português (Portugal)", messages: ptPT };
 const russian = { name: "Русский", messages: ru };
 const turkish = { name: "Türkçe", messages: tr };
 const vietnamese = { name: "Tiếng Việt", messages: vi };
+const simplifiedChinese = { name: "简体中文", messages: zhCN };
 
 export const catalogues: Readonly<
   Record<string, { name: string; messages: Partial<Record<MessageKey, string>>; direction?: "rtl" }>
@@ -46,16 +56,21 @@ export const catalogues: Readonly<
   "en-GB": britishEnglish,
   "es-ES": europeanSpanish,
   "es-419": latinAmericanSpanish,
+  fa: farsi,
   fr: french,
   gsw: swissGerman,
   he: hebrew,
+  hi: hindi,
   id: indonesian,
   it: italian,
+  ko: korean,
+  pl: polish,
   "pt-BR": brazilianPortuguese,
   "pt-PT": europeanPortuguese,
   ru: russian,
   tr: turkish,
   vi: vietnamese,
+  "zh-CN": simplifiedChinese,
 };
 export const fallbackLanguage = "en";
 

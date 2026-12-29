@@ -16,6 +16,10 @@ shared defaults and no theme builds on another one's values, so changing one the
 never changes another.
 A theme's fonts ship with the launcher: `launcher/css/fonts.css` declares them, and
 each family sits in `launcher/fonts/<family>/` next to its licence, `OFL.txt`.
+When a theme's font lacks letters that a language needs, give that language another
+shipped font with `:lang()`, so one font draws whole words. A language that needs its
+own font in every theme, like Farsi, sets `--font-script` in `base.css`.
+`theme_fonts.spec.cjs` checks every language in every theme.
 On Home, give a surface that moves or changes with the focus a flat colour, or an
 image when it needs a gradient, as Gloss does for its tile sheen: a TV that rasters
 with its CPU draws a CSS gradient again on every frame while its layer animates.
@@ -31,9 +35,12 @@ a variable with its own value as the fallback, for example
 `border-radius: var(--home-card-radius, 10px)`, so Classic and Glass leave them
 unset:
 
-- type: `--font-ui`, `--app-label-weight`, `--header-tab-weight`,
+- type: `--font-ui`, `--font-ui-descent` (room kept under the last line of a
+  clamped title, for fonts whose letters reach below a tight line height),
+  `--app-label-weight`, `--header-tab-weight`,
   `--home-section-heading-weight`, `--home-section-heading-tracking`,
   `--continue-title-weight`, `--clock-date-weight`, `--clock-time-weight`,
+  `--clock-digits-font`, `--clock-digits-weight`, `--clock-digits-shadow`, `--clock-period-shadow`, `--clock-colon-opacity`,
   `--settings-title-transform`, `--settings-title-tracking`,
   `--settings-sidebar-line-height`, `--settings-return-label-wrap`;
 - radii: `--home-card-radius`, `--continue-card-radius`,
@@ -44,7 +51,8 @@ unset:
   `--home-card-selection-offset`;
 - Continue Watching: `--continue-title-text`, `--continue-focus-label-surface`,
   `--continue-focus-title-text`, `--continue-focus-episode-text`,
-  `--continue-artwork-mark`, `--continue-artwork-mark-shadow`;
+  `--continue-focus-progress`, `--continue-artwork-mark`,
+  `--continue-artwork-mark-shadow`;
 - inputs: `--input-connected-text`, `--input-connected-icon-text`,
   `--input-connected-subtitle-text`, `--input-focus-icon-text`,
   `--input-empty-opacity`, `--input-empty-surface`, `--input-empty-border`;
@@ -52,11 +60,11 @@ unset:
   `--header-tab-plate-surface`, `--header-tab-plate-shadow`,
   `--header-tab-plate-border`, `--header-tab-plate-text`,
   `--header-tab-focus-shadow`, `--header-tab-underline`,
-  `--header-tab-underline-shadow`, `--header-tab-dot-bottom`,
-  `--header-status-shadow`,
+  `--header-tab-underline-shadow`, `--header-status-shadow`,
   `--header-status-divider`;
 - Settings: `--choice-selected-text`, `--settings-category-icon`,
   `--settings-scroll-ring-room`, `--settings-card-unselected-opacity`;
+- focus caption: `--caption-progress-track`;
 - spacing and toast: `--home-row-clearance`, `--toast-text`, `--toast-shadow`.
 
 The three `--input-connected-*` text variables are declared in each theme file,
@@ -144,7 +152,8 @@ keeps images rounded when moving cards expose their overflow.
 app and Continue Watching rows.
 
 `ContinueWatchingRow` owns its track spacing. `ContinueWatchingCard` owns focus,
-artwork, titles and progress, below the artwork in Standard and over it in Cinema.
+artwork, titles and progress, below the artwork in Standard, over it in Cinema, and alone with the
+picture when a layout sizes the card itself.
 `ContinueWatchingSourceBadge` serves the card corner. Episode titles combine a local display
 modifier with the shared `truncate` utility; other titles keep their two-line clamp.
 Tests use `#continue-items > [data-key]`, `data-focused` and `data-continue-part`
@@ -153,7 +162,7 @@ hooks. Keep card focus paint and motion with the card, rather than in `base.css`
 `InputDock` owns collection spacing and the compact dock. `InputCard` owns its
 frame, icon, labels, status badge and focused/disconnected states. Their styles
 use `data-theme` to stack the icon above the label and show the status badge in
-Glass, Gloss, Amethyst, Mint, Halo, Pop and Frost. Classic uses a horizontal card.
+Glass, Gloss, Amethyst, Mint, Halo, Pop, Retro and Frost. Classic uses a horizontal card.
 Pass the compact layout explicitly so child geometry can use it directly. The card
 exposes `data-input-card`, `data-status`, `data-disconnected` and `data-input-part`
 hooks. Theme tokens own neutral input paint. Connection status palettes keep local

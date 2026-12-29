@@ -60,6 +60,7 @@ const compileRuntimeScript = async ({
           "fs",
           "http",
           "https",
+          "os",
           "crypto",
           "url",
           ...Object.keys(SERVICE_ENTRIES).map((name) => "./" + name),
@@ -195,6 +196,29 @@ const previewStyles: Plugin = {
   },
 };
 
+const previewEntries: Readonly<Record<string, string>> = {
+  [path.join(source, "src/services/createSettingsService")]: path.join(
+    source,
+    "src/dev/createPreviewSettingsService.ts",
+  ),
+  [path.join(source, "src/shared/apps/appPresentation")]: path.join(source, "src/dev/previewAppPresentation.ts"),
+};
+
+const previewModules: Plugin = {
+  name: "aerotizen-preview-modules",
+  enforce: "pre",
+  resolveId(id, importer) {
+    if (!importer || !id.startsWith(".")) {
+      return;
+    }
+    const entry = previewEntries[path.resolve(path.dirname(importer), id)];
+    // Vite passes importers with forward slashes on Windows.
+    if (entry && entry !== path.resolve(importer)) {
+      return entry;
+    }
+  },
+};
+
 export default defineConfig(({ command, mode }) => {
   const output = path.join(root, "dist", outputNames[mode] ?? "launcher");
   const preview = command === "serve" || mode === "demo";
@@ -213,6 +237,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       preview && previewStyles,
+      preview && previewModules,
       preact({
         devToolsEnabled: false,
         // The legacy runtime loads as classic scripts and cannot accept Prefresh imports.

@@ -14,11 +14,11 @@ test("Hebrew resolves from current and former language codes", () => {
   assert.equal(resolveLanguage("ar", ["he-IL"]), "ar");
 });
 
-test("Hebrew and Arabic read right to left, other languages left to right", () => {
+test("Hebrew, Arabic and Farsi read right to left, other languages left to right", () => {
   const translations = createTranslations("en");
   for (const language of Object.keys(catalogues)) {
     translations.setLanguage(language);
-    assert.equal(translations.getSnapshot().rtl, language === "he" || language === "ar", language);
+    assert.equal(translations.getSnapshot().rtl, ["ar", "fa", "he"].includes(language), language);
   }
 });
 

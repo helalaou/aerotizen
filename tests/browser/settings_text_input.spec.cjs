@@ -9,21 +9,23 @@ const openSettings = async (page, theme) => {
     }
   }, theme);
   await page.goto("/");
-  await expect(page).toHaveTitle("AeroTizen");
+  await expect(page).toHaveTitle("aerotizen");
   await page.waitForFunction(() => AeroTizen.apps.getSnapshot().ready && AeroTizen.inputs.getSnapshot().sources.length);
   await page.locator("#gear").click();
 };
 const nativeKey = (page, key, phase, extra = {}) =>
   page.evaluate(
     ({ key, phase, extra }) => {
-      document.activeElement.dispatchEvent(
-        new KeyboardEvent(phase, {
-          keyCode: AeroTizen.config.KEY[key],
-          bubbles: true,
-          cancelable: true,
-          ...extra,
-        }),
-      );
+      for (const type of [phase].flat()) {
+        document.activeElement.dispatchEvent(
+          new KeyboardEvent(type, {
+            keyCode: AeroTizen.config.KEY[key],
+            bubbles: true,
+            cancelable: true,
+            ...extra,
+          }),
+        );
+      }
     },
     { key, phase, extra },
   );
@@ -56,6 +58,23 @@ test(`${theme} held Back leaves the text field, then search, then the Settings p
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-settings-drawer="frame"]')).toHaveAttribute("data-expanded", "false");
   await expect(page.locator("#editor")).toBeVisible();
+  await test.step("two short TV Back taps close Settings when the TV keeps long presses", async () => {
+    await openCategory(page, "weather");
+    await page.locator('[data-key="weather:change"]').click();
+    await expect(input).toBeFocused();
+    await nativeKey(page, "BACK", ["keydown", "keyup", "keydown", "keyup"]);
+    await expect(page.locator("#editor")).toBeHidden();
+    await page.locator("#gear").click();
+  });
+  await test.step("keeping Back held closes Settings from inside a text field", async () => {
+    await openCategory(page, "weather");
+    await page.locator('[data-key="weather:change"]').click();
+    await expect(input).toBeFocused();
+    await page.keyboard.down("Escape");
+    await expect(page.locator("#editor")).toBeHidden();
+    await page.keyboard.up("Escape");
+    await expect(page.locator("#gear")).toBeVisible();
+  });
 });
 test(`${theme} input-name drafts survive external updates, finish with Done and save on Settings close`, async ({
   page,

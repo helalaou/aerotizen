@@ -77,6 +77,7 @@ export const decodeAioSnapshot = (raw: string, nonce: string): unknown[] => {
       episode: number(record.episode),
       timestamp: number(record.timestamp),
       // Only public artwork identifiers, never a URL supplied by the other app.
+      imdb_id: imdb,
       image_url: imdb ? "https://images.metahub.space/poster/small/" + imdb + "/img" : "",
       background_url: imdb ? "https://images.metahub.space/background/medium/" + imdb + "/img" : "",
     });
@@ -155,7 +156,7 @@ export const createAioContinueWatchingProvider = (
               id: app.id,
               name: "AIOStreams",
               icon: app.iconPath,
-              storeId: "",
+              storeIds: [],
               localFeedId: AIO_APP_ID,
               supportsSeparateBackdrop: true,
               status: "Not selected",
@@ -203,12 +204,17 @@ export const createAioContinueWatchingProvider = (
           !ITEM_ID.test(payload.id) ||
           !current.ids.has(payload.id)
         ) {
+          failed();
           return;
         }
         const nonce = current.nonce;
         const id = payload.id;
         const launch = () => {
           try {
+            if (disposed || current.expires < Date.now()) {
+              failed();
+              return;
+            }
             const tizen = runtime.tizen;
             if (!tizen?.application || !tizen.ApplicationControl || !tizen.ApplicationControlData) {
               failed();

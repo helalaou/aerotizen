@@ -58,6 +58,19 @@
       justify-content: flex-end;
     }
   }
+
+  &[data-clock-in-page="true"] {
+    --header-height: 112px;
+    --header-min-height: 0px;
+    --header-padding-top: 0px;
+    --header-padding-bottom: 0px;
+    --header-align: center;
+    --header-shortcuts-offset: 0px;
+
+    & > [data-header-status] {
+      visibility: hidden;
+    }
+  }
 }
 
 .shortcuts {
@@ -147,7 +160,7 @@
   min-width: 155px;
   height: 60px;
   padding: 0 25px;
-  font-family: var(--font-ui, "SamsungOne", "Roboto", Arial, sans-serif);
+  font-family: var(--font-script, none), var(--font-ui, "SamsungOne", "Roboto", Arial, sans-serif);
   font-size: 25px;
   font-weight: var(--header-tab-weight, 500);
   border: 1px solid transparent;
@@ -169,13 +182,13 @@
 
   /* The focus plate moves to the tab about to open, so the current page
      keeps its own marker: a dot under its label, in the label colour so
-     it works in every theme. Themes with an underline under the focused
-     tab (Amethyst) drop the dot onto the same line via the variable. */
+     it works in every theme. It stays inside the tab, clear of any
+     underline a theme draws below it (Amethyst). */
   &[aria-pressed="true"]::after {
     content: "";
     position: absolute;
     left: 50%;
-    bottom: var(--header-tab-dot-bottom, 7px);
+    bottom: 7px;
     width: 6px;
     height: 6px;
     margin-left: -3px;

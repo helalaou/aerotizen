@@ -21,8 +21,12 @@ html {
   width: var(--launcher-width);
   height: 1080px;
   overflow: hidden;
-  font-family: var(--font-ui, "Roboto", "SamsungOne", "Helvetica Neue", Arial, sans-serif);
+  font-family: var(--font-script, none), var(--font-ui, "Roboto", "SamsungOne", "Helvetica Neue", Arial, sans-serif);
   -webkit-font-smoothing: antialiased;
+}
+/* A language's own font goes before every theme's font. */
+html:lang(fa) {
+  --font-script: "Vazirmatn";
 }
 h2 {
   font-size: 39px;
@@ -51,6 +55,6 @@ body {
   height: 1080px;
   overflow: hidden;
   color: var(--fg);
-  font-family: var(--font-ui, "Roboto", "SamsungOne", "Helvetica Neue", Arial, sans-serif);
+  font-family: var(--font-script, none), var(--font-ui, "Roboto", "SamsungOne", "Helvetica Neue", Arial, sans-serif);
   -webkit-font-smoothing: antialiased;
 }
