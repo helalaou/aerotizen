@@ -142,6 +142,18 @@ export const ClockSettings = ({ settings, actions, clock, openedAt }: Props) => 
           onChange={actions.setNetworkVisible}
         />
       </SettingsField>
+      <SettingsField
+        title={t("connection.speedTestAutomatic")}
+        description={t("connection.speedTestHint")}
+        hidden={!settings.showNetwork}
+      >
+        <SettingsToggle
+          focusKey="speed-test-automatic"
+          label={t("connection.speedTestAutomatic")}
+          checked={settings.speedTestAutomatic}
+          onChange={actions.setSpeedTestAutomatic}
+        />
+      </SettingsField>
     </>
   );
 };

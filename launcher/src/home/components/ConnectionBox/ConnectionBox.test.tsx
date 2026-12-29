@@ -20,24 +20,27 @@ const CHECKING: ConnectionTestSnapshot = {
 const ONLINE: ConnectionTestSnapshot = { ...CHECKING, internet: "online" };
 const WIFI: NetworkSnapshot = { kind: "wifi", strength: 1, visible: true };
 
-const harness = (network: NetworkSnapshot, result: ConnectionTestSnapshot) => {
+const harness = (network: NetworkSnapshot, result: ConnectionTestSnapshot, speedTestAutomatic = true) => {
   const status = createTestStatus();
   status.network.set(network);
   const test = createStore(result);
+  const readTv = vi.fn();
   const start = vi.fn();
   const stop = vi.fn();
-  const env: Pick<HomeEnvironment, "dismiss" | "nodes" | "status"> & { runtime: unknown } = {
+  const env: Pick<HomeEnvironment, "dismiss" | "nodes" | "status"> & { runtime: unknown; settings: unknown } = {
     dismiss: vi.fn(),
     nodes: new Map(),
-    runtime: { connectionTest: { ...test, start, stop } },
+    runtime: { connectionTest: { ...test, readTv, start, stop } },
+    settings: createStore({ speedTestAutomatic }),
     status,
   };
+  const scope = createInputScope({});
   const view = renderWithEnglish(
-    <InputScopeContext.Provider value={createInputScope({})}>
+    <InputScopeContext.Provider value={scope}>
       <ConnectionBox env={env as HomeEnvironment} />
     </InputScopeContext.Provider>,
   );
-  return { ...view, start, status, stop, test };
+  return { ...view, readTv, start, status, stop, test };
 };
 
 test.each([
@@ -86,4 +89,27 @@ test("a new connection is checked again and closing the box stops the check", as
   expect(h.start).toHaveBeenCalledTimes(2);
   h.unmount();
   expect(h.stop).toHaveBeenCalledTimes(2);
+});
+
+test("without the automatic test, only the Speed test button starts it", async () => {
+  const h = harness(WIFI, ONLINE, false);
+  expect(h.readTv).toHaveBeenCalledOnce();
+  expect(h.start).not.toHaveBeenCalled();
+  expect(screen.getByRole("dialog", { name: "Connected to the internet" })).toBeDefined();
+  expect(screen.queryByText("Download speed")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "OK" }));
+
+  await act(() => screen.getByRole("button", { name: "Speed test" }).click());
+  expect(h.start).toHaveBeenCalledOnce();
+  expect(screen.getByText("Download speed")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Speed test" })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "OK" }));
+});
+
+test("a TV that cannot say whether it has internet shows its network instead", async () => {
+  const h = harness(WIFI, { ...CHECKING, internet: "unknown" }, false);
+  expect(screen.getByRole("dialog", { name: "Connected to your network" })).toBeDefined();
+  await act(() => h.status.network.set({ kind: "offline", strength: null, visible: true }));
+  expect(screen.getByRole("dialog", { name: "No internet" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Speed test" })).toBeNull();
 });

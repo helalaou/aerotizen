@@ -14,7 +14,8 @@ const SIGNAL_LABELS = {
 export const getInternetState = (
   { internet }: ConnectionTestSnapshot,
   { kind }: Pick<NetworkSnapshot, "kind">,
-): ConnectionTestSnapshot["internet"] => (internet === "checking" && kind === "offline" ? "offline" : internet);
+): ConnectionTestSnapshot["internet"] =>
+  kind === "offline" && (internet === "checking" || internet === "unknown") ? "offline" : internet;
 
 export const getSignalLabelKey = (symbol: string) =>
   symbol in SIGNAL_LABELS ? SIGNAL_LABELS[symbol as keyof typeof SIGNAL_LABELS] : undefined;

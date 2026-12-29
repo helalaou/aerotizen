@@ -97,6 +97,7 @@ export interface SettingsActions {
   setNumerals(numerals: "latn" | "arab"): void;
   setPerformanceMode(enabled: boolean): void;
   setSpeed(direction: number): void;
+  setSpeedTestAutomatic(automatic: boolean): void;
   setTempUnit(unit: TemperatureUnit): void;
   setTheme(theme: Theme): void;
   setTimeFormat(format: TimeFormat | "none"): void;

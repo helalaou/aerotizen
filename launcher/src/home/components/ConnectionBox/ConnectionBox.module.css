@@ -90,19 +90,28 @@
   opacity: 0.75;
 }
 
-.dismiss {
+.button {
   display: block;
   box-sizing: border-box;
   width: 100%;
   height: 56px;
   margin: 20px 0 0;
-  border: 2px solid var(--focus);
+  border: 2px solid rgba(128, 128, 128, 0.5);
   border-radius: 17px;
   outline: none;
   color: var(--menu-text);
-  background: var(--menu-focus-surface);
+  background: transparent;
   font-family: inherit;
   font-size: 22px;
   font-weight: 600;
   cursor: pointer;
+
+  &:focus {
+    border-color: var(--focus);
+    background: var(--menu-focus-surface);
+  }
+
+  & + & {
+    margin-top: 12px;
+  }
 }

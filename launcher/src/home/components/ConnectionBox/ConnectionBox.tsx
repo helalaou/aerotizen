@@ -1,5 +1,5 @@
-import { CircleCheck, CircleX, LoaderCircle } from "lucide-preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { CircleCheck, CircleX, LoaderCircle, Network } from "lucide-preact";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { FIXED_NAMES } from "../../../shared/fixedNames";
 import { useStore } from "../../../shared/hooks/useStore";
@@ -29,6 +29,7 @@ const INTERNET_STATES = {
   checking: { icon: LoaderCircle, labelKey: "connection.checking" },
   offline: { icon: CircleX, labelKey: "connection.offline" },
   online: { icon: CircleCheck, labelKey: "connection.online" },
+  unknown: { icon: Network, labelKey: "connection.onNetwork" },
 } as const;
 
 export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
@@ -36,7 +37,10 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
   const { connectionTest } = env.runtime;
   const network = useStore(env.status.network);
   const result = useStore(connectionTest);
-  const button = useRef<HTMLButtonElement>(null);
+  const { speedTestAutomatic } = useStore(env.settings);
+  const [testing, setTesting] = useState(speedTestAutomatic);
+  const testButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const [position, setPosition] = useState({ left: "0px", top: "0px" });
   const internet = getInternetState(result, network);
   const signalKey =
@@ -44,6 +48,7 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
       ? getSignalLabelKey(getNetworkPresentation(network).symbol)
       : undefined;
   const { downloadMbps, measuring, uploadMbps } = result;
+  const showSpeed = testing && internet === "online";
 
   useInputScope({
     modal: true,
@@ -51,21 +56,32 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
       if (phase === "up") {
         return "native";
       }
+      if (action === "confirm" && testButton.current && document.activeElement === testButton.current) {
+        setTesting(true);
+        return "handled";
+      }
       if (action === "confirm" || action === "back" || code === TAB_KEY_CODE) {
         env.dismiss();
         return "handled";
+      }
+      if (action === "up" || action === "down") {
+        focusControl(action === "up" && testButton.current ? testButton.current : closeButton.current);
       }
       return action ? "handled" : "native";
     },
   });
   // A cable or Wi-Fi change while the box is open needs a new answer.
-  useEffect(() => {
-    connectionTest.start();
-    return connectionTest.stop;
-  }, [connectionTest, network.kind]);
   useLayoutEffect(() => {
-    focusControl(button.current);
-  }, []);
+    if (testing) {
+      connectionTest.start();
+    } else {
+      connectionTest.readTv();
+    }
+    return connectionTest.stop;
+  }, [connectionTest, network.kind, testing]);
+  useLayoutEffect(() => {
+    focusControl(closeButton.current);
+  }, [testing]);
   useLayoutEffect(() => {
     const icon = env.nodes.get(NETWORK_KEY)?.getBoundingClientRect();
     if (!icon) {
@@ -119,7 +135,7 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
               <dd class={styles.value}>{t(signalKey)}</dd>
             </>
           )}
-          {internet === "online" && (
+          {showSpeed && (
             <>
               <dt class={styles.term}>{t("connection.speed")}</dt>
               <dd class={styles.value} data-connection-speed="download">
@@ -132,12 +148,17 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
             </>
           )}
         </dl>
-        {internet === "online" && (
+        {showSpeed && (
           <p class={styles.verdict} data-connection-verdict>
             {measuring !== "download" && downloadMbps !== null && t(getSpeedVerdictKey(downloadMbps))}
           </p>
         )}
-        <button ref={button} type="button" class={styles.dismiss} onClick={env.dismiss}>
+        {!testing && network.kind !== "offline" && (
+          <button ref={testButton} type="button" class={styles.button} onClick={() => setTesting(true)}>
+            {t("connection.speedTest")}
+          </button>
+        )}
+        <button ref={closeButton} type="button" class={styles.button} onClick={env.dismiss}>
           {t("update.dismiss")}
         </button>
       </section>
