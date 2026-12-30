@@ -80,7 +80,7 @@
   "settings.about.community": "Agradecemos tus ideas, avisos de errores y resultados de pruebas en televisores.",
   "settings.about.project": "Página del proyecto",
   "settings.homeButton.title": "Botón Inicio",
-  "settings.homeButton.description": "Ahora mismo, el botón Inicio no vuelve a {{appName}}. Restablécelo para volver a activar {{homeWatcher}} y que el botón Inicio te traiga aquí.",
+  "settings.homeButton.description": "Si el botón Inicio no te trae de vuelta a {{appName}}, restablécelo para volver a activar {{homeWatcher}}.",
   "settings.homeButton.reset": "Restablecer el botón Inicio",
   "settings.homeButton.confirm": "Confirmar restablecimiento",
   "settings.homeButton.confirmHint": "Pulsa de nuevo para restablecer el botón Inicio.",

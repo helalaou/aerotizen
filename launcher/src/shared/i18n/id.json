@@ -80,7 +80,7 @@
   "settings.about.community": "Ide, laporan bug, dan laporan pengujian TV selalu diterima.",
   "settings.about.project": "Halaman proyek",
   "settings.homeButton.title": "Tombol Home",
-  "settings.homeButton.description": "Saat ini tombol Home tidak kembali ke {{appName}}. Atur ulang untuk mengaktifkan lagi {{homeWatcher}} agar tombol Home membawa Anda ke sini.",
+  "settings.homeButton.description": "Jika tombol Home tidak membawa Anda kembali ke {{appName}}, atur ulang untuk mengaktifkan lagi {{homeWatcher}}.",
   "settings.homeButton.reset": "Atur ulang tombol Home",
   "settings.homeButton.confirm": "Konfirmasi atur ulang",
   "settings.homeButton.confirmHint": "Tekan lagi untuk mengatur ulang tombol Home.",

@@ -80,7 +80,7 @@
   "settings.about.community": "Ideas, bug reports and TV test reports are always welcome.",
   "settings.about.project": "Project page",
   "settings.homeButton.title": "Home button",
-  "settings.homeButton.description": "The Home button doesn’t return to {{appName}} right now. Reset it to turn {{homeWatcher}} back on, so Home brings you back here.",
+  "settings.homeButton.description": "If the Home button doesn’t bring you back to {{appName}}, reset it to turn {{homeWatcher}} back on.",
   "settings.homeButton.reset": "Reset Home button",
   "settings.homeButton.confirm": "Confirm reset",
   "settings.homeButton.confirmHint": "Press again to reset the Home button.",

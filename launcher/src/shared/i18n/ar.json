@@ -80,7 +80,7 @@
   "settings.about.community": "يسعدنا دائمًا تلقّي أفكاركم وبلاغات الأخطاء ونتائج تجربتكم على أجهزة التلفاز.",
   "settings.about.project": "صفحة المشروع",
   "settings.homeButton.title": "زر Home",
-  "settings.homeButton.description": "لا يعيدك زر Home إلى {{appName}} حاليًا. أعد ضبطه لتشغيل {{homeWatcher}} من جديد، فيعيدك زر Home إلى هنا.",
+  "settings.homeButton.description": "إذا لم يُعِدك زر Home إلى {{appName}}، فأعد ضبطه لتشغيل {{homeWatcher}} من جديد.",
   "settings.homeButton.reset": "إعادة ضبط زر Home",
   "settings.homeButton.confirm": "تأكيد إعادة الضبط",
   "settings.homeButton.confirmHint": "اضغط مرة أخرى لإعادة ضبط زر Home.",

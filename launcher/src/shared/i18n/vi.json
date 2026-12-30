@@ -80,7 +80,7 @@
   "settings.about.community": "Chúng tôi luôn hoan nghênh ý tưởng, báo lỗi và kết quả thử trên TV của bạn.",
   "settings.about.project": "Trang dự án",
   "settings.homeButton.title": "Nút Home",
-  "settings.homeButton.description": "Hiện nút Home không quay về {{appName}}. Hãy đặt lại để bật lại {{homeWatcher}}, khi đó nút Home sẽ đưa bạn về đây.",
+  "settings.homeButton.description": "Nếu nút Home không đưa bạn về {{appName}}, hãy đặt lại để bật lại {{homeWatcher}}.",
   "settings.homeButton.reset": "Đặt lại nút Home",
   "settings.homeButton.confirm": "Xác nhận đặt lại",
   "settings.homeButton.confirmHint": "Nhấn lần nữa để đặt lại nút Home.",

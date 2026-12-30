@@ -80,7 +80,7 @@
   "settings.about.community": "Идеи, сообщения об ошибках и отчёты о тестах на телевизорах всегда приветствуются.",
   "settings.about.project": "Страница проекта",
   "settings.homeButton.title": "Кнопка Home",
-  "settings.homeButton.description": "Сейчас кнопка Home не возвращает в {{appName}}. Сбросьте её, чтобы снова включить {{homeWatcher}} и кнопка Home возвращала вас сюда.",
+  "settings.homeButton.description": "Если кнопка Home не возвращает вас в {{appName}}, сбросьте её, чтобы снова включить {{homeWatcher}}.",
   "settings.homeButton.reset": "Сбросить кнопку Home",
   "settings.homeButton.confirm": "Подтвердить сброс",
   "settings.homeButton.confirmHint": "Нажмите ещё раз, чтобы сбросить кнопку Home.",

@@ -80,7 +80,7 @@
   "settings.about.community": "از ایده‌ها، گزارش خطاها و نتیجه آزمایش روی تلویزیون‌های مختلف همیشه استقبال می‌کنیم.",
   "settings.about.project": "صفحه پروژه",
   "settings.homeButton.title": "دکمه Home",
-  "settings.homeButton.description": "دکمه Home فعلاً به {{appName}} برنمی‌گردد. آن را بازنشانی کنید تا {{homeWatcher}} دوباره روشن شود و Home شما را به اینجا برگرداند.",
+  "settings.homeButton.description": "اگر دکمه Home شما را به {{appName}} برنمی‌گرداند، آن را بازنشانی کنید تا {{homeWatcher}} دوباره روشن شود.",
   "settings.homeButton.reset": "بازنشانی دکمه Home",
   "settings.homeButton.confirm": "تأیید بازنشانی",
   "settings.homeButton.confirmHint": "برای بازنشانی دکمه Home دوباره فشار دهید.",

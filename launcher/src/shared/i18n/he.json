@@ -80,7 +80,7 @@
   "settings.about.community": "תמיד נשמח לרעיונות, לדיווחים על באגים ולתוצאות בדיקה בטלוויזיות נוספות.",
   "settings.about.project": "דף הפרויקט",
   "settings.homeButton.title": "לחצן Home",
-  "settings.homeButton.description": "כרגע לחצן Home לא מחזיר אל {{appName}}. אפסו אותו כדי להפעיל מחדש את {{homeWatcher}}, ואז הלחצן יחזיר אתכם לכאן.",
+  "settings.homeButton.description": "אם לחצן Home לא מחזיר אתכם אל {{appName}}, אפסו אותו כדי להפעיל מחדש את {{homeWatcher}}.",
   "settings.homeButton.reset": "איפוס לחצן Home",
   "settings.homeButton.confirm": "אישור האיפוס",
   "settings.homeButton.confirmHint": "לחצו שוב כדי לאפס את לחצן Home.",

@@ -80,7 +80,7 @@
   "settings.about.community": "Pomysły, zgłoszenia błędów i wyniki testów na telewizorach są zawsze mile widziane.",
   "settings.about.project": "Strona projektu",
   "settings.homeButton.title": "Przycisk Home",
-  "settings.homeButton.description": "Przycisk Home nie wraca teraz do {{appName}}. Zresetuj go, aby ponownie włączyć usługę {{homeWatcher}}. Wtedy Home znów przeniesie Cię tutaj.",
+  "settings.homeButton.description": "Jeśli przycisk Home nie przenosi Cię z powrotem do {{appName}}, zresetuj go, aby ponownie włączyć usługę {{homeWatcher}}.",
   "settings.homeButton.reset": "Zresetuj przycisk Home",
   "settings.homeButton.confirm": "Potwierdź reset",
   "settings.homeButton.confirmHint": "Naciśnij ponownie, aby zresetować przycisk Home.",

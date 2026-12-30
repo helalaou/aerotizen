@@ -80,7 +80,7 @@
   "settings.about.community": "सुझाव, बग रिपोर्ट और TV टेस्ट रिपोर्ट का हमेशा स्वागत है।",
   "settings.about.project": "प्रोजेक्ट पेज",
   "settings.homeButton.title": "Home बटन",
-  "settings.homeButton.description": "Home बटन अभी {{appName}} पर वापस नहीं लाता। {{homeWatcher}} को फिर से चालू करने के लिए इसे रीसेट करें, ताकि Home आपको यहाँ वापस लाए।",
+  "settings.homeButton.description": "अगर Home बटन आपको {{appName}} पर वापस नहीं लाता, तो {{homeWatcher}} को फिर से चालू करने के लिए इसे रीसेट करें।",
   "settings.homeButton.reset": "Home बटन रीसेट करें",
   "settings.homeButton.confirm": "रीसेट की पुष्टि करें",
   "settings.homeButton.confirmHint": "Home बटन रीसेट करने के लिए फिर से दबाएँ।",

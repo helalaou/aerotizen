@@ -80,7 +80,7 @@
   "settings.about.community": "Ideias, relatórios de erros e testes em TVs são sempre bem-vindos.",
   "settings.about.project": "Página do projeto",
   "settings.homeButton.title": "Botão Home",
-  "settings.homeButton.description": "De momento, o botão Home não volta ao {{appName}}. Reponha-o para reativar o {{homeWatcher}} e o botão Home o trazer de volta aqui.",
+  "settings.homeButton.description": "Se o botão Home não o trouxer de volta ao {{appName}}, reponha-o para reativar o {{homeWatcher}}.",
   "settings.homeButton.reset": "Repor o botão Home",
   "settings.homeButton.confirm": "Confirmar reposição",
   "settings.homeButton.confirmHint": "Prima novamente para repor o botão Home.",

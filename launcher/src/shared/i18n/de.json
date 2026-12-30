@@ -80,7 +80,7 @@
   "settings.about.community": "Ideen, Fehlermeldungen und TV-Testberichte sind jederzeit willkommen.",
   "settings.about.project": "Projektseite",
   "settings.homeButton.title": "Home-Taste",
-  "settings.homeButton.description": "Die Home-Taste führt gerade nicht zu {{appName}} zurück. Setze sie zurück, um {{homeWatcher}} wieder einzuschalten, damit Home dich hierher zurückbringt.",
+  "settings.homeButton.description": "Falls dich die Home-Taste nicht zu {{appName}} zurückbringt, setze sie zurück, um {{homeWatcher}} wieder einzuschalten.",
   "settings.homeButton.reset": "Home-Taste zurücksetzen",
   "settings.homeButton.confirm": "Zurücksetzen bestätigen",
   "settings.homeButton.confirmHint": "Drücke noch einmal, um die Home-Taste zurückzusetzen.",

@@ -80,7 +80,7 @@
   "settings.about.community": "Fikirler, hata bildirimleri ve TV test raporları her zaman memnuniyetle karşılanır.",
   "settings.about.project": "Proje sayfası",
   "settings.homeButton.title": "Ana ekran düğmesi",
-  "settings.homeButton.description": "Ana ekran düğmesi şu anda {{appName}} uygulamasına dönmüyor. {{homeWatcher}} yeniden açılsın ve düğme sizi buraya getirsin diye sıfırlayın.",
+  "settings.homeButton.description": "Ana ekran düğmesi sizi {{appName}} uygulamasına döndürmüyorsa {{homeWatcher}} yeniden açılsın diye düğmeyi sıfırlayın.",
   "settings.homeButton.reset": "Ana ekran düğmesini sıfırla",
   "settings.homeButton.confirm": "Sıfırlamayı onayla",
   "settings.homeButton.confirmHint": "Ana ekran düğmesini sıfırlamak için tekrar basın.",

@@ -80,7 +80,7 @@
   "settings.about.community": "아이디어, 버그 제보, TV 테스트 결과를 언제든지 보내 주세요.",
   "settings.about.project": "프로젝트 페이지",
   "settings.homeButton.title": "Home 버튼",
-  "settings.homeButton.description": "지금은 Home 버튼을 눌러도 {{appName}}(으)로 돌아오지 않습니다. 재설정하면 {{homeWatcher}}이(가) 다시 켜져 Home 버튼으로 여기로 돌아올 수 있습니다.",
+  "settings.homeButton.description": "Home 버튼을 눌러도 {{appName}}(으)로 돌아오지 않으면 재설정하여 {{homeWatcher}}을(를) 다시 켜세요.",
   "settings.homeButton.reset": "Home 버튼 재설정",
   "settings.homeButton.confirm": "재설정 확인",
   "settings.homeButton.confirmHint": "Home 버튼을 재설정하려면 다시 누르세요.",

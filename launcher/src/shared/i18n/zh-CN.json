@@ -80,7 +80,7 @@
   "settings.about.community": "欢迎提出建议、报告问题以及提交电视测试报告。",
   "settings.about.project": "项目页面",
   "settings.homeButton.title": "Home 键",
-  "settings.homeButton.description": "目前按 Home 键不会返回 {{appName}}。重置后会重新启用 {{homeWatcher}}，按 Home 键即可回到这里。",
+  "settings.homeButton.description": "如果按 Home 键无法返回 {{appName}}，请重置以重新启用 {{homeWatcher}}。",
   "settings.homeButton.reset": "重置 Home 键",
   "settings.homeButton.confirm": "确认重置",
   "settings.homeButton.confirmHint": "再按一次即可重置 Home 键。",

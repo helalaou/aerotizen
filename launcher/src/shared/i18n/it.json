@@ -80,7 +80,7 @@
   "settings.about.community": "Idee, segnalazioni di errori e risultati dei test sulle TV sono sempre benvenuti.",
   "settings.about.project": "Pagina del progetto",
   "settings.homeButton.title": "Tasto Home",
-  "settings.homeButton.description": "Al momento il tasto Home non riporta a {{appName}}. Reimpostalo per riattivare {{homeWatcher}}, così Home ti riporterà qui.",
+  "settings.homeButton.description": "Se il tasto Home non ti riporta a {{appName}}, reimpostalo per riattivare {{homeWatcher}}.",
   "settings.homeButton.reset": "Reimposta il tasto Home",
   "settings.homeButton.confirm": "Conferma reimpostazione",
   "settings.homeButton.confirmHint": "Premi di nuovo per reimpostare il tasto Home.",

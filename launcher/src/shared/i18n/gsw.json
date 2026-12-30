@@ -80,7 +80,7 @@
   "settings.about.community": "Idee, Fählermäldige ond Fernseh-Teschtbricht sind immer willkomme.",
   "settings.about.project": "Projäktsiite",
   "settings.homeButton.title": "Home-Taschte",
-  "settings.homeButton.description": "D Home-Taschte füert grad ned zu {{appName}} zrogg. Setz si zrogg, demit {{homeWatcher}} wider lauft ond Home di do ane zroggbringt.",
+  "settings.homeButton.description": "Wenn di d Home-Taschte ned zu {{appName}} zroggbringt, setz si zrogg, demit {{homeWatcher}} wider lauft.",
   "settings.homeButton.reset": "Home-Taschte zroggsetze",
   "settings.homeButton.confirm": "Zroggsetze bestätige",
   "settings.homeButton.confirmHint": "Drück nomou, zum d Home-Taschte zroggsetze.",
