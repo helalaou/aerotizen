@@ -1725,6 +1725,34 @@ test("Settings reset never overwrites a newer handoff or a missing store", () =>
   });
 });
 
+// A TV may start the service twice. The duplicate shares the saved Home mode, so it could reset the file and
+// report success while the instance that watches Home kept its old mode.
+test("only the service instance that owns the port answers a Settings reset", () => {
+  const active = harness({ capability: false });
+  active.api.onStart();
+  active.advance(0);
+  active.handoff("hold");
+  active.handoff("native");
+  const duplicate = harness({ stored: active.stored, capability: false, portInUse: true });
+  duplicate.api.onStart();
+  duplicate.advance(30000);
+  assert.equal(duplicate.homePort.listener, null, "the duplicate never opens the Home control port");
+  const reply = active.portMessage({ action: "reset", expected: receipt(active) });
+  assert.equal(reply.homeControl.mode, "watcher");
+  assert.equal(active.state().homeControl.mode, "watcher", "the active instance changed its own mode");
+  active.advance(3000);
+  assert.equal(active.launches.length, 1, "the watcher runs again");
+});
+
+test("the Home control port opens only once the saved mode is read", () => {
+  const h = harness({ capability: false, holdStorage: true });
+  h.api.onStart();
+  h.advance(0);
+  assert.equal(h.homePort.listener, null, "an unread mode is never shown as blocked");
+  h.releaseStorage();
+  assert.equal(h.portMessage({ action: "status" }).homeControl.mode, "watcher");
+});
+
 test("the Home control port is released on exit and optional when message ports are missing", () => {
   const h = harness({ capability: false });
   h.api.onStart();

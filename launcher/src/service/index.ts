@@ -1435,12 +1435,39 @@ let disposeHomeControlPort: (() => void) | undefined;
 function resetHome(expected: unknown) {
   const from = homeMode.read().mode;
   try {
+    if (!ownsPort) {
+      throw new Error("This service instance does not control Home");
+    }
     const value = homeMode.reset(expected);
     diagnostics.record("home_control.reset", { mode: from, status: "ok" });
     return value;
   } catch (e) {
     diagnostics.record("home_control.reset", { mode: from, status: "failed", message: errorMessage(e) });
     throw e;
+  }
+}
+// Only the instance that owns the port acts on the Home mode. A TV may start the service twice, and the
+// other instance would save the reset and report success while the active one kept its old mode.
+function openHomeControlPort() {
+  if (!ownsPort || !homeReady || disposeHomeControlPort) {
+    return;
+  }
+  try {
+    disposeHomeControlPort = require("./home-control-port")(
+      typeof tizen !== "undefined" ? tizen : null,
+      {
+        read: function () {
+          return homeMode.read();
+        },
+        reset: resetHome,
+      },
+      (event, data) => diagnostics.record(event, data),
+    );
+  } catch (error) {
+    diagnostics.record("home_control.start_failed", {
+      reason: "home_control_initialization_failed",
+      error: object(error)?.name,
+    });
   }
 }
 export const onStart = () => {
@@ -1457,23 +1484,6 @@ export const onStart = () => {
   } catch (error) {
     diagnostics.record("ip_control.start_failed", {
       reason: "ip_control_initialization_failed",
-      error: object(error)?.name,
-    });
-  }
-  try {
-    disposeHomeControlPort = require("./home-control-port")(
-      typeof tizen !== "undefined" ? tizen : null,
-      {
-        read: function () {
-          return homeMode.read();
-        },
-        reset: resetHome,
-      },
-      (event, data) => diagnostics.record(event, data),
-    );
-  } catch (error) {
-    diagnostics.record("home_control.start_failed", {
-      reason: "home_control_initialization_failed",
       error: object(error)?.name,
     });
   }
@@ -1583,6 +1593,7 @@ export const onStart = () => {
     readSession();
     updateMode();
     saveSession();
+    openHomeControlPort();
   });
   server.on("error", function (e?: { code?: string } | null) {
     if (e && e.code === "EADDRINUSE") {
@@ -1602,6 +1613,7 @@ export const onStart = () => {
     readSession();
     updateMode();
     saveSession();
+    openHomeControlPort();
   });
 };
 export const onRequest = () => {};
