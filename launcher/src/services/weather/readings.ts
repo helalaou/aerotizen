@@ -21,6 +21,8 @@ export interface CachedWeather extends WeatherReading {
   readonly day?: unknown;
   // The city as the location service or the saved location gave it, for looking its name up again.
   readonly place: WeatherPlace | null;
+  // The Open-Meteo ID of a Chinese city whose Simplified name is still to be looked up.
+  readonly simplifyId: number | null;
   readonly source: string;
   readonly temp: number;
   readonly unit: TemperatureUnit;
@@ -100,6 +102,7 @@ export const cachedWeather = (value: unknown): CachedWeather | null => {
     cityLabel: text(data.cityLabel),
     cityLanguage: text(data.cityLanguage),
     place: weatherPlace(data.place),
+    simplifyId: finiteNumber(data.simplifyId) ? data.simplifyId : null,
     zone: text(data.zone),
     unit: data.unit,
     source: data.source,

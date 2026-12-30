@@ -55,6 +55,12 @@ const isNear = (left: Coordinates, right: Coordinates) =>
   Math.abs(left.latitude - right.latitude) <= SAME_CITY_DEGREES &&
   Math.abs(left.longitude - right.longitude) <= SAME_CITY_DEGREES;
 
+const closestTo = (target: Coordinates, places: readonly WeatherLocation[]) => {
+  const distance = (place: Coordinates) =>
+    Math.hypot(place.latitude - target.latitude, place.longitude - target.longitude);
+  return [...places].sort((left, right) => distance(left) - distance(right))[0];
+};
+
 const geocodedLocation = (value: unknown): WeatherLocation | null => {
   const geo = record(value);
   const coordinates = locationCoordinates(value);
@@ -222,38 +228,15 @@ export const createWeatherService = ({
     nameRequest = undefined;
     [...nameRequests].forEach((cancel) => cancel());
   };
-  // Shows the city in the launcher's language, or by its original name when there is no translation.
-  // Only the name is requested, so a language change needs no new location or forecast.
-  const translateCity = () => {
-    const opt = options();
-    const place = validReading(opt)?.place;
-    if (disposed || !started || !opt.fetch || !reading || !place || reading.cityLanguage === opt.language) {
-      return;
-    }
-    const rename = (city: string, cityLabel: string) => {
-      if (reading) {
-        saveReading({ ...reading, city, cityLabel, cityLanguage: opt.language });
-      }
-    };
-    // Location services already answer in English.
-    if (opt.language === "en" && place.id === undefined) {
-      cancelNames();
-      rename(place.name, "");
-      return;
-    }
-    const simplifyName = ({ id, name, label }: WeatherLocation) =>
-      requestJSON(
-        GEOCODING_URL + "get?id=" + id + "&language=" + SIMPLIFIED_CHINESE + "&format=json",
-        (value) => {
-          const simplified = text(record(value)?.name);
-          const current = options();
-          if (HAN.test(simplified) && current.language === opt.language && validReading(current)?.place === place) {
-            rename(simplified, simplified + (label ?? name).slice(name.length));
-          }
-        },
-        nameRequests,
-      );
-    const key = opt.language + opt.source + place.name;
+  // Asks for a name again on a later clock tick when the last request failed.
+  const requestName = (
+    path: string,
+    nameLanguage: string,
+    place: CachedWeather["place"],
+    done: (data: Record<string, unknown>, current: CachedWeather) => void,
+  ) => {
+    const { language: requestedLanguage, source } = options();
+    const key = source + nameLanguage + path;
     const time = now();
     if (nameRequest?.key === key && time >= nameRequest.at && time - nameRequest.at < NAME_RETRY_MS) {
       return;
@@ -261,27 +244,72 @@ export const createWeatherService = ({
     cancelNames();
     nameRequest = { key, at: time };
     requestJSON(
-      GEOCODING_URL +
-        (place.id === undefined
-          ? "search?name=" + encodeURIComponent(place.name) + "&count=10"
-          : "get?id=" + place.id) +
-        "&language=" +
-        opt.language +
-        "&format=json",
+      GEOCODING_URL + path + "&language=" + nameLanguage + "&format=json",
       (value) => {
         const data = record(value);
-        const current = options();
-        if (!data || data.error || current.language !== opt.language || validReading(current)?.place !== place) {
-          return;
-        }
-        const results: readonly unknown[] = Array.isArray(data.results) ? data.results : [data];
-        const match = results.map(geocodedLocation).find((location) => location && isNear(location, place));
-        rename(match?.name ?? place.name, match?.label ?? "");
-        if (match?.id !== undefined && opt.language === "zh") {
-          simplifyName(match);
+        const opt = options();
+        const current = validReading(opt);
+        if (data && !data.error && opt.language === requestedLanguage && current && current.place === place) {
+          done(data, current);
         }
       },
       nameRequests,
+    );
+  };
+  // Keeps the name found under "zh" on screen until this answers.
+  const simplifyCity = (id: number, place: CachedWeather["place"]) =>
+    requestName("get?id=" + id, SIMPLIFIED_CHINESE, place, (data, current) => {
+      const name = text(data.name);
+      const { city, cityLabel } = current;
+      saveReading({
+        ...current,
+        ...(HAN.test(name) ? { city: name, cityLabel: name + cityLabel.slice(city.length) } : {}),
+        simplifyId: null,
+      });
+    });
+  // Shows the city in the launcher's language, or by its original name when there is no translation.
+  // Only the name is requested, so a language change needs no new location or forecast.
+  const translateCity = () => {
+    const opt = options();
+    const place = validReading(opt)?.place;
+    if (disposed || !started || !opt.fetch || !reading || !place) {
+      return;
+    }
+    if (reading.cityLanguage === opt.language && reading.simplifyId === null) {
+      return;
+    }
+    // Location services already answer in English.
+    if (opt.language === "en" && place.id === undefined) {
+      cancelNames();
+      saveReading({ ...reading, city: place.name, cityLabel: "", cityLanguage: "en", simplifyId: null });
+      return;
+    }
+    const { simplifyId } = reading;
+    if (reading.cityLanguage === opt.language && simplifyId !== null) {
+      simplifyCity(simplifyId, place);
+      return;
+    }
+    requestName(
+      place.id === undefined ? "search?name=" + encodeURIComponent(place.name) + "&count=10" : "get?id=" + place.id,
+      opt.language,
+      place,
+      (data, current) => {
+        const results: readonly unknown[] = Array.isArray(data.results) ? data.results : [data];
+        const nearby = results
+          .map(geocodedLocation)
+          .filter((location): location is WeatherLocation => location !== null && isNear(location, place));
+        // A saved city has exact coordinates. Near an automatic one, the closest result can be a park or an airport,
+        // so take the first, which is the best known.
+        const match = opt.geo ? closestTo(place, nearby) : nearby[0];
+        saveReading({
+          ...current,
+          city: match?.name ?? place.name,
+          cityLabel: match?.label ?? "",
+          cityLanguage: opt.language,
+          simplifyId: opt.language === "zh" ? (match?.id ?? null) : null,
+        });
+        translateCity();
+      },
     );
   };
   const cancelAutomatic = () => {
@@ -355,6 +383,7 @@ export const createWeatherService = ({
             city: named?.city ?? name,
             cityLabel: named?.cityLabel ?? "",
             cityLanguage: named?.cityLanguage ?? "",
+            simplifyId: named?.simplifyId ?? null,
             place: named?.place ?? (name ? Object.freeze(found) : null),
             // ipapi and Open-Meteo geocoding both report an IANA zone as `timezone`.
             zone: text(geo.timezone),

@@ -1602,7 +1602,6 @@ test("a Chinese city uses the Simplified name when there is one", () => {
   for (const [data, city, label] of [
     [{ ...londonChinese, name: "伦敦" }, "伦敦", "伦敦, 英格兰, 英国"],
     [{ ...londonChinese, name: "London" }, "倫敦", "倫敦, 英格兰, 英国"],
-    [{ error: true }, "倫敦", "倫敦, 英格兰, 英国"],
   ]) {
     const h = harness({ language: "zh-CN" });
     h.start();
@@ -1618,4 +1617,54 @@ test("a Chinese city uses the Simplified name when there is one", () => {
     h.syncSettings();
     assert.equal(h.requests.length, 4);
   }
+});
+
+test("a failed Simplified Chinese lookup is retried on its own until it answers", () => {
+  const londonChinese = { ...london, id: 2643743, name: "倫敦", admin1: "英格兰", country: "英国" };
+  const h = harness({ language: "zh-CN" });
+  h.start();
+  h.requests[0].respond({ city: "London", latitude: 51.5, longitude: -0.12, country_code: "GB" });
+  h.requests[1].respond(conditions());
+  h.requests[2].respond({ results: [londonChinese] });
+  h.requests[3].respond(null);
+  h.tick();
+  assert.equal(h.requests.length, 4, "a retry waits");
+  h.advance(30 * 1000);
+  h.tick();
+  assert.equal(h.requests.length, 5);
+  assert.equal(new URL(h.requests[4].url).searchParams.get("language"), "zh-CN");
+  h.requests[4].respond(null);
+  assert.equal(h.weather.getSnapshot().city, "倫敦");
+
+  const restarted = harness({ language: "zh-CN", saved: h.cached() });
+  restarted.start();
+  assert.equal(restarted.requests.length, 1);
+  assert.equal(new URL(restarted.requests[0].url).searchParams.get("language"), "zh-CN");
+  restarted.requests[0].respond({ ...londonChinese, name: "伦敦" });
+  assert.equal(restarted.weather.getSnapshot().city, "伦敦");
+  restarted.advance(60 * 1000);
+  restarted.tick();
+  assert.equal(restarted.requests.length, 1, "a found name is not asked for again");
+});
+
+test("a saved city without an ID takes the closest match and an automatic one the best known", () => {
+  const missouri = { id: 4393217, name: "Kansas City", admin1: "Missouri", latitude: 39.09973, longitude: -94.57857 };
+  const kansas = { id: 4273837, name: "Kansas City", admin1: "Kansas", latitude: 39.11417, longitude: -94.62746 };
+  const saved = harness({
+    language: "fr",
+    settings: { weatherLocation: { ...kansas, id: undefined, country_code: "US" } },
+  });
+  saved.start();
+  saved.requests[0].respond(conditions());
+  saved.requests[1].respond({ results: [missouri, kansas] });
+  assert.equal(saved.weather.getSnapshot().cityLabel, "Kansas City, Kansas");
+
+  const seoul = { id: 1835848, name: "서울특별시", latitude: 37.566, longitude: 126.9784 };
+  const forest = { id: 8504951, name: "Seoul Forest", latitude: 37.5443, longitude: 127.0374 };
+  const automatic = harness({ language: "ko" });
+  automatic.start();
+  automatic.requests[0].respond({ city: "Seoul", latitude: 37.545, longitude: 127.03, country_code: "KR" });
+  automatic.requests[1].respond(conditions());
+  automatic.requests[2].respond({ results: [seoul, forest] });
+  assert.equal(automatic.weather.getSnapshot().city, "서울특별시");
 });
