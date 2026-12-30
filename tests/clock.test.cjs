@@ -57,7 +57,10 @@ test("TV language sets regional defaults when the browser list only reports US E
 test("a browser without Nynorsk date support tries Bokmål before US English", () => {
   const intl = {
     DateTimeFormat: function (locales, options) {
-      return new Intl.DateTimeFormat(locales.filter((locale) => locale !== "nn-NO"), options);
+      return new Intl.DateTimeFormat(
+        locales.filter((locale) => locale !== "nn-NO"),
+        options,
+      );
     },
   };
   const { A } = runtime({ locale: "nn-NO", languages: ["en-US"], intl });
