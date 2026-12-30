@@ -38,9 +38,39 @@ const IP_LOCATIONS: readonly { url: string; read: (data: Record<string, unknown>
   },
 ];
 
+const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/";
+// The internet address only gives an approximate position, so accept a city this many degrees away.
+const SAME_CITY_DEGREES = 0.5;
+
+// Open-Meteo takes plain language codes and has no Swiss German names.
+const geocodingLanguage = (language: string) => (language === "gsw" ? "de" : (language.split("-")[0] ?? language));
+
+const geocodedLocation = (value: unknown): WeatherLocation | null => {
+  const geo = record(value);
+  const coordinates = locationCoordinates(value);
+  if (!geo || !coordinates || typeof geo.name !== "string" || !geo.name.trim()) {
+    return null;
+  }
+  const parts = [geo.name];
+  for (const part of [geo.admin2, geo.admin1, geo.country]) {
+    if (typeof part === "string" && part && !parts.includes(part)) {
+      parts.push(part);
+    }
+  }
+  return {
+    ...(finiteNumber(geo.id) ? { id: geo.id } : {}),
+    name: geo.name,
+    label: parts.join(", "),
+    ...coordinates,
+    country_code: typeof geo.country_code === "string" ? geo.country_code : "",
+    ...(typeof geo.timezone === "string" && geo.timezone ? { timezone: geo.timezone } : {}),
+  };
+};
+
 interface WeatherOptions {
   readonly fetch: boolean;
   readonly geo: WeatherLocation | null;
+  readonly language: string;
   readonly showLocation: boolean;
   readonly source: string;
   readonly unit: TemperatureUnit;
@@ -52,6 +82,7 @@ export const createWeatherService = ({
   platform,
   settings,
   clock,
+  language,
   storage,
   now,
   timers,
@@ -59,6 +90,7 @@ export const createWeatherService = ({
   platform: WeatherPlatform;
   settings: Pick<SettingsStore, "getSnapshot" | "subscribe">;
   clock: Store<number>;
+  language: () => string;
   storage: Pick<Storage, "getItem" | "setItem">;
   now: () => number;
   timers: Pick<Window, "setInterval" | "clearInterval">;
@@ -75,7 +107,7 @@ export const createWeatherService = ({
   let disposed = false;
   let interval: number | undefined;
   let requestOptions: WeatherOptions | undefined;
-  let lastRefresh: { source: string; unit: TemperatureUnit; at: number } | undefined;
+  let lastRefresh: { options: WeatherOptions; at: number } | undefined;
 
   const options = (): WeatherOptions => {
     const values = settings.getSnapshot();
@@ -85,6 +117,7 @@ export const createWeatherService = ({
     return {
       unit: values.tempUnit === "F" ? "F" : "C",
       geo,
+      language: geocodingLanguage(language()),
       source: geo ? JSON.stringify([geo.latitude, geo.longitude, geo.name, geo.country_code]) : "auto",
       visible: values.showWeather !== false,
       wallpaper: values.weatherPhoto === true,
@@ -92,6 +125,8 @@ export const createWeatherService = ({
       showLocation: values.weatherShowLocation !== false,
     };
   };
+  const sameRequest = (left: WeatherOptions | undefined, right: WeatherOptions) =>
+    left?.source === right.source && left.unit === right.unit && left.language === right.language;
   const validReading = (opt: WeatherOptions) =>
     reading && reading.source === opt.source && now() >= reading.at && now() - reading.at <= MAX_AGE_MS
       ? reading
@@ -117,6 +152,7 @@ export const createWeatherService = ({
       nextSun: sun?.kind ?? null,
       nextSunAt: sun?.at ?? null,
       city: current?.city ?? "",
+      cityLabel: current?.cityLabel ?? "",
       timeZone: current?.zone ?? "",
       code: current?.code ?? null,
       visible: Boolean(current && opt.visible),
@@ -188,10 +224,54 @@ export const createWeatherService = ({
       return;
     }
     requestOptions = opt;
-    lastRefresh = { source: opt.source, unit: opt.unit, at: now() };
+    lastRefresh = { options: opt, at: now() };
     const current = () => {
       const next = options();
-      return !disposed && next.fetch && version === generation && next.source === opt.source && next.unit === opt.unit;
+      return !disposed && next.fetch && version === generation && sameRequest(next, opt);
+    };
+    const saveReading = (next: CachedWeather) => {
+      reading = Object.freeze(next);
+      try {
+        storage.setItem(CACHE_KEY, JSON.stringify(reading));
+      } catch {
+        // Weather remains usable when app storage is blocked or full.
+      }
+      publish(true);
+    };
+    // Shows the city in the launcher's language. The original name stays when there is no translation.
+    const translateCity = (geo: Record<string, unknown>, cityKey: string) => {
+      const name = text(geo.name) || text(geo.city);
+      const position = locationCoordinates(geo);
+      if (!name || !position || (opt.language === "en" && !geo.id)) {
+        return;
+      }
+      const url = finiteNumber(geo.id)
+        ? GEOCODING_URL + "get?id=" + geo.id
+        : GEOCODING_URL + "search?name=" + encodeURIComponent(name) + "&count=10";
+      requestJSON(
+        url + "&language=" + opt.language + "&format=json",
+        (value) => {
+          const data = record(value);
+          if (!current() || !reading || !data || data.error) {
+            return;
+          }
+          const results: readonly unknown[] = Array.isArray(data.results) ? data.results : [data];
+          const match = results
+            .map(geocodedLocation)
+            .find(
+              (location) =>
+                location &&
+                Math.abs(location.latitude - position.latitude) <= SAME_CITY_DEGREES &&
+                Math.abs(location.longitude - position.longitude) <= SAME_CITY_DEGREES,
+            );
+          saveReading({
+            ...reading,
+            ...(match ? { city: match.name, cityLabel: match.label ?? "" } : {}),
+            cityKey,
+          });
+        },
+        automaticRequests,
+      );
     };
     const forecast = (value: unknown) => {
       const coordinates = locationCoordinates(value);
@@ -222,10 +302,16 @@ export const createWeatherService = ({
           ) {
             return;
           }
-          reading = Object.freeze({
+          const name = text(geo.name) || text(geo.city);
+          const cityKey = JSON.stringify([opt.language, opt.source, name, text(geo.country_code)]);
+          const translated = reading?.cityKey === cityKey ? reading : null;
+          saveReading({
             temp: conditions.temperature_2m,
             code: conditions.weather_code,
-            city: text(geo.name) || text(geo.city),
+            city: translated?.city ?? name,
+            cityLabel: translated?.cityLabel ?? "",
+            cityKey: translated?.cityKey ?? "",
+            language: opt.language,
             // ipapi and Open-Meteo geocoding both report an IANA zone as `timezone`.
             zone: text(geo.timezone),
             day: conditions.is_day,
@@ -234,12 +320,9 @@ export const createWeatherService = ({
             source: opt.source,
             at: now(),
           });
-          try {
-            storage.setItem(CACHE_KEY, JSON.stringify(reading));
-          } catch {
-            // Weather remains usable when app storage is blocked or full.
+          if (!translated) {
+            translateCity(geo, cityKey);
           }
-          publish(true);
         },
         automaticRequests,
       );
@@ -278,7 +361,7 @@ export const createWeatherService = ({
       return;
     }
     const opt = options();
-    const sourceChanged = opt.source !== previousOptions.source || opt.unit !== previousOptions.unit;
+    const requestChanged = !sameRequest(previousOptions, opt);
     previousOptions = opt;
     if (!opt.fetch) {
       stopTimer();
@@ -289,18 +372,21 @@ export const createWeatherService = ({
       return;
     }
     const time = now();
-    const pending = automaticRequests.size && requestOptions?.source === opt.source && requestOptions.unit === opt.unit;
+    const pending = automaticRequests.size && sameRequest(requestOptions, opt);
     const needsSolar = opt.wallpaper && (!validReading(opt) || !solarPhase(reading, time));
     const retryDue =
       !lastRefresh ||
-      lastRefresh.source !== opt.source ||
-      lastRefresh.unit !== opt.unit ||
+      !sameRequest(lastRefresh.options, opt) ||
       time < lastRefresh.at ||
       time - lastRefresh.at >= REFRESH_INTERVAL_MS;
     const cached = validReading(opt);
     const stale =
-      interval === undefined && (!cached || cached.unit !== opt.unit || time - cached.at >= REFRESH_INTERVAL_MS);
-    if (!pending && (sourceChanged || stale || needsSolar) && (!opt.wallpaper || retryDue)) {
+      interval === undefined &&
+      (!cached ||
+        cached.unit !== opt.unit ||
+        cached.language !== opt.language ||
+        time - cached.at >= REFRESH_INTERVAL_MS);
+    if (!pending && (requestChanged || stale || needsSolar) && (!opt.wallpaper || retryDue)) {
       refresh();
     }
     if (!disposed && interval === undefined) {
@@ -331,9 +417,12 @@ export const createWeatherService = ({
         return () => undefined;
       }
       return requestJSON(
-        "https://geocoding-api.open-meteo.com/v1/search?name=" +
+        GEOCODING_URL +
+          "search?name=" +
           encodeURIComponent(text) +
-          "&count=5&language=en&format=json",
+          "&count=5&language=" +
+          options().language +
+          "&format=json",
         (value) => {
           const data = record(value);
           if (!data || data.error || (data.results && !Array.isArray(data.results))) {
@@ -343,24 +432,10 @@ export const createWeatherService = ({
           const results = Array.isArray(data.results) ? data.results : [];
           const locations: WeatherLocation[] = [];
           for (const value of results) {
-            const geo = record(value);
-            const coordinates = locationCoordinates(value);
-            if (!geo || !coordinates || typeof geo.name !== "string" || !geo.name.trim()) {
-              continue;
+            const location = geocodedLocation(value);
+            if (location) {
+              locations.push(location);
             }
-            const parts = [geo.name];
-            for (const part of [geo.admin2, geo.admin1, geo.country]) {
-              if (typeof part === "string" && part && !parts.includes(part)) {
-                parts.push(part);
-              }
-            }
-            locations.push({
-              name: geo.name,
-              label: parts.join(", "),
-              ...coordinates,
-              country_code: typeof geo.country_code === "string" ? geo.country_code : "",
-              ...(typeof geo.timezone === "string" && geo.timezone ? { timezone: geo.timezone } : {}),
-            });
           }
           done(locations);
         },

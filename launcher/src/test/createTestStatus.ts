@@ -6,6 +6,7 @@ export const createTestStatus = (timestamp = 0) => ({
   network: createStore<NetworkSnapshot>({ kind: "unknown", strength: null, visible: false }),
   weather: createStore<WeatherSnapshot>({
     city: "",
+    cityLabel: "",
     code: null,
     high: null,
     low: null,

@@ -382,8 +382,9 @@ retain their rendered content while their scroller offset changes.
 
 `services/createWeatherService.ts` owns immutable weather snapshots, the saved forecast cache,
 location search and one 20-minute refresh timer. Home reads the service directly; weather photos
-subscribe to the same owner. Settings changes update visibility, location and temperature units
-without manual UI callbacks. The service subscribes to the shared clock for cache expiry and
+subscribe to the same owner. Settings changes update visibility, location, language and temperature
+units without manual UI callbacks. City names come from Open-Meteo in the launcher's language, looked
+up once per city; the original name stays when there is no translation. The service subscribes to the shared clock for cache expiry and
 system time changes; views add no timers or requests.
 
 `platform/tizen/createWeatherPlatform.ts` owns the cancellable XMLHttpRequest transport and its

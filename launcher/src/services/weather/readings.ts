@@ -8,7 +8,11 @@ const DAY_MS = 24 * HOUR_MS;
 
 export interface CachedWeather extends WeatherReading {
   readonly city: string;
+  // What the shown city name was looked up for; empty until a lookup succeeds.
+  readonly cityKey: string;
+  readonly cityLabel: string;
   readonly day?: unknown;
+  readonly language: string;
   readonly source: string;
   readonly temp: number;
   readonly unit: TemperatureUnit;
@@ -75,6 +79,10 @@ export const cachedWeather = (value: unknown): CachedWeather | null => {
     code: data.code,
     at: data.at,
     city: text(data.city),
+    cityKey: text(data.cityKey),
+    cityLabel: text(data.cityLabel),
+    // Readings saved before city names were translated are in English.
+    language: text(data.language) || "en",
     zone: text(data.zone),
     unit: data.unit,
     source: data.source,
