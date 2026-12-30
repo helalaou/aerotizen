@@ -148,6 +148,7 @@ const KNOWN_PERMISSIONS = [
   "http://tizen.org/privilege/tv.window",
   "http://tizen.org/privilege/tv.inputdevice",
   "http://developer.samsung.com/privilege/productinfo",
+  "http://developer.samsung.com/privilege/network.public",
   "http://tizen.org/privilege/bluetooth",
   "http://tizen.org/privilege/bluetooth.admin",
 ];

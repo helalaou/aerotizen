@@ -5,6 +5,8 @@ import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
 import { HeaderStatus } from "../../../status/HeaderStatus/HeaderStatus";
 import { NetworkStatus } from "../../../status/NetworkStatus/NetworkStatus";
+import { getNetworkLabel } from "../../../status/presentation/network";
+import { NETWORK_KEY } from "../../homeControls";
 import { clockInPage } from "../../presentation/clockPlace";
 import type { HomeEnvironment } from "../../types";
 import { HeaderFocusIndicator } from "../HeaderFocusIndicator/HeaderFocusIndicator";
@@ -18,6 +20,7 @@ export const HomeHeader = ({ env }: { env: HomeEnvironment }) => {
   const active = useStoreSelector(env.state, (state) => state.active);
   const { unread } = useStore(env.updates);
   const settings = useStore(env.settings);
+  const network = useStore(env.status.network);
   const settingsTitle = t(unread ? "settings.about.homeNotice" : "common.settings");
   return (
     <header
@@ -50,7 +53,17 @@ export const HomeHeader = ({ env }: { env: HomeEnvironment }) => {
         >
           <Icon icon={House} />
         </HomeControl>
-        <NetworkStatus status={env.status} />
+        {network.visible && (
+          <HomeControl
+            env={env}
+            id="network"
+            controlKey={NETWORK_KEY}
+            className={styles.shortcut + " " + styles.nativeShortcut}
+            title={getNetworkLabel(network, t)}
+          >
+            <NetworkStatus status={env.status} />
+          </HomeControl>
+        )}
       </div>
       <nav class={styles.tabs} data-header-tabs aria-label={t("home.views")}>
         <HeaderFocusIndicator env={env} group="tabs" theme={settings.theme} />

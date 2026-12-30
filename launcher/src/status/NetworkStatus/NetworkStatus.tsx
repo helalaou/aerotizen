@@ -4,7 +4,7 @@ import type { StatusStores } from "../../contracts/status";
 import { useStore } from "../../shared/hooks/useStore";
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import { Icon } from "../../shared/icons/Icon/Icon";
-import { getNetworkPresentation } from "../presentation/network";
+import { getNetworkLabel, getNetworkPresentation } from "../presentation/network";
 
 import styles from "./NetworkStatus.module.css";
 
@@ -20,16 +20,12 @@ const NETWORK_ICONS = {
 export const NetworkStatus = ({ status }: { status: StatusStores }) => {
   const { t } = useTranslation();
   const reading = useStore(status.network);
-  const { kind, strength, visible } = reading;
-  const presentation = getNetworkPresentation(reading);
+  const { kind, strength } = reading;
   return (
     <Icon
-      icon={NETWORK_ICONS[presentation.symbol]}
-      id="network"
+      icon={NETWORK_ICONS[getNetworkPresentation(reading).symbol]}
       class={styles.icon}
-      hidden={visible ? undefined : true}
-      style={{ display: visible ? undefined : "none" }}
-      label={"labelKey" in presentation ? t(presentation.labelKey) : presentation.label}
+      label={getNetworkLabel(reading, t)}
       data-net-kind={kind}
       data-net-level={strength === null ? "unknown" : String(strength)}
     />

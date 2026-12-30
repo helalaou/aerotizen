@@ -94,6 +94,7 @@ export const normalizeSettings = (
     showTime: boolean(data.showTime, defaults.showTime),
     showDate: boolean(data.showDate, defaults.showDate),
     showNetwork: boolean(data.showNetwork, defaults.showNetwork),
+    speedTestAutomatic: boolean(data.speedTestAutomatic, defaults.speedTestAutomatic),
     tempUnit: data.tempUnit === "C" || data.tempUnit === "F" ? data.tempUnit : defaults.tempUnit || locale.tempUnit(),
     timeZone: choice(data.timeZone, ["tv", "weather"] as const, defaults.timeZone),
     weatherLocation: location(data.weatherLocation),

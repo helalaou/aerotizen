@@ -11,7 +11,7 @@ import type { ClockService, HomeBridge, LauncherConfig, SettingsBridge } from ".
 import type { NativeNavigation, NativeNavigationCommands } from "../../contracts/nativeNavigation";
 import type { PlatformOverrides } from "../../contracts/platformOverrides";
 import type { SettingsService } from "../../contracts/preferences";
-import type { NetworkService, WeatherService } from "../../contracts/status";
+import type { ConnectionTest, NetworkService, WeatherService } from "../../contracts/status";
 import type { Translate } from "../../shared/i18n/createTranslations";
 
 import type { AppsTizen } from "./createAppsPlatform";
@@ -27,6 +27,7 @@ export interface LauncherRuntime {
   bluetooth: BluetoothService;
   clock: ClockService;
   config: LauncherConfig;
+  connectionTest: ConnectionTest;
   continueWatching: ContinueWatchingService;
   deviceInfo?: DeviceInfoSource;
   hideToast(): void;

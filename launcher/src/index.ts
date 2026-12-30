@@ -28,6 +28,7 @@ import { mountInputPlayback } from "./inputs/mountInputPlayback";
 import { createAppsPlatform } from "./platform/tizen/createAppsPlatform";
 import { createBluetoothPlatform } from "./platform/tizen/createBluetoothPlatform";
 import { createClockPlatform } from "./platform/tizen/createClockPlatform";
+import { createConnectionTestPlatform } from "./platform/tizen/createConnectionTestPlatform";
 import { createContinueWatchingPlatform } from "./platform/tizen/createContinueWatchingPlatform";
 import { createDeviceInfoPlatform } from "./platform/tizen/createDeviceInfoPlatform";
 import { createHomeWatcherPlatform } from "./platform/tizen/createHomeWatcherPlatform";
@@ -44,6 +45,7 @@ import { createCinemetaArtworkLookup } from "./services/continueWatching/createC
 import { createAppsService } from "./services/createAppsService";
 import { createBluetoothService } from "./services/createBluetoothService";
 import { createClockService } from "./services/createClockService";
+import { createConnectionTest } from "./services/createConnectionTest";
 import { createContinueWatchingService } from "./services/createContinueWatchingService";
 import { createHomeWatcherService } from "./services/createHomeWatcherService";
 import { createInputsService } from "./services/createInputsService";
@@ -176,6 +178,11 @@ const network =
     timers: window,
   });
 runtime.network = network;
+runtime.connectionTest = createConnectionTest({
+  platform: createConnectionTestPlatform(window),
+  now: () => performance.now(),
+  timers: window,
+});
 runtime.deviceInfo = createPlatform(() => createDeviceInfoPlatform(window), runtime.platforms?.deviceInfo);
 runtime.bluetooth =
   hotData?.bluetooth ||

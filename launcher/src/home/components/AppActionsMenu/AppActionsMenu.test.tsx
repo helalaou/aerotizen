@@ -34,6 +34,7 @@ const harness = () => {
     draft: null,
     appOffset: 0,
     appsEndOffset: 0,
+    connectionOpen: false,
     continueOffset: 0,
     scroll: 0,
   });

@@ -54,6 +54,7 @@ export interface SettingsValues {
   showTime: boolean;
   showWeather: boolean;
   speed: number;
+  speedTestAutomatic: boolean;
   tempUnit: TemperatureUnit;
   theme: Theme;
   timeFormat: TimeFormat;
