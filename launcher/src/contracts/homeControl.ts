@@ -1,7 +1,8 @@
-// Trusted message port between the launcher UI and its own background service.
-// Tizen only connects trusted ports between apps signed with the same certificate.
-export const HOME_CONTROL_PORT_NAME = "AeroTizen.HomeControl";
-export const HOME_CONTROL_REPLY_PORT_NAME = "AeroTizen.HomeControlReply";
+// The launcher and its background service share a private folder that no other app can write to. A reset counts only
+// if its request is in this file; the HTTP call just asks the service to look. Trusted message ports would fit too,
+// but on a Tizen 9 TV the service never received their messages.
+export const HOME_RESET_FILENAME = "aerotizen-home-reset-v1.json";
+export const HOME_RESET_PATH = "/control/home-reset";
 
 export type HomeRoutingMode = "watcher" | "hold" | "native" | "blocked";
 

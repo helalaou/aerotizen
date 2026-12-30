@@ -1,15 +1,15 @@
 import type { ClientRequest, IncomingMessage, Server, ServerResponse } from "http";
 
 import type { DiagnosticHealth, DiagnosticRecord, DiagnosticStorage } from "../contracts/diagnostics";
+import { HOME_RESET_FILENAME, HOME_RESET_PATH } from "../contracts/homeControl";
 import type contextFactory from "../diagnostics/context";
 import type { DiagnosticsStorageHost } from "../diagnostics/service/openDiagnosticsStore";
 import type storageFactory from "../diagnostics/storage";
 
+import answerHomeReset from "./answerHomeReset";
 import type artFactory from "./createArtMode";
 import type { ArtModeStatus } from "./createArtMode";
 import type callerCheckFactory from "./createCallerCheck";
-import type homeControlPortFactory from "./createHomeControlPort";
-import type { HomeControlPortHost } from "./createHomeControlPort";
 import type modeFactory from "./createHomeMode";
 import type { HomePreference } from "./createHomeMode";
 import { createHomeOverlayDetector } from "./createHomeOverlayDetector";
@@ -101,8 +101,7 @@ interface ServiceDiagnosticContext {
 }
 
 declare const tizen: DiagnosticsStorageHost &
-  IpControlServiceHost &
-  HomeControlPortHost & {
+  IpControlServiceHost & {
     readonly application: {
       launch(id: string, ready: () => void, failed: (error?: { message?: string } | null) => void): void;
     };
@@ -115,7 +114,6 @@ declare const require: {
   (name: "url"): typeof import("url");
   (name: "./artmode"): typeof artFactory;
   (name: "./caller-check"): typeof callerCheckFactory;
-  (name: "./home-control-port"): typeof homeControlPortFactory;
   (name: "./home-mode"): typeof modeFactory;
   (name: "./home-store"): typeof storeFactory;
   (name: "./ip-control"): typeof ipControlFactory;
@@ -274,6 +272,7 @@ let bootHeld = false; // the boot fallback waits for the watched app to leave th
 let bootRecovery: { readonly retryAt: number; finished: boolean } | null = null;
 let bootIdentity: BootIdentity | null = null;
 let sessionStore: HomePreference | null = null;
+let resetRequests: HomePreference | null = null;
 let savedSession: WatchSession | null = null; // read from storage, not applied yet
 let sessionText = "";
 let handedOff = false; // the launcher has spoken to this instance, so it knows better than the saved session
@@ -1430,44 +1429,16 @@ function diagnosticRequest(req: IncomingMessage, res: ServerResponse, pathname: 
   });
 }
 let disposeIpControl: (() => void) | undefined;
-let disposeHomeControlPort: (() => void) | undefined;
-// Settings' reset button: the launcher UI returns Home to the watcher over a trusted port.
+// Settings' reset button: the launcher UI returns Home to the watcher.
 function resetHome(expected: unknown) {
   const from = homeMode.read().mode;
   try {
-    if (!ownsPort) {
-      throw new Error("This service instance does not control Home");
-    }
     const value = homeMode.reset(expected);
     diagnostics.record("home_control.reset", { mode: from, status: "ok" });
     return value;
   } catch (e) {
     diagnostics.record("home_control.reset", { mode: from, status: "failed", message: errorMessage(e) });
     throw e;
-  }
-}
-// Only the instance that owns the port acts on the Home mode. A TV may start the service twice, and the
-// other instance would save the reset and report success while the active one kept its old mode.
-function openHomeControlPort() {
-  if (!ownsPort || !homeReady || disposeHomeControlPort) {
-    return;
-  }
-  try {
-    disposeHomeControlPort = require("./home-control-port")(
-      typeof tizen !== "undefined" ? tizen : null,
-      {
-        read: function () {
-          return homeMode.read();
-        },
-        reset: resetHome,
-      },
-      (event, data) => diagnostics.record(event, data),
-    );
-  } catch (error) {
-    diagnostics.record("home_control.start_failed", {
-      reason: "home_control_initialization_failed",
-      error: object(error)?.name,
-    });
   }
 }
 export const onStart = () => {
@@ -1512,6 +1483,16 @@ export const onStart = () => {
     }
     if (pathname === HOME_CONTROL_PATH) {
       controlHome(req, res);
+      return;
+    }
+    if (pathname === HOME_RESET_PATH) {
+      const reply = answerHomeReset(resetRequests, { read: () => homeMode.read(), reset: resetHome });
+      res.writeHead(HTTP_STATUS.ok, {
+        "Access-Control-Allow-Origin": "*",
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      res.end(JSON.stringify(reply));
       return;
     }
     if (
@@ -1593,7 +1574,6 @@ export const onStart = () => {
     readSession();
     updateMode();
     saveSession();
-    openHomeControlPort();
   });
   server.on("error", function (e?: { code?: string } | null) {
     if (e && e.code === "EADDRINUSE") {
@@ -1610,16 +1590,15 @@ export const onStart = () => {
     homeMode = createHomeMode(storage, updateMode, failed);
     homeReady = true;
     sessionStore = open ? open(WATCH_SESSION_FILENAME) : null;
+    resetRequests = open ? open(HOME_RESET_FILENAME) : null;
     readSession();
     updateMode();
     saveSession();
-    openHomeControlPort();
   });
 };
 export const onRequest = () => {};
 export const onExit = () => {
   disposeIpControl?.();
-  disposeHomeControlPort?.();
   diagnostics.record("service.exit");
   diagnostics.flushStorage();
   stopped = true;

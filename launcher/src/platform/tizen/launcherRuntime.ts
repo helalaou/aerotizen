@@ -16,6 +16,7 @@ import type { NetworkService, WeatherService } from "../../contracts/status";
 import type { Translate } from "../../shared/i18n/createTranslations";
 
 import type { AppsTizen } from "./createAppsPlatform";
+import type { HomeControlTizen } from "./createHomeControlPlatform";
 import type { HomeWatcherTizen } from "./createHomeWatcherPlatform";
 import type { InputsTizen } from "./createInputsPlatform";
 import type { NativeNavigationTizen } from "./createNativeNavigation";
@@ -40,7 +41,7 @@ export interface LauncherRuntime {
   platforms?: PlatformOverrides;
   settings: SettingsService;
   settingsUi?: SettingsBridge;
-  tizen?: (AppsTizen & HomeWatcherTizen & InputsTizen & StremioTizen & NativeNavigationTizen) | null;
+  tizen?: (AppsTizen & HomeControlTizen & HomeWatcherTizen & InputsTizen & StremioTizen & NativeNavigationTizen) | null;
   toast(message: string): void;
   translate: Translate;
   weather: WeatherService;

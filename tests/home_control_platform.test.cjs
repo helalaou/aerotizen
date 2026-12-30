@@ -8,98 +8,112 @@ const { readHomeControlReply, readHomeRoutingReceipt } = loadTypeScript("launche
 const WATCHER = { mode: "watcher", transaction: null, baseline_sha256: null };
 const NATIVE = { mode: "native", transaction: "a".repeat(32), baseline_sha256: "b".repeat(64) };
 
-function harness() {
-  const timers = new Map();
-  const listeners = new Map();
-  const messages = [];
-  const diagnostics = [];
-  let nextId = 0;
-  const local = {
-    addMessagePortListener(fn) {
-      const id = ++nextId;
-      listeners.set(id, fn);
-      return id;
-    },
-    removeMessagePortListener(id) {
-      listeners.delete(id);
-    },
+function harness({ openFile } = {}) {
+  const files = [];
+  const requests = [];
+  class Request {
+    constructor() {
+      requests.push(this);
+    }
+    open(method, url) {
+      this.target = method + " " + url;
+    }
+    send() {
+      this.filesWhenSent = files.length;
+    }
+    abort() {
+      this.aborted = true;
+    }
+    answer(value, status = 200) {
+      this.status = status;
+      this.responseText = typeof value === "string" ? value : JSON.stringify(value);
+      this.onload();
+    }
+  }
+  const open = (path, mode, parents) => {
+    const file = { path, mode, parents, text: "", closed: false };
+    files.push(file);
+    return { writeString: (text) => (file.text += text), close: () => (file.closed = true) };
   };
   const platform = createHomeControlPlatform({
-    diagnostic: (event, data) => diagnostics.push({ event, data }),
-    setTimeout(fn, ms) {
-      const id = ++nextId;
-      timers.set(id, { fn, ms });
-      return id;
-    },
-    clearTimeout(id) {
-      timers.delete(id);
-    },
     AeroTizen: {
-      config: { SERVICE_ID: "test.Service" },
-      homewatch: {},
-      tizen: {
-        messageport: {
-          requestTrustedLocalMessagePort(name) {
-            assert.equal(name, "AeroTizen.HomeControlReply");
-            return local;
-          },
-          requestTrustedRemoteMessagePort(id, name) {
-            assert.equal(id, "test.Service");
-            assert.equal(name, "AeroTizen.HomeControl");
-            return { sendMessage: (items) => messages.push(items) };
-          },
-        },
-      },
+      config: { SERVICE_URL: "http://127.0.0.1:47790" },
+      tizen: { filesystem: { openFile: openFile || open } },
     },
+    XMLHttpRequest: Request,
   });
-  return {
-    platform,
-    messages,
-    diagnostics,
-    listeners,
-    timers,
-    reply(value) {
-      for (const fn of listeners.values()) fn([{ key: messages[0][0].key, value: JSON.stringify(value) }]);
-    },
-  };
+  return { platform, files, requests };
 }
 
-test("the launcher asks its own service over the trusted Home control port", async () => {
+test("the Home mode comes from the service status once it is read", async () => {
   const h = harness();
-  const request = h.platform.request({ action: "reset", expected: NATIVE });
-  assert.deepEqual(JSON.parse(h.messages[0][0].value), { action: "reset", expected: NATIVE });
-  assert.deepEqual(
-    [...h.timers.values()].map(({ ms }) => ms),
-    [5000],
-  );
-  h.reply({ status: "ok", homeControl: WATCHER });
-  assert.deepEqual(await request, { status: "ok", homeControl: WATCHER });
-  assert.equal(h.listeners.size, 0);
-  assert.equal(h.timers.size, 0);
+  const status = h.platform.request({ action: "status" });
+  assert.equal(h.requests[0].target, "GET http://127.0.0.1:47790/");
+  assert.equal(h.requests[0].timeout, 3000);
+  h.requests[0].answer({ homeReady: true, homeControl: NATIVE, apps: [] });
+  assert.deepEqual(await status, { status: "ok", homeControl: NATIVE });
+  assert.equal(h.files.length, 0);
+  const early = h.platform.request({ action: "status" });
+  h.requests[1].answer({ homeReady: false, homeControl: { ...WATCHER, mode: "blocked" } });
+  assert.equal(await early, null, "a mode that isn't read yet is never shown as blocked");
 });
 
-test("a missing reply settles with null and records the Home control reason", async () => {
+test("a reset leaves its request in the private folder before it calls the service", async () => {
   const h = harness();
-  const request = h.platform.request({ action: "status" });
-  for (const { fn } of h.timers.values()) fn();
-  assert.equal(await request, null);
-  assert.deepEqual(h.diagnostics, [
+  const reset = h.platform.request({ action: "reset", expected: NATIVE });
+  assert.deepEqual(h.files, [
     {
-      event: "home_control.message_failed",
-      data: { action: "status", reason: "message_reply_timeout", error: undefined },
+      path: "wgt-private/aerotizen-home-reset-v1.json",
+      mode: "w",
+      parents: true,
+      text: JSON.stringify(NATIVE),
+      closed: true,
     },
   ]);
+  assert.equal(h.requests[0].target, "GET http://127.0.0.1:47790/control/home-reset");
+  assert.equal(h.requests[0].filesWhenSent, 1);
+  h.requests[0].answer({ status: "ok", homeControl: WATCHER });
+  assert.deepEqual(await reset, { status: "ok", homeControl: WATCHER });
 });
 
-test("no trusted port API means no Home control platform", () => {
-  assert.equal(
-    createHomeControlPlatform({
-      AeroTizen: { config: { SERVICE_ID: "x" }, homewatch: {}, tizen: null },
-      setTimeout: () => 0,
-      clearTimeout() {},
-    }),
-    undefined,
-  );
+test("Home control failures settle with null", async () => {
+  const h = harness();
+  const failures = [
+    (request) => request.onerror(),
+    (request) => request.ontimeout(),
+    (request) => request.answer("{broken"),
+    (request) => request.answer({}, 500),
+  ];
+  for (const fail of failures) {
+    const status = h.platform.request({ action: "status" });
+    fail(h.requests[h.requests.length - 1]);
+    assert.equal(await status, null);
+  }
+  const waiting = h.platform.request({ action: "status" });
+  h.platform.dispose();
+  assert.equal(await waiting, null);
+  assert.equal(h.requests[h.requests.length - 1].aborted, true);
+  assert.equal(await h.platform.request({ action: "status" }), null);
+  const locked = harness({
+    openFile() {
+      throw new Error("denied");
+    },
+  });
+  assert.equal(await locked.platform.request({ action: "reset", expected: NATIVE }), null);
+  assert.equal(locked.requests.length, 0, "without a request file there is nothing to ask");
+});
+
+test("a file API that is missing or throws never stops the launcher from starting", async () => {
+  assert.equal(createHomeControlPlatform({ AeroTizen: { config: {}, tizen: null } }), undefined);
+  const throwing = Object.defineProperty({}, "filesystem", {
+    get() {
+      throw new Error("denied");
+    },
+  });
+  for (const tizen of [{}, throwing]) {
+    const platform = createHomeControlPlatform({ AeroTizen: { config: {}, tizen } });
+    assert.equal(await platform.request({ action: "reset", expected: NATIVE }), null);
+  }
 });
 
 test("service replies are validated before Settings uses them", () => {

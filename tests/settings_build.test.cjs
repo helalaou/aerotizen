@@ -124,7 +124,6 @@ test("compilation preserves runtime scripts, CSS, service and app identity", () 
     "diagnostics-context.js",
     "diagnostics-store.js",
     "diagnostics.js",
-    "home-control-port.js",
     "home-mode.js",
     "home-store.js",
     "index.js",

@@ -171,16 +171,7 @@ const inputs =
 runtime.inputs = inputs;
 runtime.homeControl?.dispose();
 runtime.homeControl = createPlatform<HomeControlPlatform | undefined>(
-  () =>
-    createHomeControlPlatform({
-      AeroTizen: runtime,
-      diagnostic(event, data) {
-        window.AeroDiagnostics?.record(event, data);
-        window.AeroDiagnostics?.flush();
-      },
-      setTimeout: window.setTimeout.bind(window),
-      clearTimeout: window.clearTimeout.bind(window),
-    }),
+  () => createHomeControlPlatform(window),
   runtime.platforms?.homeControl,
 );
 const network =
