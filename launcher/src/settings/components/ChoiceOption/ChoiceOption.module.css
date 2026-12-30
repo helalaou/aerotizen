@@ -11,7 +11,8 @@
   min-width: 160px;
   max-width: 100%;
   height: calc(72px * var(--text-scale));
-  padding: 10px 16px;
+  /* The buttons stop growing at the panel's full width, so larger text uses some of the padding. */
+  padding: 10px calc(36px - 20px * var(--text-scale));
   margin-left: 0;
   font-size: calc(20px * var(--text-scale));
   line-height: calc(24px * var(--text-scale));

@@ -5,7 +5,9 @@
   --header-padding-bottom: 0px;
   --header-align: center;
   --header-shortcuts-offset: 0px;
-  --header-tabs-clearance: 24px;
+  --header-tabs-clearance: calc(34px - 10px * var(--text-scale));
+  /* Larger text raises the tabs a little, so they stay clear of the apps and the Settings panel. */
+  --header-tabs-middle: calc(72px - 10px * var(--text-scale));
   display: flex;
   align-items: var(--header-align);
   height: var(--header-height);
@@ -21,7 +23,10 @@
     --header-padding-top: 26px;
     --header-padding-bottom: 40px;
     --header-align: flex-start;
-    --header-shortcuts-offset: 13px;
+    /* The icons keep the same distance from the middle of the tabs at every text size. */
+    --header-shortcuts-offset: calc(
+      var(--header-tabs-middle) + 9px - var(--header-padding-top) - 32px * var(--text-scale)
+    );
   }
 
   &[data-clock-position="start"] {
@@ -134,14 +139,13 @@
 }
 
 .tabs {
-  --tabs-height: calc(76px * var(--text-scale));
-  /* Larger text grows the tabs around the same line, so the space above and below stays even. */
-  --tabs-middle: 62px;
+  --tabs-height: calc(36px + 40px * var(--text-scale));
 
   position: relative;
   z-index: 0;
   align-self: flex-start;
-  margin: calc(var(--tabs-middle) - var(--tabs-height) / 2 - var(--header-padding-top)) var(--header-tabs-clearance) 0;
+  margin: calc(var(--header-tabs-middle) - var(--tabs-height) / 2 - var(--header-padding-top))
+    var(--header-tabs-clearance) 0;
   display: flex;
   flex: 0 0 auto;
   align-items: stretch;
@@ -162,8 +166,8 @@
   align-items: center;
   justify-content: center;
   min-width: 155px;
-  height: calc(60px * var(--text-scale));
-  padding: 0 25px;
+  /* Larger labels take some of the padding, which leaves the date and weather more room. */
+  padding: 0 calc(55px - 30px * var(--text-scale));
   font-family: var(--font-script, none), var(--font-ui, "SamsungOne", "Roboto", Arial, sans-serif);
   font-size: calc(25px * var(--text-scale));
   font-weight: var(--header-tab-weight, 500);
