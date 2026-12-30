@@ -48,7 +48,18 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
       ? getSignalLabelKey(getNetworkPresentation(network).symbol)
       : undefined;
   const { downloadMbps, measuring, uploadMbps } = result;
-  const showSpeed = testing && internet === "online";
+  const retry = testing && result.serversUnavailable && internet !== "offline";
+  const showSpeed = testing && !retry && internet === "online";
+  const titleKey = retry && internet === "unknown" ? "connection.unverified" : INTERNET_STATES[internet].labelKey;
+
+  const startTest = () => {
+    if (testing) {
+      focusControl(closeButton.current);
+      connectionTest.start();
+      return;
+    }
+    setTesting(true);
+  };
 
   useInputScope({
     modal: true,
@@ -57,7 +68,7 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
         return "native";
       }
       if (action === "confirm" && testButton.current && document.activeElement === testButton.current) {
-        setTesting(true);
+        startTest();
         return "handled";
       }
       if (action === "confirm" || action === "back" || code === TAB_KEY_CODE) {
@@ -115,11 +126,16 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
       >
         <h2 id={TITLE_ID} class={styles.title} aria-live="polite">
           <Icon icon={INTERNET_STATES[internet].icon} class={styles.state} />
-          <span>{t(INTERNET_STATES[internet].labelKey)}</span>
+          <span>{t(titleKey)}</span>
         </h2>
         {internet === "offline" && (
           <p class={styles.advice}>
             {t(network.kind === "offline" ? "connection.connectTv" : "connection.checkRouter")}
+          </p>
+        )}
+        {retry && (
+          <p class={styles.advice} role="status">
+            {t("connection.testUnavailable")}
           </p>
         )}
         <dl class={styles.facts}>
@@ -153,9 +169,9 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
             {measuring !== "download" && downloadMbps !== null && t(getSpeedVerdictKey(downloadMbps))}
           </p>
         )}
-        {!testing && network.kind !== "offline" && (
-          <button ref={testButton} type="button" class={styles.button} onClick={() => setTesting(true)}>
-            {t("connection.speedTest")}
+        {(!testing || retry) && network.kind !== "offline" && (
+          <button ref={testButton} type="button" class={styles.button} onClick={startTest}>
+            {t(retry ? "connection.retry" : "connection.speedTest")}
           </button>
         )}
         <button ref={closeButton} type="button" class={styles.button} onClick={env.dismiss}>

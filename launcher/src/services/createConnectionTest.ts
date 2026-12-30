@@ -70,6 +70,14 @@ export const createConnectionTest = ({
   let interval: number | undefined;
   let cancels: (() => void)[] = [];
 
+  const readTvInternet = () => {
+    const connected = platform.readInternet();
+    if (connected === null) {
+      return "unknown";
+    }
+    return connected ? "online" : "offline";
+  };
+
   const release = () => {
     run++;
     if (interval !== undefined) {
@@ -164,9 +172,7 @@ export const createConnectionTest = ({
     subscribe: store.subscribe,
     readTv() {
       release();
-      const connected = platform.readInternet();
-      const answer = connected ? "online" : "offline";
-      store.set({ ...CHECKING, internet: connected === null ? "unknown" : answer });
+      store.set({ ...CHECKING, internet: readTvInternet() });
     },
     // Every server is asked at once: the first answer proves the internet works, and comes from a nearby server.
     start() {
@@ -188,7 +194,7 @@ export const createConnectionTest = ({
             }
             waiting--;
             if (waiting === 0) {
-              store.set({ ...CHECKING, internet: "offline" });
+              store.set({ ...CHECKING, internet: readTvInternet(), serversUnavailable: true });
             }
           },
         });

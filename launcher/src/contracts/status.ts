@@ -91,6 +91,7 @@ export interface ConnectionTestSnapshot {
   readonly downloadMbps: number | null;
   readonly internet: "checking" | "online" | "offline" | "unknown";
   readonly measuring: "download" | "upload" | null;
+  readonly serversUnavailable?: true;
   readonly uploadMbps: number | null;
 }
 

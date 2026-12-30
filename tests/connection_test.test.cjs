@@ -56,6 +56,24 @@ for (const [tvInternet, internet] of [
     assert.equal(h.requests.length, 0);
     assert.equal(h.intervals.size, 0);
   });
+
+  test(`when all servers fail, the TV reports ${internet} and a retry can recover`, () => {
+    const h = harness({ tvInternet });
+    h.service.start();
+    const pings = h.pings();
+    pings.slice(1).forEach(({ done }) => done(false));
+    assert.equal(h.service.getSnapshot().internet, "checking");
+    pings[0].done(false);
+    assert.deepEqual(
+      { ...h.service.getSnapshot() },
+      { downloadMbps: null, internet, measuring: null, serversUnavailable: true, uploadMbps: null },
+    );
+    assert.equal(h.downloads().length, 0);
+    h.service.start();
+    assert.equal(h.service.getSnapshot().serversUnavailable, undefined);
+    h.pings().at(-1).done(true);
+    assert.equal(h.service.getSnapshot().measuring, "download");
+  });
 }
 
 test("the first server to answer proves the internet works and runs the download", () => {
@@ -75,20 +93,6 @@ test("the first server to answer proves the internet works and runs the download
   const origin = second.url.split("empty.php")[0];
   assert.ok(h.downloads().length > 1);
   assert.ok(h.downloads().every(({ url }) => url.startsWith(origin)));
-});
-
-test("the internet is offline only when every server fails", () => {
-  const h = harness();
-  h.service.start();
-  const pings = h.pings();
-  pings.slice(1).forEach(({ done }) => done(false));
-  assert.equal(h.service.getSnapshot().internet, "checking");
-  pings[0].done(false);
-  assert.deepEqual(
-    { ...h.service.getSnapshot() },
-    { downloadMbps: null, internet: "offline", measuring: null, uploadMbps: null },
-  );
-  assert.equal(h.downloads().length, 0);
 });
 
 test("the speed leaves out the slow start and settles when the measurement ends", () => {

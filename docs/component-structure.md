@@ -442,8 +442,9 @@ it shows the TV's own answer from `isConnectedToInternet`, which needs the Samsu
 shows only its network connection.
 
 The speed test runs from its button, or right away with `speedTestAutomatic`. It asks several public LibreSpeed servers at once: the first answer means the TV is
-online, and that server is used for the download. The TV is offline only when all of them
-fail. The download, then the upload, run in small pieces. They stop after five seconds or
+online, and that server is used for the download. If all probes fail, the service checks the TV's
+internet status again. Unless the TV is offline, the box offers a retry and explains
+that the speed test is unavailable. The download, then the upload, run in small pieces. They stop after five seconds or
 60 MiB, and four seconds or 30 MiB.
 
 ## Device information ownership

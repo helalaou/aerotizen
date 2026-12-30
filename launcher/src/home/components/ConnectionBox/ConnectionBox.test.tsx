@@ -74,10 +74,29 @@ test("the signal shows for Wi-Fi only", async () => {
 });
 
 test("without internet, the advice depends on whether the TV is on a network", async () => {
-  const h = harness(WIFI, { ...ONLINE, internet: "offline" });
+  const h = harness(WIFI, { ...ONLINE, internet: "offline", serversUnavailable: true });
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   expect(screen.getByText(/Try restarting your router/)).toBeDefined();
   await act(() => h.status.network.set({ kind: "offline", strength: null, visible: true }));
   expect(screen.getByText("Connect your TV to Wi-Fi or plug in a network cable.")).toBeDefined();
+});
+
+test.each([
+  { internet: "online", expectedHeading: "Connected to the internet" },
+  { internet: "unknown", expectedHeading: "Unable to verify internet connection" },
+] as const)("server failure leaves the TV status $internet and allows retry", async ({ internet, expectedHeading }) => {
+  const h = harness(WIFI, CHECKING);
+  await act(() => h.test.set({ ...CHECKING, internet, serversUnavailable: true }));
+  expect(screen.getByRole("dialog", { name: expectedHeading })).toBeDefined();
+  expect(screen.getByText("Speed test unavailable. Please try again later.")).toBeDefined();
+  expect(screen.queryByText("Download speed")).toBeNull();
+  const retry = screen.getByRole("button", { name: "Retry" });
+  retry.focus();
+  await act(() => retry.click());
+  expect(h.start).toHaveBeenCalledTimes(2);
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "OK" }));
+  await act(() => h.test.set(CHECKING));
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 });
 
 test("a new connection is checked again and closing the box stops the check", async () => {
