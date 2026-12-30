@@ -41,9 +41,16 @@ const IP_LOCATIONS: readonly { url: string; read: (data: Record<string, unknown>
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/";
 // The internet address only gives an approximate position, so accept a city this many degrees away.
 const SAME_CITY_DEGREES = 0.5;
+const NAME_RETRY_MS = 30 * 1000;
 
 // Open-Meteo takes plain language codes and has no Swiss German names.
 const geocodingLanguage = (language: string) => (language === "gsw" ? "de" : (language.split("-")[0] ?? language));
+
+type Coordinates = Pick<WeatherLocation, "latitude" | "longitude">;
+
+const isNear = (left: Coordinates, right: Coordinates) =>
+  Math.abs(left.latitude - right.latitude) <= SAME_CITY_DEGREES &&
+  Math.abs(left.longitude - right.longitude) <= SAME_CITY_DEGREES;
 
 const geocodedLocation = (value: unknown): WeatherLocation | null => {
   const geo = record(value);
@@ -98,6 +105,7 @@ export const createWeatherService = ({
   const listeners = new Set<() => void>();
   const automaticRequests = new Set<() => void>();
   const searchRequests = new Set<() => void>();
+  const nameRequests = new Set<() => void>();
   const unsubscribers: (() => void)[] = [];
   let reading: CachedWeather | null = null;
   let snapshot: WeatherSnapshot | undefined;
@@ -107,6 +115,7 @@ export const createWeatherService = ({
   let disposed = false;
   let interval: number | undefined;
   let requestOptions: WeatherOptions | undefined;
+  let nameRequest: { key: string; at: number } | undefined;
   let lastRefresh: { options: WeatherOptions; at: number } | undefined;
 
   const options = (): WeatherOptions => {
@@ -126,7 +135,7 @@ export const createWeatherService = ({
     };
   };
   const sameRequest = (left: WeatherOptions | undefined, right: WeatherOptions) =>
-    left?.source === right.source && left.unit === right.unit && left.language === right.language;
+    left?.source === right.source && left.unit === right.unit;
   const validReading = (opt: WeatherOptions) =>
     reading && reading.source === opt.source && now() >= reading.at && now() - reading.at <= MAX_AGE_MS
       ? reading
@@ -197,6 +206,66 @@ export const createWeatherService = ({
     }
     return cancel;
   };
+  const saveReading = (next: CachedWeather) => {
+    reading = Object.freeze(next);
+    try {
+      storage.setItem(CACHE_KEY, JSON.stringify(reading));
+    } catch {
+      // Weather remains usable when app storage is blocked or full.
+    }
+    publish(true);
+  };
+  const cancelNames = () => {
+    nameRequest = undefined;
+    [...nameRequests].forEach((cancel) => cancel());
+  };
+  // Shows the city in the launcher's language, or by its original name when there is no translation.
+  // Only the name is requested, so a language change needs no new location or forecast.
+  const translateCity = () => {
+    const opt = options();
+    const place = validReading(opt)?.place;
+    if (disposed || !started || !opt.fetch || !reading || !place || reading.cityLanguage === opt.language) {
+      return;
+    }
+    const rename = (city: string, cityLabel: string) => {
+      if (reading) {
+        saveReading({ ...reading, city, cityLabel, cityLanguage: opt.language });
+      }
+    };
+    // Location services already answer in English.
+    if (opt.language === "en" && place.id === undefined) {
+      cancelNames();
+      rename(place.name, "");
+      return;
+    }
+    const key = opt.language + opt.source + place.name;
+    const time = now();
+    if (nameRequest?.key === key && time >= nameRequest.at && time - nameRequest.at < NAME_RETRY_MS) {
+      return;
+    }
+    cancelNames();
+    nameRequest = { key, at: time };
+    requestJSON(
+      GEOCODING_URL +
+        (place.id === undefined
+          ? "search?name=" + encodeURIComponent(place.name) + "&count=10"
+          : "get?id=" + place.id) +
+        "&language=" +
+        opt.language +
+        "&format=json",
+      (value) => {
+        const data = record(value);
+        const current = options();
+        if (!data || data.error || current.language !== opt.language || validReading(current)?.place !== place) {
+          return;
+        }
+        const results: readonly unknown[] = Array.isArray(data.results) ? data.results : [data];
+        const match = results.map(geocodedLocation).find((location) => location && isNear(location, place));
+        rename(match?.name ?? place.name, match?.label ?? "");
+      },
+      nameRequests,
+    );
+  };
   const cancelAutomatic = () => {
     if (automaticRequests.size) {
       lastRefresh = undefined;
@@ -229,50 +298,6 @@ export const createWeatherService = ({
       const next = options();
       return !disposed && next.fetch && version === generation && sameRequest(next, opt);
     };
-    const saveReading = (next: CachedWeather) => {
-      reading = Object.freeze(next);
-      try {
-        storage.setItem(CACHE_KEY, JSON.stringify(reading));
-      } catch {
-        // Weather remains usable when app storage is blocked or full.
-      }
-      publish(true);
-    };
-    // Shows the city in the launcher's language. The original name stays when there is no translation.
-    const translateCity = (geo: Record<string, unknown>, cityKey: string) => {
-      const name = text(geo.name) || text(geo.city);
-      const position = locationCoordinates(geo);
-      if (!name || !position || (opt.language === "en" && !geo.id)) {
-        return;
-      }
-      const url = finiteNumber(geo.id)
-        ? GEOCODING_URL + "get?id=" + geo.id
-        : GEOCODING_URL + "search?name=" + encodeURIComponent(name) + "&count=10";
-      requestJSON(
-        url + "&language=" + opt.language + "&format=json",
-        (value) => {
-          const data = record(value);
-          if (!current() || !reading || !data || data.error) {
-            return;
-          }
-          const results: readonly unknown[] = Array.isArray(data.results) ? data.results : [data];
-          const match = results
-            .map(geocodedLocation)
-            .find(
-              (location) =>
-                location &&
-                Math.abs(location.latitude - position.latitude) <= SAME_CITY_DEGREES &&
-                Math.abs(location.longitude - position.longitude) <= SAME_CITY_DEGREES,
-            );
-          saveReading({
-            ...reading,
-            ...(match ? { city: match.name, cityLabel: match.label ?? "" } : {}),
-            cityKey,
-          });
-        },
-        automaticRequests,
-      );
-    };
     const forecast = (value: unknown) => {
       const coordinates = locationCoordinates(value);
       const geo = record(value);
@@ -303,15 +328,16 @@ export const createWeatherService = ({
             return;
           }
           const name = text(geo.name) || text(geo.city);
-          const cityKey = JSON.stringify([opt.language, opt.source, name, text(geo.country_code)]);
-          const translated = reading?.cityKey === cityKey ? reading : null;
+          const found = { ...(finiteNumber(geo.id) ? { id: geo.id } : {}), name, ...coordinates };
+          const known = reading?.source === opt.source && reading.place;
+          const named = known && known.name === name && known.id === found.id && isNear(known, found) ? reading : null;
           saveReading({
             temp: conditions.temperature_2m,
             code: conditions.weather_code,
-            city: translated?.city ?? name,
-            cityLabel: translated?.cityLabel ?? "",
-            cityKey: translated?.cityKey ?? "",
-            language: opt.language,
+            city: named?.city ?? name,
+            cityLabel: named?.cityLabel ?? "",
+            cityLanguage: named?.cityLanguage ?? "",
+            place: named?.place ?? (name ? Object.freeze(found) : null),
             // ipapi and Open-Meteo geocoding both report an IANA zone as `timezone`.
             zone: text(geo.timezone),
             day: conditions.is_day,
@@ -320,9 +346,7 @@ export const createWeatherService = ({
             source: opt.source,
             at: now(),
           });
-          if (!translated) {
-            translateCity(geo, cityKey);
-          }
+          translateCity();
         },
         automaticRequests,
       );
@@ -366,11 +390,13 @@ export const createWeatherService = ({
     if (!opt.fetch) {
       stopTimer();
       cancelAutomatic();
+      cancelNames();
     }
     publish();
     if (!opt.fetch) {
       return;
     }
+    translateCity();
     const time = now();
     const pending = automaticRequests.size && sameRequest(requestOptions, opt);
     const needsSolar = opt.wallpaper && (!validReading(opt) || !solarPhase(reading, time));
@@ -380,13 +406,11 @@ export const createWeatherService = ({
       time < lastRefresh.at ||
       time - lastRefresh.at >= REFRESH_INTERVAL_MS;
     const cached = validReading(opt);
+    // Weather saved by an older version lacks the original city name, so it needs one refresh to translate it.
+    const unnamed = cached && !cached.place && opt.language !== "en" && retryDue;
     const stale =
-      interval === undefined &&
-      (!cached ||
-        cached.unit !== opt.unit ||
-        cached.language !== opt.language ||
-        time - cached.at >= REFRESH_INTERVAL_MS);
-    if (!pending && (requestChanged || stale || needsSolar) && (!opt.wallpaper || retryDue)) {
+      interval === undefined && (!cached || cached.unit !== opt.unit || time - cached.at >= REFRESH_INTERVAL_MS);
+    if (!pending && (requestChanged || stale || unnamed || needsSolar) && (!opt.wallpaper || retryDue)) {
       refresh();
     }
     if (!disposed && interval === undefined) {
@@ -454,7 +478,11 @@ export const createWeatherService = ({
       }
       unsubscribers.push(
         settings.subscribe(reconcile),
-        clock.subscribe(() => publish()),
+        clock.subscribe(() => {
+          publish();
+          // Tries again when the last lookup failed.
+          translateCity();
+        }),
       );
       reconcile();
     },
@@ -465,6 +493,7 @@ export const createWeatherService = ({
       disposed = true;
       stopTimer();
       cancelAutomatic();
+      cancelNames();
       [...searchRequests].forEach((cancel) => cancel());
       unsubscribers.forEach((unsubscribe) => unsubscribe());
       listeners.clear();

@@ -1436,7 +1436,7 @@ test("a translated city is looked up once and kept through later refreshes", () 
   h.requests[1].respond(conditions());
   h.requests[2].respond({ results: [cairoArabic] });
   h.weather.refresh();
-  h.requests[3].respond(cairoIp);
+  h.requests[3].respond({ ...cairoIp, latitude: 30.1 });
   h.requests[4].respond(conditions(20));
   assert.equal(h.requests.length, 5);
   assert.equal(h.weather.getSnapshot().temperature, 20);
@@ -1457,6 +1457,7 @@ test("a city without a translation keeps its name, and a failed lookup is tried 
     h.requests[2].respond(data, status);
     assert.equal(h.weather.getSnapshot().city, "Cairo");
     assert.equal(h.weather.getSnapshot().temperature, 12);
+    h.advance(30 * 1000);
     h.weather.refresh();
     h.requests[3].respond(cairoIp);
     h.requests[4].respond(conditions());
@@ -1479,12 +1480,12 @@ test("a saved city follows a language change by its id", () => {
   h.requests[1].respond(cairoArabic);
   h.preferences.language = "pt-BR";
   h.syncSettings();
-  h.requests[2].respond(conditions());
-  const url = new URL(h.requests[3].url);
+  assert.equal(h.requests.length, 3, "a language change asks only for the name");
+  const url = new URL(h.requests[2].url);
   assert.equal(url.pathname, "/v1/get");
   assert.equal(url.searchParams.get("id"), "360630");
   assert.equal(url.searchParams.get("language"), "pt");
-  h.requests[3].respond({ ...cairoArabic, name: "Cairo", admin1: "Cairo", country: "Egito" });
+  h.requests[2].respond({ ...cairoArabic, name: "Cairo", admin1: "Cairo", country: "Egito" });
   assert.equal(h.weather.getSnapshot().city, "Cairo");
   assert.equal(h.weather.getSnapshot().cityLabel, "Cairo, Egito");
 });
@@ -1526,4 +1527,72 @@ test("location search asks for names in the launcher's language and keeps the ci
     h.requests[0].respond({ results: [cairoArabic] });
     assert.equal(found[0].id, 360630);
   }
+});
+
+test("a failed name lookup is tried again on the clock, without a new forecast", () => {
+  const h = harness({ language: "ar" });
+  h.start();
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  h.requests[2].onerror();
+  h.tick();
+  assert.equal(h.requests.length, 3, "not at once");
+  h.advance(30 * 1000);
+  h.tick();
+  assert.equal(new URL(h.requests[3].url).pathname, "/v1/search");
+  h.requests[3].respond({ results: [cairoArabic] });
+  assert.equal(h.weather.getSnapshot().city, "القاهرة");
+  h.advance(60 * 1000);
+  h.tick();
+  assert.equal(h.requests.length, 4, "a found name is not asked for again");
+});
+
+test("an automatic city returns to its original name in English or without a translation", () => {
+  const h = harness({ language: "ar" });
+  h.start();
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  h.requests[2].respond({ results: [cairoArabic] });
+  h.preferences.language = "en";
+  h.syncSettings();
+  assert.equal(h.requests.length, 3);
+  assert.equal(h.weather.getSnapshot().city, "Cairo");
+  h.preferences.language = "ar";
+  h.syncSettings();
+  h.requests[3].respond({ results: [cairoArabic] });
+  h.preferences.language = "hi";
+  h.syncSettings();
+  assert.equal(h.weather.getSnapshot().city, "القاهرة", "the old name stays until the answer arrives");
+  h.requests[4].respond({});
+  assert.equal(h.weather.getSnapshot().city, "Cairo");
+});
+
+test("a restart in another language renames the cached city without a new forecast", () => {
+  const first = harness({ language: "ar" });
+  first.start();
+  first.requests[0].respond(cairoIp);
+  first.requests[1].respond(conditions());
+  first.requests[2].respond({ results: [cairoArabic] });
+  const h = harness({ language: "fr", saved: first.cached() });
+  h.start();
+  assert.equal(h.requests.length, 1);
+  assert.equal(new URL(h.requests[0].url).searchParams.get("name"), "Cairo");
+  h.requests[0].respond({ results: [{ ...cairoArabic, name: "Le Caire" }] });
+  assert.equal(h.weather.getSnapshot().city, "Le Caire");
+});
+
+test("weather saved by an older version is refreshed once to translate its city", () => {
+  const h = harness({ saved: cached({ city: "Cairo" }) });
+  h.start();
+  assert.equal(h.requests.length, 0);
+  h.preferences.language = "ar";
+  h.syncSettings();
+  h.syncSettings();
+  assert.equal(h.requests.length, 1);
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  h.requests[2].respond({ results: [cairoArabic] });
+  assert.equal(h.weather.getSnapshot().city, "القاهرة");
+  h.syncSettings();
+  assert.equal(h.requests.length, 3);
 });

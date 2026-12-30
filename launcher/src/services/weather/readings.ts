@@ -6,13 +6,21 @@ const SECOND_MS = 1000;
 const HOUR_MS = 3600000;
 const DAY_MS = 24 * HOUR_MS;
 
+interface WeatherPlace {
+  readonly id?: number;
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly name: string;
+}
+
 export interface CachedWeather extends WeatherReading {
   readonly city: string;
-  // What the shown city name was looked up for; empty until a lookup succeeds.
-  readonly cityKey: string;
   readonly cityLabel: string;
+  // The language the city name was last looked up in, or "" until a lookup succeeds.
+  readonly cityLanguage: string;
   readonly day?: unknown;
-  readonly language: string;
+  // The city as the location service or the saved location gave it, for looking its name up again.
+  readonly place: WeatherPlace | null;
   readonly source: string;
   readonly temp: number;
   readonly unit: TemperatureUnit;
@@ -62,6 +70,16 @@ const solarDays = (value: unknown): NonNullable<WeatherReading["solar"]> => {
   return Object.freeze(days);
 };
 
+const weatherPlace = (value: unknown): WeatherPlace | null => {
+  const place = record(value);
+  const coordinates = locationCoordinates(value);
+  const name = text(place?.name);
+  if (!place || !coordinates || !name) {
+    return null;
+  }
+  return Object.freeze({ ...(finiteNumber(place.id) ? { id: place.id } : {}), name, ...coordinates });
+};
+
 export const cachedWeather = (value: unknown): CachedWeather | null => {
   const data = record(value);
   if (
@@ -79,10 +97,9 @@ export const cachedWeather = (value: unknown): CachedWeather | null => {
     code: data.code,
     at: data.at,
     city: text(data.city),
-    cityKey: text(data.cityKey),
     cityLabel: text(data.cityLabel),
-    // Readings saved before city names were translated are in English.
-    language: text(data.language) || "en",
+    cityLanguage: text(data.cityLanguage),
+    place: weatherPlace(data.place),
     zone: text(data.zone),
     unit: data.unit,
     source: data.source,
