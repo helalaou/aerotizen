@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "Memperbarui dari TV memerlukan Tizen {{required}} atau yang lebih baru. TV ini memakai Tizen {{version}}.",
   "settings.about.cannotInstall": "TV ini tidak dapat memasang pembaruan sendiri.",
   "settings.about.needsComputer": "Pembaruan ini berisi perubahan yang tidak dapat dipasang sendiri oleh TV. Silakan perbarui dari komputer.",
+  "settings.about.needsPermissions": "Pembaruan ini memerlukan izin baru yang tidak dapat ditambahkan sendiri oleh TV.",
+  "settings.about.needsService": "Pembaruan ini mengubah layanan latar belakang {{appName}} yang tidak dapat diganti sendiri oleh TV.",
   "update.finished": "Pembaruan selesai",
   "update.previousVersion": "Versi sebelumnya",
   "update.newVersion": "Versi baru",

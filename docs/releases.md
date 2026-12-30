@@ -147,7 +147,7 @@ Launcher releases contain:
 
 - `aerotizen-launcher-X.Y.Z.wgt`: deterministic, unsigned runtime files, including the watcher.
 - `launcher-release.json`: schema version, launcher version, minimum CLI version, minimum
-  installed launcher version, app and package IDs, package filename, and SHA-256 digest.
+  installed launcher versions, app and package IDs, package filename, and SHA-256 digest.
 - `launcher-release.json.sig`: signature of the manifest.
 - `SHA256SUMS`: checksums for the widget and manifest.
 
@@ -233,9 +233,20 @@ The new version shows a notice with the previous and new version numbers until s
 confirms it.
 
 The permissions in `config.xml` and the Watcher stay at the version installed from the
-computer. When a change to `config.xml` or the Watcher has to reach every TV, set
-`min_installed_version` in `launcher/release.json` one patch above the latest release.
-TVs with an older installed version then ask for the computer.
+computer. So that an update is never half installed, the TV refuses a release that changes
+them and says what changed. It downloads nothing and shows the command for the computer.
+
+The release build finds these changes by comparing the package with the previous release.
+Nothing has to be set by hand. `min_installed` in `launcher-release.json` has the oldest
+installed version that already has each part:
+
+- `permissions`: the privileges in `config.xml`. Removing one doesn't need a computer.
+- `service`: the Watcher's entry in `config.xml` and every file in `service/`.
+- `app`: everything else in `config.xml` except the version, and `icon.png`.
+
+An unchanged part keeps its version from the previous release, so a TV that skips releases
+is still stopped by a change in one of them. `min_installed_version` is the newest of the
+three. The build stops if it can't get the previous release.
 
 The launcher has the release public key built in. It checks the signature of
 `launcher-release.json` before it reads the file, and then compares the package with the
@@ -305,8 +316,12 @@ python cli/tools/build_release.py --output dist/cli
 ```
 
 `--tag launcher-vX.Y.Z` or `--tag cli-vX.Y.Z` also checks that a tag matches the source
-version. CLI builds target the host OS and CPU. Each built executable is copied outside
-the checkout and run with `--help` and `--version`, with Python paths removed.
+version. With a launcher tag, `--previous` has to name a folder with the previous release.
+`tools/download-previous-launcher.sh launcher-vX.Y.Z FOLDER` downloads it. A local build
+without it asks every TV for a computer.
+
+CLI builds target the host OS and CPU. Each built executable is copied outside the checkout
+and run with `--help` and `--version`, with Python paths removed.
 
 Launcher release jobs install the locked Node dependencies and compile Settings on the
 exact release commit. The unsigned WGT uses `dist/launcher/`, including the Preact license

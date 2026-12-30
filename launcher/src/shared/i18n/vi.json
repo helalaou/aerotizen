@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "Để cập nhật từ TV, cần có Tizen {{required}} trở lên. TV này dùng Tizen {{version}}.",
   "settings.about.cannotInstall": "TV này không thể tự cài bản cập nhật.",
   "settings.about.needsComputer": "Bản cập nhật này có những thay đổi mà TV không thể tự cài. Vui lòng cập nhật từ máy tính.",
+  "settings.about.needsPermissions": "Bản cập nhật này cần các quyền mới mà TV không thể tự thêm.",
+  "settings.about.needsService": "Bản cập nhật này thay đổi dịch vụ chạy nền của {{appName}} mà TV không thể tự thay thế.",
   "update.finished": "Cập nhật hoàn tất",
   "update.previousVersion": "Phiên bản cũ",
   "update.newVersion": "Phiên bản mới",

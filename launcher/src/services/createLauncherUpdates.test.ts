@@ -23,7 +23,7 @@ test("a release check keeps the updater busy until the current install ends", as
   const firstInstall = new Promise<never>((_, reject) => {
     rejectInstall = reject;
   });
-  const install = vi.fn(() => new Promise<"restarting">(() => {})).mockReturnValueOnce(firstInstall);
+  const install = vi.fn(() => new Promise<{ status: "restarting" }>(() => {})).mockReturnValueOnce(firstInstall);
   const updates = createLauncherUpdates("4.0.0", { failedVersion: null, install });
 
   try {

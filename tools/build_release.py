@@ -38,7 +38,64 @@ def write_checksums(path, assets):
     path.write_text("".join(f"{checksum(asset)}  {asset.name}\n" for asset in assets), encoding="utf-8")
 
 
-def build_launcher(root, output, tag=None):
+def version_key(value):
+    return tuple(int(part) for part in check_version(value).split("."))
+
+
+def installed_parts(read, names):
+    """Return what a TV only replaces when the launcher is installed from a computer."""
+    config = ET.fromstring(read("config.xml"))
+    config.attrib.pop("version", None)
+    permissions = set()
+    services = []
+    settings = []
+    for element in config:
+        element.tail = None
+        if element.tag == f"{TIZEN}privilege":
+            permissions.add(element.get("name"))
+        else:
+            target = services if element.tag == f"{TIZEN}service" else settings
+            target.append(ET.canonicalize(ET.tostring(element, encoding="unicode"), strip_text=True))
+    service_files = {name: read(name) for name in names if name.startswith("service/")}
+    return {
+        "permissions": permissions,
+        "service": (services, service_files),
+        "app": (sorted(config.attrib.items()), sorted(settings), read("icon.png")),
+    }
+
+
+def minimum_installed_versions(version, parts, previous):
+    """Return the oldest computer-installed version that already has each of these parts.
+
+    Only the previous release is compared: its own minimums already cover everything before it.
+    """
+    if previous is None:
+        # Nothing to compare with, so assume that everything changed.
+        return dict.fromkeys(parts, version)
+    manifest = json.loads((previous / "launcher-release.json").read_text(encoding="utf-8"))
+    previous_version = check_version(manifest["version"])
+    if version_key(previous_version) >= version_key(version):
+        raise ValueError(f"Previous release {previous_version} is not older than {version}")
+    package = previous / f"aerotizen-launcher-{previous_version}.wgt"
+    if checksum(package) != manifest["sha256"]:
+        raise ValueError(f"Previous release {previous_version} does not match its checksum")
+    with zipfile.ZipFile(package) as archive:
+        before = installed_parts(archive.read, archive.namelist())
+    # Releases before 4.0.0 have no minimums. Those TVs can't update themselves anyway.
+    known = manifest.get("min_installed", {})
+    unchanged = {
+        # A TV that keeps a permission the launcher no longer uses is not missing anything.
+        "permissions": parts["permissions"] <= before["permissions"],
+        "service": parts["service"] == before["service"],
+        "app": parts["app"] == before["app"],
+    }
+    return {
+        part: check_version(known.get(part, previous_version)) if same else version
+        for part, same in unchanged.items()
+    }
+
+
+def build_launcher(root, output, tag=None, previous=None):
     source = root / "launcher"
     launcher = root / "dist/launcher"
     widget = ET.parse(source / "config.xml").getroot()
@@ -46,12 +103,13 @@ def build_launcher(root, output, tag=None):
     if (source / "version.txt").read_text(encoding="utf-8").strip() != version:
         raise ValueError("Launcher version.txt does not match config.xml")
     check_tag("launcher", version, tag)
+    if tag is not None and previous is None:
+        raise ValueError("A launcher release needs the previous release to compare with; use --previous")
     application = widget.find(f"{TIZEN}application")
     if application is None or not application.get("id") or not application.get("package"):
         raise ValueError("Launcher config.xml must contain a Tizen application id and package")
     settings = json.loads((source / "release.json").read_text(encoding="utf-8"))
     minimum = check_version(settings["min_cli_version"])
-    minimum_installed = check_version(settings["min_installed_version"])
     if not (launcher / "config.xml").is_file():
         raise ValueError("Compiled launcher is missing; run npm ci and npm run build first")
     if (launcher / "config.xml").read_bytes() != (source / "config.xml").read_bytes():
@@ -113,6 +171,9 @@ def build_launcher(root, output, tag=None):
     if 'href="js/launcher-ui.css"' not in html:
         raise ValueError("Compiled launcher is missing the shared UI stylesheet link")
 
+    names = [path.relative_to(launcher).as_posix() for path in files]
+    parts = installed_parts(lambda name: (launcher / name).read_bytes(), names)
+    minimum_installed = minimum_installed_versions(version, parts, previous)
     output.mkdir(parents=True, exist_ok=True)
     package = output / f"aerotizen-launcher-{version}.wgt"
     with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
@@ -128,7 +189,8 @@ def build_launcher(root, output, tag=None):
         "schema_version": 1,
         "version": version,
         "min_cli_version": minimum,
-        "min_installed_version": minimum_installed,
+        "min_installed_version": max(minimum_installed.values(), key=version_key),
+        "min_installed": minimum_installed,
         "app_id": application.get("id"),
         "package_id": application.get("package"),
         "asset": package.name,
@@ -144,6 +206,11 @@ def main():
     parser.add_argument("component", choices=("launcher", "cli"))
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     parser.add_argument("--tag", help="Check that the release tag matches the component version")
+    parser.add_argument(
+        "--previous",
+        type=Path,
+        help="Folder with the previous launcher release, to find out which TVs need a computer to update",
+    )
     args = parser.parse_args()
     try:
         if args.component == "cli":
@@ -157,8 +224,15 @@ def main():
                 command.extend(["--tag", args.tag])
             subprocess.run(command, check=True)
             return
-        package = build_launcher(ROOT, args.output.resolve(), args.tag)
-    except (KeyError, ValueError, OSError, ET.ParseError, subprocess.SubprocessError) as error:
+        package = build_launcher(ROOT, args.output.resolve(), args.tag, args.previous)
+    except (
+        KeyError,
+        ValueError,
+        OSError,
+        ET.ParseError,
+        zipfile.BadZipFile,
+        subprocess.SubprocessError,
+    ) as error:
         parser.exit(1, f"Release build failed: {error}\n")
     print(package)
 

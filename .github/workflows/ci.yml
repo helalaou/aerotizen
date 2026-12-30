@@ -202,6 +202,14 @@ jobs:
         if: inputs.release_component == 'launcher'
         with:
           python-version: "3.12"
+      # The packager compares both releases to find out which TVs need a computer to update.
+      - name: Download the previous launcher release
+        if: inputs.release_component == 'launcher'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: bash tools/download-previous-launcher.sh "$RELEASE_TAG" dist/previous-release
       - name: Check compiled launcher release packaging
         if: needs.changes.outputs.launcher != 'false' || inputs.release_component == 'launcher'
         env:
@@ -209,7 +217,7 @@ jobs:
         run: |
           args=(launcher --output dist/release-check)
           if [[ -n "$RELEASE_TAG" ]]; then
-            args+=(--tag "$RELEASE_TAG")
+            args+=(--tag "$RELEASE_TAG" --previous dist/previous-release)
           fi
           python tools/build_release.py "${args[@]}"
       - uses: actions/upload-artifact@v4

@@ -1,7 +1,5 @@
 const assert = require("node:assert/strict");
 const { createHash, generateKeyPairSync, sign } = require("node:crypto");
-const { readFileSync } = require("node:fs");
-const path = require("node:path");
 const { test } = require("node:test");
 const { deflateRawSync } = require("node:zlib");
 const { loadTypeScript } = require("./helpers/load_typescript.cjs");
@@ -138,20 +136,8 @@ const createInstaller = ({
   return { files: tv.files, installer, log };
 };
 
-const KNOWN_PERMISSIONS = [
-  "DclHome001.Watcher",
-  "http://tizen.org/privilege/internet",
-  "http://tizen.org/privilege/filesystem.read",
-  "http://tizen.org/privilege/filesystem.write",
-  "http://tizen.org/privilege/application.launch",
-  "http://tizen.org/privilege/application.info",
-  "http://tizen.org/privilege/tv.window",
-  "http://tizen.org/privilege/tv.inputdevice",
-  "http://developer.samsung.com/privilege/productinfo",
-  "http://developer.samsung.com/privilege/network.public",
-  "http://tizen.org/privilege/bluetooth",
-  "http://tizen.org/privilege/bluetooth.admin",
-];
+const RESTARTING = { status: "restarting" };
+const NEEDS_COMPUTER = { status: "needsComputer", changes: [] };
 
 const STORED = {
   version: "3.8.5",
@@ -166,7 +152,7 @@ const STORED = {
 
 test("an update is unpacked into its own folder and opened through the installed page", async () => {
   const { files, installer, log } = createInstaller();
-  assert.equal(await installer.install("3.9.0"), "restarting");
+  assert.deepEqual(await installer.install("3.9.0"), RESTARTING);
   assert.deepEqual(Object.fromEntries(files), {
     "wgt-private/launcher/3.9.0/index.html": "<title>3.9.0</title>",
     "wgt-private/launcher/3.9.0/js/launcher-ui.js": "start()",
@@ -185,33 +171,40 @@ test("a stored launcher checks the version installed from a computer, not its ow
   const manifest = { min_installed_version: "3.8.5" };
   const running = { page: STORED.page, runningVersion: "3.8.5", stored: STORED };
   const refused = createInstaller({ ...running, manifest });
-  assert.equal(await refused.installer.install("3.9.0"), "needsComputer");
+  assert.deepEqual(await refused.installer.install("3.9.0"), NEEDS_COMPUTER);
   assert.deepEqual(refused.log.downloads, [MANIFEST, SIGNATURE]);
   assert.equal(refused.log.saved, STORED);
 
   const accepted = createInstaller(running);
-  assert.equal(await accepted.installer.install("3.9.0"), "restarting");
+  assert.deepEqual(await accepted.installer.install("3.9.0"), RESTARTING);
   assert.equal(accepted.log.saved.installedVersion, "3.8.0");
   assert.deepEqual(accepted.log.opened, [INSTALLED_PAGE]);
 });
 
-// An update from the TV keeps the permissions of the version installed from a computer.
-test("new permissions are only released with a newer minimum installed version", () => {
-  const config = readFileSync(path.join(__dirname, "../launcher/config.xml"), "utf8");
-  const permissions = Array.from(
-    config.matchAll(/<tizen:(?:privilege|service)\b[^>]*?(?:name|id)="([^"]+)"/g),
-    ([, name]) => name,
-  );
-  assert.deepEqual(
-    permissions,
-    KNOWN_PERMISSIONS,
-    "launcher/config.xml changed. Raise min_installed_version in launcher/release.json one patch above the latest release, then update KNOWN_PERMISSIONS.",
-  );
+test("an update that needs a computer says which parts are missing", async () => {
+  for (const [minInstalled, changes] of [
+    [{ permissions: "3.9.0", service: "3.8.0", app: "3.8.0" }, ["permissions"]],
+    [{ permissions: "3.7.0", service: "3.8.1", app: "3.8.0" }, ["service"]],
+    [{ permissions: "3.9.0", service: "3.9.0", app: "3.9.0" }, ["permissions", "service"]],
+    [{ permissions: "3.8.0", service: "3.8.0", app: "3.9.0" }, []],
+  ]) {
+    const manifest = { min_installed_version: "3.9.0", min_installed: minInstalled };
+    const { files, installer, log } = createInstaller({ manifest });
+    assert.deepEqual(await installer.install("3.9.0"), { status: "needsComputer", changes });
+    assert.deepEqual(log.downloads, [MANIFEST, SIGNATURE], "the package is not downloaded");
+    assert.equal(files.size, 0);
+    assert.equal(log.saved, null);
+  }
+});
+
+test("an update is not refused for parts the TV already has", async () => {
+  const manifest = { min_installed: { permissions: "3.8.0", service: "3.7.0", app: "2.0.0" } };
+  assert.deepEqual(await createInstaller({ manifest }).installer.install("3.9.0"), RESTARTING);
 });
 
 test("a release without a minimum installed version needs a computer", async () => {
   const { installer } = createInstaller({ manifest: { min_installed_version: undefined } });
-  assert.equal(await installer.install("3.9.0"), "needsComputer");
+  assert.deepEqual(await installer.install("3.9.0"), NEEDS_COMPUTER);
 });
 
 for (const [name, options] of Object.entries({
@@ -255,7 +248,7 @@ test("a stored launcher uses the record when it becomes readable after startup",
   });
   record = STORED;
 
-  assert.equal(await installer.install("3.9.0"), "restarting");
+  assert.deepEqual(await installer.install("3.9.0"), RESTARTING);
   assert.equal(log.saved.installedVersion, STORED.installedVersion);
   assert.deepEqual(log.opened, [INSTALLED_PAGE]);
 });

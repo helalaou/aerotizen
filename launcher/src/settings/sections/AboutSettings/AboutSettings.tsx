@@ -1,7 +1,7 @@
 import { Cable, Clock, Download, History, Image, Languages, LayoutGrid, Palette, RefreshCw, Tv } from "lucide-preact";
 import { useEffect } from "preact/hooks";
 
-import type { LauncherInstallStatus, LauncherUpdateCheck } from "../../../contracts/updates";
+import type { LauncherComputerPart, LauncherInstallStatus, LauncherUpdateCheck } from "../../../contracts/updates";
 import { Wordmark } from "../../../shared/components/Wordmark/Wordmark";
 import { useStore } from "../../../shared/hooks/useStore";
 import type { MessageKey } from "../../../shared/i18n/catalogues";
@@ -42,17 +42,24 @@ const INSTALL_MESSAGES: Readonly<Record<LauncherInstallStatus, MessageKey | null
   failed: "settings.about.installFailed",
   reverted: "settings.about.updateReverted",
 };
+const COMPUTER_CHANGE_MESSAGES: Readonly<Record<LauncherComputerPart, MessageKey>> = {
+  permissions: "settings.about.needsPermissions",
+  service: "settings.about.needsService",
+};
 const TV_INSTALL_STATUSES: readonly LauncherInstallStatus[] = ["ready", "installing"];
 
 export const AboutSettings = ({ active }: { active: boolean }) => {
   const { updates, drawer } = useSettingsEnvironment();
   const { t } = useTranslation();
-  const { check, install, installedVersion, latestVersion, releaseNotes, unread } = useStore(updates);
+  const { check, computerChanges, install, installedVersion, latestVersion, releaseNotes, unread } = useStore(updates);
   const checkMessage = CHECK_MESSAGES[check];
   const { tizenVersion } = updates;
   const isOlderTv =
     install === "unsupported" && tizenVersion !== null && parseFloat(tizenVersion) < parseFloat(MINIMUM_TIZEN_VERSION);
   const installMessage = isOlderTv ? "settings.about.needsNewerTizen" : INSTALL_MESSAGES[install];
+  const installMessages = computerChanges.length
+    ? computerChanges.map((part) => COMPUTER_CHANGE_MESSAGES[part])
+    : [installMessage].filter((message) => message !== null);
   const state = useStore(drawer);
   useEffect(() => {
     // Reopening Settings can collapse the drawer before this effect runs.
@@ -119,9 +126,11 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
               </ChoiceOption>
             </ControlGroup>
           )}
-          {installMessage && (
+          {installMessages.length > 0 && (
             <SettingsHint class={styles.installStatus} role="status" data-update-install={install}>
-              {t(installMessage, { required: MINIMUM_TIZEN_VERSION, version: tizenVersion ?? "" })}
+              {installMessages
+                .map((message) => t(message, { required: MINIMUM_TIZEN_VERSION, version: tizenVersion ?? "" }))
+                .join(" ")}
             </SettingsHint>
           )}
           {!TV_INSTALL_STATUSES.includes(install) && (

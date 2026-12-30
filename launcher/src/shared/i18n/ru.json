@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "Для обновления с телевизора нужен Tizen {{required}} или новее. На этом телевизоре установлен Tizen {{version}}.",
   "settings.about.cannotInstall": "Этот телевизор не может устанавливать обновления сам.",
   "settings.about.needsComputer": "В этом обновлении есть изменения, которые телевизор не может установить сам. Обновите с компьютера.",
+  "settings.about.needsPermissions": "Для этого обновления нужны новые разрешения, которые телевизор не может добавить сам.",
+  "settings.about.needsService": "Это обновление меняет фоновую службу {{appName}}, которую телевизор не может заменить сам.",
   "update.finished": "Обновление завершено",
   "update.previousVersion": "Предыдущая версия",
   "update.newVersion": "Новая версия",
