@@ -1,4 +1,4 @@
-# Update or remove AeroTizen
+# Update or remove aerotizen
 
 Start with the [Quick Start](../README.md#quick-start) if this is your first install.
 Run commands from the extracted CLI folder. The examples use macOS and Linux
@@ -8,7 +8,20 @@ Replace `TV_IP` with the TV's IP address.
 Check the CLI version with `./aerotizen --version`. In launcher 2.7.0, open
 **Settings → About** to see the installed version and available updates.
 
-## Update the launcher on the TV
+## Update the launcher
+
+### From the TV
+
+From **4.0** on, you can update the launcher in **Settings → About** on the TV. TVs older than
+Tizen 6.5 (before 2022) still [update from a computer](#from-your-computer).
+
+If the new version doesn't start, the TV goes back to the one installed from your computer.
+Some updates still need the computer, and the TV then shows the command.
+
+This doesn't update the Watcher, which brings you back to aerotizen when you press Home.
+Updating from the computer updates both.
+
+### From your computer
 
 ```sh
 ./aerotizen --tv TV_IP update launcher --check
@@ -49,7 +62,7 @@ and power-cycle the TV first. Then run:
 ./aerotizen --tv TV_IP uninstall launcher
 ```
 
-The CLI asks for confirmation. Uninstall removes AeroTizen's settings from the TV.
+The CLI asks for confirmation. Uninstall removes aerotizen's settings from the TV.
 Keep your PC signing certificates and the complete Home backup folder.
 
 ## List or remove other TV apps
@@ -62,7 +75,7 @@ to select packages and review the list before confirming removal. See
 
 - Add the extracted folder to `PATH` to run `aerotizen` from any directory.
 - With Python 3.10 or newer, you can install the CLI from the repository with
-  `pip install git+https://github.com/helalaou/AeroTizen`. This follows `main`.
+  `pip install git+https://github.com/helalaou/aerotizen`. This follows `main`.
   See [development setup](../CONTRIBUTING.md#development-setup) for the native helpers.
 - To install a local widget, run `./aerotizen --tv TV_IP install ./app.wgt`.
 - Some apps ask for partner-level privileges and the TV refuses them with the normal

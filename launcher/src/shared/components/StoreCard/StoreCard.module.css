@@ -13,7 +13,7 @@
   overflow: hidden;
   background: var(--app-placeholder-surface);
   color: var(--control-text);
-  font-family: var(--font-ui, SamsungOne, Roboto, Arial, sans-serif);
+  font-family: var(--font-script, none), var(--font-ui, SamsungOne, Roboto, Arial, sans-serif);
   line-height: 1.2;
 
   &::after {

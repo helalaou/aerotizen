@@ -1,6 +1,7 @@
 import { flushSync } from "preact/compat";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 
+import type { HomeLayoutId } from "../../shared/homeLayout";
 import { useStore } from "../../shared/hooks/useStore";
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import type { Direction } from "../../shared/navigation/createNavigation";
@@ -9,17 +10,19 @@ import type { SettingsInventorySnapshot } from "../types";
 
 import { useSettingsEnvironment } from "./useSettingsEnvironment";
 
-interface Layout extends SettingsInventorySnapshot {
+export interface SettingsLayout extends SettingsInventorySnapshot {
   animated: boolean;
   continueEnabled: boolean;
   dateEnabled: boolean;
   hdmiExceptionsEnabled: boolean;
+  homeLayout: HomeLayoutId;
   locationLabel?: string;
   timeEnabled: boolean;
   weatherEnabled: boolean;
 }
 const SPACE_KEY = 32;
 const SIDEBAR_EDGE_TOLERANCE_PX = 64;
+const TEXT_SCROLL_STEP_PX = 160;
 const FIELD_CONTROLS_SELECTOR = "[data-settings-field-controls], [data-settings-field-details]";
 
 export const useSettingsNavigation = (
@@ -36,7 +39,8 @@ export const useSettingsNavigation = (
     timeEnabled,
     dateEnabled,
     hdmiExceptionsEnabled,
-  }: Layout,
+    homeLayout,
+  }: SettingsLayout,
 ) => {
   const { language } = useTranslation();
   const { navigation, bridge, services, settings, root, drawer, categoryMenu, categoryContent, categoryScroll, panes } =
@@ -55,7 +59,8 @@ export const useSettingsNavigation = (
     navigation.invalidate();
     const drawerScope = category.expanded ? categoryContent.current : categoryMenu.current;
     navigation.setScope?.(drawerScope);
-    if (previousDrawer.current !== category) {
+    const moved = previousDrawer.current !== category;
+    if (moved) {
       if (categoryScroll.current) {
         categoryScroll.current.scrollTop = 0;
       }
@@ -66,7 +71,8 @@ export const useSettingsNavigation = (
     }
     previousDrawer.current = active ? category : undefined;
     if (active) {
-      if (bridge.inputScope.getPath().length === 1) {
+      // The pages render after this, so one that was just left can still have its own input scope.
+      if (moved || bridge.inputScope.getPath().length === 1) {
         navigation.focus();
       }
     } else {
@@ -85,6 +91,7 @@ export const useSettingsNavigation = (
     timeEnabled,
     dateEnabled,
     hdmiExceptionsEnabled,
+    homeLayout,
     language,
     navigation,
     settings,
@@ -181,8 +188,20 @@ export const useSettingsNavigation = (
         const direction = directions[code];
         if (direction) {
           event.preventDefault();
+          const scroll = categoryScroll.current;
+          const firstKey = navigation.firstKey(panes.get(currentDrawer.category));
+          // Text past the last control has nothing to focus, so Down scrolls to it and Up scrolls back.
+          if (code === K.UP && scroll?.scrollTop && current?.dataset.key === firstKey) {
+            scroll.scrollTop -= TEXT_SCROLL_STEP_PX;
+            return;
+          }
+          const scrollTop = scroll?.scrollTop ?? 0;
           flushSync(() => {
             navigation.move(direction);
+            if (code === K.DOWN && scroll && navigation.current() === current) {
+              // Moving refocuses the last control, which scrolls it back into view first.
+              scroll.scrollTop = scrollTop + TEXT_SCROLL_STEP_PX;
+            }
             // An incomplete row can start inside the field's first column.
             if (code === out && navigation.current() === current) {
               drawer.set({ ...currentDrawer, expanded: false });
@@ -196,5 +215,5 @@ export const useSettingsNavigation = (
       window.removeEventListener("resize", resize);
       navigation.clear();
     };
-  }, [active, bridge, navigation, root, services, drawer, categoryContent, directions, panes]);
+  }, [active, bridge, navigation, root, services, drawer, categoryContent, categoryScroll, directions, panes]);
 };

@@ -27,15 +27,10 @@ type FeedRequest = Pick<
 >;
 
 interface Dependencies {
-  catalog: Pick<AppCatalog, "storeId">;
+  catalog: Pick<AppCatalog, "storeIds">;
   createRequest(): FeedRequest;
   now(): number;
   runtime: Pick<LauncherRuntime, "config" | "homewatch" | "tizen" | "toast" | "translate">;
-}
-
-interface PackageGroup {
-  apps: AppRecord[];
-  supported: boolean;
 }
 
 const supportsContinueWatching = (entry: unknown) => {
@@ -47,6 +42,7 @@ const supportsContinueWatching = (entry: unknown) => {
     (entry.key === METADATA_PREFIX + "use.continue_watching" && entry.value === "bg_service")
   );
 };
+const hasNoRecords = (records: unknown) => Array.isArray(records) && records.length === 0;
 const cancelled = (error: unknown) =>
   !!error && typeof error === "object" && "cancelled" in error && error.cancelled === true;
 
@@ -57,8 +53,36 @@ export const createSamsungContinueWatchingProvider = ({
   now,
 }: Dependencies): ContinueWatchingProvider => {
   const requests = new Map<FeedRequest, () => void>();
+  // Successful reads are kept: discovery repeats on every return to the launcher.
+  const metadataSupport = new Map<
+    string,
+    { readonly supported: boolean; readonly version?: string; readonly installTimeMs?: number }
+  >();
   let requestId = 0;
   let disposed = false;
+  // Updates and reinstalls can change support, even when the version stays the same.
+  const knownSupport = ({ id, version, installTimeMs }: AppRecord) => {
+    const known = metadataSupport.get(id);
+    return known && known.version === version && known.installTimeMs === installTimeMs ? known.supported : undefined;
+  };
+  const isSupported = (app: AppRecord) => {
+    const known = knownSupport(app);
+    if (known !== undefined) {
+      return known;
+    }
+    const { id, version, installTimeMs } = app;
+    try {
+      const metadata = runtime.tizen?.application?.getAppMetaData?.(id);
+      if (Array.isArray(metadata)) {
+        const supported = (metadata as unknown[]).some(supportsContinueWatching);
+        metadataSupport.set(id, { supported, version, installTimeMs });
+        return supported;
+      }
+    } catch {
+      /* Unavailable metadata does not establish support. */
+    }
+    return false;
+  };
   const cancel = () => {
     const pending = [...requests];
     requests.clear();
@@ -72,97 +96,116 @@ export const createSamsungContinueWatchingProvider = ({
       }
     });
   };
+  const readFeed = (storeId: string, done: (error: boolean, records?: unknown) => void) => {
+    if (disposed) {
+      done(true);
+      return;
+    }
+    let request: FeedRequest;
+    try {
+      request = createRequest();
+    } catch {
+      done(true);
+      return;
+    }
+    let settled = false;
+    const finish = (error: boolean, records?: unknown) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      requests.delete(request);
+      done(error, records);
+    };
+    requests.set(request, () => finish(true));
+    request.onload = () => {
+      let records: unknown;
+      try {
+        if (request.status !== 200 || request.responseText.length > MAX_RESPONSE_CHARACTERS) {
+          finish(true);
+          return;
+        }
+        records = JSON.parse(request.responseText) as unknown;
+        // Tizen 6.5 sends null for an empty feed.
+        if (records === null) {
+          records = [];
+        }
+      } catch {
+        finish(true);
+        return;
+      }
+      finish(!Array.isArray(records), records);
+    };
+    request.onerror = request.ontimeout = request.onabort = () => finish(true);
+    try {
+      // app_id alone is not a cache key. Keep every source and retry fresh.
+      const key = storeId + "-" + now() + "-" + ++requestId;
+      request.open("GET", ENDPOINT + "&_aerotizen=" + encodeURIComponent(key), true);
+      request.timeout = TIMEOUT_MS;
+      request.setRequestHeader("app_id", storeId);
+      request.send();
+    } catch {
+      finish(true);
+    }
+  };
   return {
     discover(inventory) {
       if (disposed) {
         return [];
       }
-      const groups = Object.create(null) as Record<string, PackageGroup>;
+      const groups = Object.create(null) as Record<string, AppRecord[]>;
+      const installed = new Set<string>();
       inventory.forEach((app) => {
         const key = app.packageId || app.id;
-        const group = groups[key] || (groups[key] = { apps: [], supported: false });
-        group.apps.push(app);
-        try {
-          const metadata = runtime.tizen?.application?.getAppMetaData?.(app.id);
-          if (Array.isArray(metadata)) {
-            group.supported = group.supported || (metadata as unknown[]).some(supportsContinueWatching);
-          }
-        } catch {
-          /* Unavailable metadata does not establish support. */
-        }
+        (groups[key] || (groups[key] = [])).push(app);
+        installed.add(app.id);
       });
+      // A removed app can come back as a different version.
+      [...metadataSupport.keys()].filter((id) => !installed.has(id)).forEach((id) => metadataSupport.delete(id));
       const found: ContinueSource[] = [];
       Object.keys(groups).forEach((key) => {
-        const group = groups[key];
-        if (!group.supported) {
-          return;
-        }
-        const foreground = group.apps.filter(
+        const foreground = groups[key].filter(
           (app) => app.show !== false && app.name && !runtime.config.HIDDEN_APPS.test(app.id),
         );
-        foreground.sort((left, right) => Number(!!catalog.storeId(right.id)) - Number(!!catalog.storeId(left.id)));
-        const app = foreground[0];
-        if (!app) {
+        // Metadata reads block the UI. Skip packages that could never be offered as a source.
+        if (!foreground.length) {
           return;
         }
-        const storeId = catalog.storeId(app.id);
+        // A kept result can settle the package before any unread or denied companion is read.
+        if (!groups[key].some(knownSupport) && !groups[key].some(isSupported)) {
+          return;
+        }
+        foreground.sort(
+          (left, right) => Number(catalog.storeIds(right.id).length > 0) - Number(catalog.storeIds(left.id).length > 0),
+        );
+        const app = foreground[0];
+        const storeIds = catalog.storeIds(app.id);
         found.push({
           id: app.id,
           name: shortAppName(app.name || ""),
           icon: app.iconPath || "",
-          storeId: storeId || "",
-          status: storeId ? "Not selected" : "App ID unavailable",
+          storeIds,
+          status: storeIds.length ? "Not selected" : "App ID unavailable",
         });
       });
       return found;
     },
     read(source, done) {
-      if (disposed) {
+      const { storeIds } = source;
+      if (!storeIds.length) {
         done(true);
         return;
       }
-      let request: FeedRequest;
-      try {
-        request = createRequest();
-      } catch {
-        done(true);
-        return;
-      }
-      let settled = false;
-      const finish = (error: boolean, records?: unknown) => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        requests.delete(request);
-        done(error, records);
-      };
-      requests.set(request, () => finish(true));
-      request.onload = () => {
-        let records: unknown;
-        try {
-          if (request.status !== 200 || request.responseText.length > MAX_RESPONSE_CHARACTERS) {
-            finish(true);
+      // An alternate ID is read only when the previous one answers with an empty feed.
+      const readFrom = (index: number) =>
+        readFeed(storeIds[index], (error, records) => {
+          if (!error && hasNoRecords(records) && index + 1 < storeIds.length) {
+            readFrom(index + 1);
             return;
           }
-          records = JSON.parse(request.responseText) as unknown;
-        } catch {
-          finish(true);
-          return;
-        }
-        finish(!Array.isArray(records), records);
-      };
-      request.onerror = request.ontimeout = request.onabort = () => finish(true);
-      try {
-        // app_id alone is not a cache key. Keep every source and retry fresh.
-        const key = source.storeId + "-" + now() + "-" + ++requestId;
-        request.open("GET", ENDPOINT + "&_aerotizen=" + encodeURIComponent(key), true);
-        request.timeout = TIMEOUT_MS;
-        request.setRequestHeader("app_id", source.storeId);
-        request.send();
-      } catch {
-        finish(true);
-      }
+          done(error, records);
+        });
+      readFrom(0);
     },
     cancel,
     open(item) {

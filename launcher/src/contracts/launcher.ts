@@ -30,7 +30,7 @@ export interface ContinueSource {
   readonly id: string;
   readonly name: string;
   readonly status: string;
-  readonly storeId: string;
+  readonly storeIds: readonly string[];
   readonly supportsSeparateBackdrop?: boolean;
 }
 type BackgroundId = Extract<MessageKey, `scene.${string}`> extends `scene.${infer Id}` ? Id : never;
@@ -40,6 +40,8 @@ export interface Background {
   readonly category?: "solid" | "gradient";
   readonly id: BackgroundId;
   readonly lightBackground?: boolean;
+  /** Flips the wallpaper in right-to-left languages, so its brightest side stays where the layout expects it. */
+  readonly mirrorRtl?: boolean;
 }
 export interface BackgroundOption extends Background {
   readonly preview: string;

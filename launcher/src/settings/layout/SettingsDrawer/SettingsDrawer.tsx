@@ -1,46 +1,89 @@
 import { House, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
+import { memo } from "preact/compat";
 
-import { FIXED_NAMES } from "../../../shared/fixedNames";
+import { Wordmark } from "../../../shared/components/Wordmark/Wordmark";
 import { useStore } from "../../../shared/hooks/useStore";
+import type { Translate } from "../../../shared/i18n/createTranslations";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
 import { SettingsControl } from "../../components/SettingsControl/SettingsControl";
 import { SettingsHeading } from "../../components/SettingsHeading/SettingsHeading";
 import { SettingsPanel } from "../../components/SettingsPanel/SettingsPanel";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
+import type { SettingsLayout } from "../../hooks/useSettingsNavigation";
+import { useSettingsNavigation } from "../../hooks/useSettingsNavigation";
 import type { Category } from "../categories";
-import { categories } from "../categories";
+import { categories, categoryTitle } from "../categories";
 import { SettingsCategory } from "../SettingsCategory/SettingsCategory";
 import { SettingsFocusIndicator } from "../SettingsFocusIndicator/SettingsFocusIndicator";
 import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
 
 import styles from "./SettingsDrawer.module.css";
 
+const paneKicker = (category: Category, t: Translate) => {
+  if (category === "about") {
+    return;
+  }
+  if (category === "tv") {
+    return t("settings.drawer.device");
+  }
+  return t("settings.drawer.customisation");
+};
+
+interface SettingsPaneProps {
+  children: ComponentChildren;
+  current: boolean;
+  id: Category;
+  open: boolean;
+}
+
+// A page out of sight is drawn again when it is shown, not at every change of a setting or the app list.
+const SettingsPane = memo(
+  ({ children, current, id }: SettingsPaneProps) => {
+    const { panes } = useSettingsEnvironment();
+    return (
+      <section
+        class={styles.pane}
+        data-section-pane={id}
+        ref={(node) => {
+          if (node) {
+            panes.set(id, node);
+          } else {
+            panes.delete(id);
+          }
+        }}
+        hidden={!current}
+      >
+        {children}
+      </section>
+    );
+  },
+  (previous, next) => previous.open === next.open && !(next.open && (previous.current || next.current)),
+);
+
+interface SettingsDrawerProps {
+  layout: SettingsLayout;
+  open: boolean;
+  panes: Record<Category, ComponentChildren>;
+}
+
 // Categories and remote behaviour are shared by both appearance themes.
-export const SettingsDrawer = ({ panes }: { panes: Record<Category, ComponentChildren> }) => {
-  const {
-    drawer,
-    categoryMenu,
-    categoryContent,
-    categoryScroll,
-    bridge,
-    actions,
-    updates,
-    panes: paneRefs,
-  } = useSettingsEnvironment();
+// Moving through the sidebar renders only this frame: the panes that it receives stay the same.
+export const SettingsDrawer = ({ open, layout, panes }: SettingsDrawerProps) => {
+  const { drawer, categoryMenu, categoryContent, categoryScroll, bridge, actions, updates } = useSettingsEnvironment();
+  useSettingsNavigation(open, layout);
   const state = useStore(drawer);
   const { unread } = useStore(updates);
   const { t } = useTranslation();
   const active = categories.find((category) => category.id === state.category);
+  const headingKey = state.category === "about" ? "settings.about.heading" : active?.title;
   const expanded = state.expanded ? "true" : "false";
   return (
     <SettingsPanel class={styles.frame} data-settings-drawer="frame" data-expanded={expanded}>
       <aside class={styles.sidebar} data-settings-drawer="sidebar" data-expanded={expanded}>
         <div class={styles.head}>
-          <div class={styles.kicker} data-product-name>
-            {FIXED_NAMES.appName.toUpperCase()}
-          </div>
+          <Wordmark class={styles.wordmark} />
           <h2 class={styles.sidebarTitle}>{t("common.settings")}</h2>
         </div>
         <div class={styles.menu} data-settings-drawer="menu" ref={categoryMenu}>
@@ -52,11 +95,11 @@ export const SettingsDrawer = ({ panes }: { panes: Record<Category, ComponentChi
               <SettingsCategory
                 key={category.id}
                 focusKey={"section:" + category.id}
-                accessibleLabel={t(hasUpdate ? "settings.about.sectionNotice" : category.title)}
+                accessibleLabel={hasUpdate ? t("settings.about.sectionNotice") : categoryTitle(category, t)}
                 expanded={current && state.expanded}
                 current={current}
                 icon={category.icon}
-                label={t(category.title)}
+                label={categoryTitle(category, t)}
                 hint={t(hasUpdate ? "settings.about.updateAvailable" : category.hint)}
                 notice={hasUpdate}
                 onSelect={() => drawer.set({ category: category.id, expanded: true })}
@@ -79,8 +122,8 @@ export const SettingsDrawer = ({ panes }: { panes: Record<Category, ComponentChi
       <div class={styles.main} data-settings-drawer="main" ref={categoryContent} hidden={!state.expanded}>
         <SettingsHeading
           class={styles.contentHead}
-          kicker={state.category === "about" ? FIXED_NAMES.appName.toUpperCase() : t("settings.drawer.customisation")}
-          title={active ? t(active.title) : ""}
+          kicker={paneKicker(state.category, t)}
+          title={headingKey ? t(headingKey) : ""}
           data-settings-title
         >
           <SettingsControl
@@ -96,21 +139,14 @@ export const SettingsDrawer = ({ panes }: { panes: Record<Category, ComponentChi
         <div class={styles.scroll} data-settings-drawer="scroll" ref={categoryScroll}>
           <SettingsFocusIndicator container={categoryScroll} />
           {categories.map((category) => (
-            <section
+            <SettingsPane
               key={category.id}
-              class={styles.pane}
-              data-section-pane={category.id}
-              ref={(node) => {
-                if (node) {
-                  paneRefs.set(category.id, node);
-                } else {
-                  paneRefs.delete(category.id);
-                }
-              }}
-              hidden={category.id !== state.category}
+              id={category.id}
+              current={state.expanded && category.id === state.category}
+              open={open}
             >
               {panes[category.id]}
-            </section>
+            </SettingsPane>
           ))}
         </div>
       </div>

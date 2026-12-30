@@ -6,7 +6,7 @@ const { loadTypeScript } = require("./helpers/load_typescript.cjs");
 const { installSettings } = require("./helpers/settings.cjs");
 const { launcherConfig } = loadTypeScript("launcher/src/launcherConfig.ts");
 
-function runtime({ locale = "en-GB", time, intl = Intl, saved = {}, now } = {}) {
+function runtime({ locale = "en-GB", language = "", time, intl = Intl, saved = {}, now } = {}) {
   const storage = new Map([["aerotizen.settings.v1", JSON.stringify(saved)]]);
   const A = { config: launcherConfig };
   const timers = [];
@@ -14,6 +14,7 @@ function runtime({ locale = "en-GB", time, intl = Intl, saved = {}, now } = {}) 
     window: {
       AeroTizen: A,
       navigator: { languages: [locale], language: locale },
+      document: { documentElement: { lang: language } },
       Intl: intl,
       tizen: time ? { time } : undefined,
     },
@@ -44,6 +45,12 @@ test("new settings follow local UK, US, and German date and time conventions", (
     assert.equal(A.clock.formatDate(sample, A.settings.getSnapshot().dateFormat), date);
     assert.equal(A.clock.formatTime(sample, A.settings.getSnapshot().timeFormat), time);
   }
+});
+
+test("Vietnamese short dates use a numeric month and long dates keep it in words", () => {
+  const { A } = runtime({ locale: "vi-VN" });
+  assert.match(A.clock.formatDate(sample, "short"), / 21\/10$/);
+  assert.match(A.clock.formatDate(sample, "long"), /21 tháng 10$/);
 });
 
 test("numeric dates follow TV changes while the selected time format stays saved", () => {
@@ -401,4 +408,24 @@ test("clock publication does not query view hosts and starts one shared timer", 
   unsubscribe();
   A.clock.tick();
   assert.equal(updates, 3);
+});
+
+test("the Language setting picks the clock locale on an en-AU TV", () => {
+  for (const [setting, locale] of [
+    ["auto", "en-AU"],
+    ["en-GB", "en-GB"],
+  ]) {
+    const locales = [];
+    const intl = {
+      DateTimeFormat: function (requested, options) {
+        locales.push(requested[0]);
+        return new Intl.DateTimeFormat(requested, options);
+      },
+    };
+    // The menus use en-GB in both cases.
+    const { A } = runtime({ locale: "en-AU", language: "en-GB", intl, saved: { language: setting } });
+    locales.length = 0;
+    A.clock.formatDate(sample, "short");
+    assert.deepEqual([...new Set(locales)], [locale], setting);
+  }
 });

@@ -171,7 +171,11 @@ def _debloat(args, host, s):
         if answer == "bloat":
             chosen = [p for p, v in candidates if v["class"] == "bloat"]
         else:
-            chosen = [candidates[int(n) - 1][0] for n in answer.replace(",", " ").split()]
+            numbers = [int(n) for n in answer.replace(",", " ").split()]
+            # A negative index would pick from the end of the list, so 0 removed the last package.
+            if not all(1 <= n <= len(candidates) for n in numbers):
+                sys.exit(f"Choose package numbers from 1 to {len(candidates)}.")
+            chosen = [candidates[n - 1][0] for n in numbers]
 
     for pkgid in chosen:
         if pkgid not in pkgs:
@@ -448,7 +452,7 @@ def cmd_uninstall(args):
                 if item["type"] == "string" and item["value"].split(".", 1)[0] == releases.PACKAGE_ID
             ]
             if blockers:
-                message = f"Uninstall stopped. AeroTizen is still assigned to {', '.join(blockers)}."
+                message = f"Uninstall stopped. aerotizen is still assigned to {', '.join(blockers)}."
                 device = status["device"]
                 identity = device["identity_sha256"]
                 path = home.default_backup_path(identity, state_dir=STATE_DIR)
@@ -665,7 +669,7 @@ def _report_paired_home_status(status, as_json):
     print(f"  Startup app = {value(startup['app'])}")
     print(f"  Backup startup app = {value(startup['backup_app'])}")
     print(f"  Smart Hub autostart = {value(startup['smart_hub_autostart'])}")
-    print("AeroTizen routing")
+    print("aerotizen routing")
     print(f"  Mode = {value(status['aerotizen_routing_mode'])}")
     if status["native_settings_source"] is None:
         print("The paired TV helper did not report native Home settings.", file=sys.stderr)
@@ -729,7 +733,7 @@ def cmd_home(args):
             else:
                 print(f"Home {args.home_command} completed and read back.")
                 if status.get("startup_settings_restored") is False:
-                    print("Both startup IDs point to AeroTizen. Smart Hub autostart is on.")
+                    print("Both startup IDs point to aerotizen. Smart Hub autostart is on.")
             print(f"Original backup: {status['backup']}")
             print(f"Transaction receipt: {status['receipt']}")
             print("Home-button behavior and boot behavior still need separate physical tests.")

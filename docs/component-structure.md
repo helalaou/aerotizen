@@ -11,6 +11,10 @@ screens need the same behavior, rather than because they have a similar shape.
 | `home/components/Home`                                               | Compose the screen and refresh focus when its inventory or layout changes       | Shared settings/inventory and Home controller                                |
 | `HomeHeader`                                                         | Shortcuts, page tabs and status placement                                       | Home navigation and shared status stores                                     |
 | `HomeGreeting`                                                       | Greeting, day's weather and next sunrise or sunset on the Cinema home screen    | Status clock and weather, the clock formatter and translated text            |
+| `FocusCaption`                                                       | Name of the programme, app or input in focus, with its details                  | Home state, inventory and input presentation                                 |
+| `PageClock`                                                          | Custom clock and weather inside a layout page                                   | Status clock and weather, clock settings                                     |
+| `ProgrammeBackdrop`                                                  | Picture of the focused programme behind a layout page                           | Continue Watching backdrop lookup                                            |
+| `ContinueScroller`                                                   | Continue Watching as a sideways row inside a layout page                        | Home state offsets and the Continue Watching refs                            |
 | `HeaderFocusIndicator`                                               | Measure a registered shortcut/tab and render its focus position                 | Explicit `shortcuts` or `tabs` group                                         |
 | `AppGrid`                                                            | Render one keyed page of apps, preserving artwork while another page is active  | Ordered IDs, app records, layout settings and visibility                     |
 | `AppCard`, `FireplaceCard`                                           | Launchable Home app and fireplace presentation                                  | Existing app commands through `HomeControl`                                  |
@@ -26,8 +30,8 @@ screens need the same behavior, rather than because they have a similar shape.
 | `status/Clock`                                                       | One time/date view with compact, vertical, horizontal, minimal and bold layouts | Shared time snapshot and formatter; no timer                                 |
 | `WeatherStatus`, `NetworkStatus`                                     | Render status data                                                              | Shared snapshots; no requests or DOM scraping                                |
 | `settings/SettingsRoot`                                              | Open/closed shell and lazy content lifetime                                     | Settings view state                                                          |
-| `SettingsContent`                                                    | Assemble sections and bind screen navigation                                    | Shared preferences and Settings inventory/actions                            |
-| `layout/SettingsDrawer`                                              | Category sidebar and active pane, shared by both themes                         | Drawer state and registered pane refs                                        |
+| `SettingsContent`                                                    | Assemble sections                                                               | Shared preferences and Settings inventory/actions                            |
+| `layout/SettingsDrawer`                                              | Category sidebar, active pane and screen navigation, shared by both themes      | Drawer state and registered pane refs                                        |
 | `SettingsCategory`, `SettingsHelp`                                   | Sidebar rows, update notice and remote help                                     | Explicit row props and translations                                          |
 | `SettingsFocusIndicator`                                             | Measure registered Settings controls and render the focus position              | Sidebar/content container refs                                               |
 | `AppearanceSettings`, `ClockSettings`, `InputSettings`               | Appearance/card choices, clock choices and Live TV/HDMI controls respectively   | Section-specific settings and named actions                                  |
@@ -39,6 +43,8 @@ screens need the same behavior, rather than because they have a similar shape.
 | `SettingsToggle`                                                     | One labelled on/off switch with visible state and remote focus                  | Checked/disabled state and a change callback                                 |
 | `WallpaperSwatch`, `SettingsSlider`, `SettingsTextInput`             | Wallpaper choices, numeric sliders and location input                           | Explicit values, state and callbacks; no platform requests                   |
 | `SettingsHint`                                                       | Shared Settings help and status copy                                            | Text, semantic attributes and optional spacing override                      |
+| `TvInfoSettings`                                                     | About this TV facts, usage bars and the masked network addresses                | Device readings through `services.readDeviceInfo` while its pane is current  |
+| `BluetoothSettings`, `BluetoothDeviceField`                          | Paired and nearby Bluetooth devices, device actions and local names             | `services.bluetooth` snapshots and commands; names through Settings actions  |
 
 Styled components use a component-named directory, such as
 `AppGrid/AppGrid.tsx` and `AppGrid/AppGrid.module.css`. Private helpers stay there;
@@ -86,9 +92,24 @@ arrangement, vertical scroll mode, whether its first screen and the sections bel
 it are separate screens, and whether the layout looks up backdrops for Continue
 Watching. Home rendering and remote navigation read the same ordered groups,
 including sections below the first screen. A layout with separate screens
-returns to the Continue Watching card that was left.
+returns to the Continue Watching card that was left. A layout whose registry entry
+sets `clock: "pageWhenCustom"` shows a custom clock inside its page, and the header
+then keeps its compact height.
 `home/layouts` supplies the rendering and CSS for each layout. Shared cards
 receive presentation options and keep their focus and launch behaviour.
+`InputCard` owns the shapes a layout can ask for with `variant`: `pill` and `inline`. `ContinueWatchingCard` takes
+`details`: `below` the artwork, `overlay` on it, or `bare` (the picture alone, with its progress, at the size the layout
+gives the card). Each shape lives in the card's own CSS.
+
+A layout that places its items on the screen rather than in rows supplies a `Page`
+instead of `Sections`. Home gives it the apps, inputs, Continue Watching items and
+settings, and the page fills the height under the header. Its registry entry sets
+`navigation: "nearest"`, so an arrow moves to the nearest item in that direction
+(`home/state/layoutNavigation.ts`). The page marks each block of items with
+`data-layout-block`; blocks whose heights overlap form a band, and Left and Right stay
+in their band. `appsBesideInputs` makes the first row of apps and the inputs one band
+for navigation. `rememberMoves` sends the opposite Up or Down arrow back along the
+last moves, up to eight, and repeating a move just undone goes forward again.
 
 ## Preference ownership
 
@@ -125,6 +146,15 @@ in UI scopes; native editors retain browser repeat behaviour.
 Closing, hiding or replacing a scope cancels its pending input; releases never move
 to the newly exposed screen. Activation subscriptions cancel pending input before
 another key event, including Home's long-press timer.
+
+`bindSettingsBackHold` can close Settings only if the launcher receives a Back keydown
+and the key stays down for the shared long-press time. Some TVs send a short press
+on release or exit the app without delivering the hold.
+Two separate remote Back presses within 350 ms close Settings on the second release.
+If the TV consumes the first Back to dismiss its keyboard, IME_CANCEL allows 500 ms for the next Back press to account for keyboard dismissal latency.
+Keyboard Escape keeps its normal step-by-step behaviour on repeated presses.
+The listener is bound before the launcher keys and acts only while Settings is the front screen, because the
+first Back can replace the scope that received the press.
 
 `createLauncherInputScopes` adapts Fireplace and input playback, then receives the
 Settings and Home input scopes in that priority order. Screen-owned scopes keep
@@ -283,8 +313,8 @@ version reads, AppControl service startup, the on-demand `wrt:service` module an
 the original Samsung Home escape. Service requests retain their 1500 ms timeout;
 readiness and inventory probes retain 750 ms, a 200 ms retry delay and the 30-second
 startup deadline. Tizen 9 keeps AppControl first with the existing delayed fallback;
-Tizen 10 starts with `wrt:service`. HTTP protocol and app-ID checks establish readiness,
-and inventory is restored before a recovered handoff resumes. No view starts polling.
+Tizen 10 starts with `wrt:service`. HTTP protocol, app-ID and Home mode checks establish
+readiness, and inventory is restored before a recovered handoff resumes. No view starts polling.
 The background runtime builds from `launcher/src/service/` into ES5 CommonJS in
 `dist/launcher/service/`. Its `index.ts` retains the Tizen `onStart`, `onRequest`
 and `onExit` exports. `createArtMode` owns the lazy loopback WebSocket transport,
@@ -379,6 +409,14 @@ location, cancelling, leaving the pane or closing Settings clears the editor and
 pending delivery. Back first leaves the on-screen keyboard, then closes the editor.
 The search uses the existing service and adds no polling timer.
 
+## Update ownership
+
+`handover/` runs before the rest of the page. It opens a launcher version stored on the
+TV, and goes back to the installed one if the stored version doesn't show Home.
+`services/launcherInstall/` checks and unpacks a release. The Tizen adapters in
+`platform/tizen/createLauncherInstallPlatform.ts` and `createUpdateStorage.ts` download
+and store it. `createLauncherUpdates` starts an install and publishes its progress.
+
 ## Network ownership
 
 `services/createNetworkService.ts` owns live network state. Views read its snapshots
@@ -396,6 +434,62 @@ online/offline events. It preserves Samsung signal-level and standard Tizen fall
 including unavailable readings. Native watch IDs are released through the
 [SystemInfo API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/systeminfo-api.html).
 Cancelled discovery cannot start a later Wi-Fi query or publish a stale reading.
+
+## Device information ownership
+
+`platform/tizen/createDeviceInfoPlatform.ts` owns the About this TV reading. It reads
+SystemInfo capabilities, memory and the Samsung firmware version synchronously, then
+merges storage, network properties and the TV's loopback REST API as they answer. Each
+network reply replaces all network fields, so nothing from another connection remains.
+The REST request has a three-second timeout and runs only on the TV. Each answer is
+validated; missing, malformed or `Unknown` values are omitted, and failures never throw.
+Cancelling stops later readings and aborts the request. The reader has no timer or cache.
+The firmware version needs the Samsung `productinfo` privilege in `config.xml`; without
+it the row is omitted. The development preview supplies a sample reading through
+`PlatformOverrides.deviceInfo`; the compiled launcher in a browser shows empty groups.
+
+`TvInfoSettings` reads through `services.readDeviceInfo` only while Settings is open on
+its category, and cancels when the category changes, Settings closes or the pane unmounts.
+Network addresses render masked until the viewer selects Show addresses; this choice
+is view state, is not saved and resets when the expanded pane closes. Opening
+the pane always starts a new reading and drops the earlier network rows first. The serial number is not available to apps and is not shown.
+
+## Bluetooth ownership
+
+`platform/tizen/createBluetoothPlatform.ts` owns the `tizen.bluetooth` calls. It reads
+the default adapter, its power state, bonded devices, discovery, bonding and removal.
+Every method returns a typed result and never throws: a missing API or privilege reads
+as unavailable, native errors and synchronous throws as failures, and callbacks that
+never arrive as timeouts (40 seconds for bonding, 10 seconds otherwise). A search
+restarts native discovery until its 20-second window closes, and retries a restart the
+adapter refuses. Bonding stops a running search and waits up to 2 seconds for it to
+end. Native calls get each address as the adapter spelled it; everything else uses the
+upper-case colon form. A name that only repeats the address reads as the address. The
+connection flag is read as `isConnected` or the older `isACLConnected`. `config.xml` requests the `bluetooth` and `bluetooth.admin`
+privileges.
+
+`shared/bluetooth/bluetoothDevices.ts` holds the pure rules: address normalization,
+the device kind from its class of device or a controller name, unnamed devices whose
+name is their address, and list order. Paired devices sort by kind, controllers first,
+then name; connection state is left out so rows stay put while devices connect. Found
+devices keep the order the search found them, named ones first.
+
+`services/createBluetoothService.ts` owns the snapshot for Settings. `watch()` lists
+bonded devices and polls them every three seconds; the last watcher to stop clears the
+interval and ends a search; the next visit starts with no search results. A list read that
+started before a pair or unpair finished is dropped and read again, and reports from a
+search that was stopped or replaced are ignored. A search cannot start while a bonding
+runs. Found devices exclude paired ones, and unchanged lists keep their identity.
+`BluetoothSettings` watches only while Settings is open on its category. Each device is
+a Settings field with its name and kind on the left and its button on the right; **Add
+a device** stays at the top. **Manage** opens a paired device's actions; Back closes a
+removal prompt, then the actions. Devices that share a name also show their address.
+
+Tizen cannot rename a remote device. Local names live in the `bluetoothNames`
+preference, keyed by upper-case MAC address, and appear only in aerotizen.
+Removing a device also deletes its name. The development preview supplies a sample
+adapter through `PlatformOverrides.bluetooth`; elsewhere a browser has no Bluetooth API
+and the pane says Bluetooth is unavailable.
 
 ## Continue Watching ownership
 
@@ -492,6 +586,10 @@ keys and values also remain compatible.
 | `home/components/Home/Home.module.css`                                                           | Home viewport, fades, page reveals, section spacing and content clearance     |
 | `home/components/HomeHeader/HomeHeader.module.css`                                               | Header layout, shortcuts, tabs, clock position and expanded clock clearance   |
 | `home/components/HomeGreeting/HomeGreeting.module.css`                                           | Greeting and weather lines and their share of the free space                  |
+| `home/components/FocusCaption/FocusCaption.module.css`                                           | Caption type and progress, light accent over the picture                      |
+| `home/components/PageClock/PageClock.module.css`                                                 | Placement of the clock inside a layout page                                   |
+| `home/components/ProgrammeBackdrop/ProgrammeBackdrop.module.css`                                 | Layer of the programme picture behind a layout page                           |
+| `home/layouts/DiptychLayout/DiptychLayout.module.css`                                            | Diptych columns, programme and app tracks, input grid                         |
 | `home/components/HeaderFocusIndicator/HeaderFocusIndicator.module.css`                           | Measured shortcut/tab focus plates and shared motion durations                |
 | `status/Clock/Clock.module.css`                                                                  | Compact, vertical, horizontal, minimal and bold time/date layouts             |
 | `status/HeaderStatus/HeaderStatus.module.css`                                                    | Compact/expanded status placement                                             |
@@ -514,6 +612,7 @@ keys and values also remain compatible.
 | `shared/icons/Icon/Icon.module.css`                                                              | Shared interface icon sizing                                                  |
 | `fireplace/FireplaceView/FireplaceView.module.css`                                               | Fireplace frame, canvas, hearth and volume notice                             |
 | `app/Toast/Toast.module.css`                                                                     | Transient message layout and stacking                                         |
+| `app/UpdateNotice/UpdateNotice.module.css`                                                       | Notice after an update from the TV: versions and confirm button               |
 
 Module paths in this table are relative to `launcher/src/`; global sheets are in
 `launcher/css/`. Generated module class names are private. Runtime and test hooks

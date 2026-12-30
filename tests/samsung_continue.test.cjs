@@ -6,7 +6,7 @@ const { createSamsungContinueWatchingProvider } = loadTypeScript(
   "launcher/src/platform/tizen/createSamsungContinueWatchingProvider.ts",
 );
 const prefix = "http://samsung.com/tv/metadata/";
-const source = { id: "video", name: "Video", storeId: "123" };
+const source = { id: "video", name: "Video", storeIds: ["123"] };
 const item = { sourceId: "video", title: "Episode", payload: '{"route":"episode://1","unicode":"é"}' };
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -19,7 +19,7 @@ function harness(options = {}) {
   const metadata = new Map();
   const runtime = {
     config: { HIDDEN_APPS: /service|hidden/ },
-    catalog: { storeId: (id) => (id === "video" ? "123" : null) },
+    catalog: { storeIds: (id) => (id === "video" ? options.storeIds || source.storeIds : []) },
     tiles: { shortName: (name) => name.replace(/ - .*/, "") },
     homewatch: { watch: (id) => watches.push(id) },
     tizen: {
@@ -102,18 +102,99 @@ test(`hidden companion metadata, exact identities, preferred foreground app and 
       { id: "denied", name: "Denied" },
     ].map(Object.freeze),
   );
-  assert.deepEqual(plain(h.provider.discover(inventory)), [
+  const discovered = h.provider.discover(inventory);
+  assert.deepEqual(plain(discovered), [
     { ...source, icon: "icon.png", status: "Not selected" },
-    { id: "unmapped", name: "Video", icon: "", storeId: "", status: "App ID unavailable" },
+    { id: "unmapped", name: "Video", icon: "", storeIds: [], status: "App ID unavailable" },
   ]);
-  assert.equal(h.metadataReads.length, inventory.length, "native metadata queries are not added or skipped");
+  let failed;
+  h.provider.read(discovered[1], (error) => {
+    failed = error;
+  });
+  assert.equal(failed, true);
+  assert.equal(h.requests.length, 0, "a source without store IDs never sends a feed request");
+  assert.deepEqual(
+    h.metadataReads,
+    ["alias", "hidden.service", "unmapped", "preview", "denied"],
+    "reading stops at the first supported app in a package",
+  );
+});
+
+test("repeat discovery reads only new, removed-and-returned or previously denied apps", () => {
+  const h = harness();
+  const supported = [{ key: prefix + "app_support_continue_watching", value: "true" }];
+  const video = { id: "video", name: "Video" };
+  const background = { id: "background", packageId: "system", name: "Background", show: false };
+  const denied = { id: "denied", name: "Denied" };
+  h.metadata.set("video", supported);
+  h.metadata.set("denied", new Error("metadata denied"));
+  const ids = (inventory) => {
+    h.metadataReads.length = 0;
+    return h.provider.discover(inventory).map(({ id }) => id);
+  };
+  assert.deepEqual(ids([video, background, denied]), ["video"]);
+  assert.deepEqual(h.metadataReads, ["video", "denied"], "packages without a visible app are never read");
+
+  h.metadata.set("denied", supported);
+  assert.deepEqual(ids([video, background, denied]), ["video", "denied"]);
+  assert.deepEqual(h.metadataReads, ["denied"], "a denied read is tried again");
+
+  assert.deepEqual(ids([denied]), ["denied"]);
+  assert.deepEqual(h.metadataReads, []);
+  h.metadata.set("video", []);
+  assert.deepEqual(ids([video, denied]), ["denied"]);
+  assert.deepEqual(h.metadataReads, ["video"], "a reinstalled app is read again");
+});
+
+test("an app update or reinstall is read again on the next discovery", () => {
+  const h = harness();
+  const supported = [{ key: prefix + "app_support_continue_watching", value: "true" }];
+  const discover = (version, installTimeMs) => {
+    h.metadataReads.length = 0;
+    return h.provider.discover([{ id: "video", name: "Video", version, installTimeMs }]).map(({ id }) => id);
+  };
+  assert.deepEqual(discover("1"), []);
+  h.metadata.set("video", supported);
+  assert.deepEqual(discover("1"), []);
+  assert.deepEqual(h.metadataReads, [], "an unchanged version keeps its result");
+  assert.deepEqual(discover("2"), ["video"], "an update can add support");
+  assert.deepEqual(h.metadataReads, ["video"]);
+  assert.deepEqual(discover("2"), ["video"]);
+  assert.deepEqual(h.metadataReads, []);
+
+  h.metadata.set("video", new Error("metadata denied"));
+  assert.deepEqual(discover("3", 3_000), [], "a denied read does not fall back to the old version");
+  h.metadata.set("video", []);
+  assert.deepEqual(discover("3", 3_000), [], "an update can remove support");
+  assert.deepEqual(h.metadataReads, ["video"]);
+
+  h.metadata.set("video", supported);
+  assert.deepEqual(discover("3", 4_000), ["video"], "a same-version reinstall can add support");
+  assert.deepEqual(h.metadataReads, ["video"]);
+  assert.deepEqual(discover("3", 4_000), ["video"]);
+  assert.deepEqual(h.metadataReads, [], "an unchanged install time keeps its result");
+});
+
+test("known support settles a package before a denied companion is read again", () => {
+  const h = harness();
+  const inventory = [
+    { id: "hidden.service", packageId: "shared", show: false },
+    { id: "video", packageId: "shared", name: "Video" },
+  ];
+  h.metadata.set("hidden.service", new Error("metadata denied"));
+  h.metadata.set("video", [{ key: prefix + "app_support_continue_watching", value: "true" }]);
+  const ids = () => h.provider.discover(inventory).map(({ id }) => id);
+  assert.deepEqual(ids(), ["video"]);
+  assert.deepEqual(h.metadataReads, ["hidden.service", "video"]);
+  assert.deepEqual(ids(), ["video"]);
+  assert.deepEqual(h.metadataReads, ["hidden.service", "video"], "repeat discovery makes no metadata call");
 });
 
 test(`every request keeps the URL, app_id header, timeout and unique cache buster`, () => {
   const h = harness(),
     replies = [];
   h.provider.read(source, (...reply) => replies.push(reply));
-  h.provider.read({ ...source, storeId: "456" }, () => {});
+  h.provider.read({ ...source, storeIds: ["456"] }, () => {});
   h.provider.read(source, () => {});
   const urls = h.requests.map((request) => {
     assert.equal(request.method, "GET");
@@ -139,6 +220,65 @@ test(`every request keeps the URL, app_id header, timeout and unique cache buste
   h.respond(0, JSON.stringify(data));
   h.requests[0].onerror();
   assert.deepEqual(plain(replies), [[false, data]], "a request settles only once");
+});
+
+// Seen on a 2025 Neo QLED (Tizen 9, Brazil): Spotify reports another store ID than the catalogue's
+// first one, and EBHelper answers an unknown app_id with an empty list rather than an error (#402).
+test("an empty feed falls through to alternate store IDs in order, and items or errors stop the search", () => {
+  const h = harness({ storeIds: ["123", "456", "789"] });
+  const inventory = [{ id: "video", name: "Video" }];
+  h.metadata.set("video", [{ key: prefix + "app_support_continue_watching", value: "true" }]);
+  const [discovered] = plain(h.provider.discover(inventory));
+  assert.deepEqual(discovered.storeIds, ["123", "456", "789"]);
+
+  const replies = [];
+  const data = [{ app_id: "456", content_id: "episode", payload: item.payload }];
+  h.provider.read(discovered, (...reply) => replies.push(reply));
+  h.respond(0, "[]");
+  h.respond(1, JSON.stringify(data));
+  assert.deepEqual(
+    h.requests.map((request) => request.header[1]),
+    ["123", "456"],
+    "the next ID is not read once one has items",
+  );
+  assert.deepEqual(plain(replies), [[false, data]]);
+
+  h.provider.read(discovered, (...reply) => replies.push(reply));
+  h.respond(2, "[]", 500);
+  assert.equal(h.requests.length, 3, "a failed read is reported for retry instead of trying another ID");
+  assert.equal(replies.at(-1)[0], true);
+
+  h.provider.read(discovered, (...reply) => replies.push(reply));
+  h.respond(3, "[]");
+  h.respond(4, "[]");
+  h.respond(5, "[]");
+  assert.equal(h.requests.length, 6);
+  assert.deepEqual(plain(replies.at(-1)), [false, []]);
+
+  h.provider.read(discovered, (...reply) => replies.push(reply));
+  h.respond(6, "[]");
+  h.provider.cancel();
+  assert.equal(h.requests.length, 8);
+  assert.equal(h.requests[7].aborted, true);
+  assert.equal(replies.at(-1)[0], true, "cancelling an alternate read settles the original reply once");
+  assert.equal(replies.length, 4);
+});
+
+test("a null feed counts as empty and falls through to the next store ID", () => {
+  const h = harness({ storeIds: ["123", "456"] });
+  h.metadata.set("video", [{ key: prefix + "app_support_continue_watching", value: "true" }]);
+  const [discovered] = plain(h.provider.discover([{ id: "video", name: "Video" }]));
+  const replies = [];
+  const data = [{ app_id: "456", content_id: "episode", payload: item.payload }];
+  h.provider.read(discovered, (...reply) => replies.push(reply));
+  h.respond(0, "null\n");
+  h.respond(1, JSON.stringify(data));
+  assert.deepEqual(plain(replies), [[false, data]]);
+
+  h.provider.read(discovered, (...reply) => replies.push(reply));
+  h.respond(2, "null");
+  h.respond(3, "null");
+  assert.deepEqual(plain(replies.at(-1)), [false, []], "a null feed on the last ID is an empty feed, not an error");
 });
 
 test(`HTTP, malformed, oversized and timeout failures remain isolated`, () => {

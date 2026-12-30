@@ -5,6 +5,9 @@ on:
     secrets:
       RELEASE_PLEASE_TOKEN:
         required: false
+      LAUNCHER_RELEASE_SIGNING_KEY:
+        description: PEM private key for launcher release manifests
+        required: false
     inputs:
       component:
         type: string
@@ -125,6 +128,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        if: inputs.component == 'launcher'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: inputs.component == 'launcher'
+        with:
+          node-version: 20
       - uses: actions/download-artifact@v4
         with:
           pattern: release-${{ inputs.tag }}-*
@@ -142,15 +153,20 @@ jobs:
           else
             sha256sum --check SHA256SUMS
           fi
+      - name: Sign launcher release manifest
+        if: inputs.component == 'launcher'
+        env:
+          LAUNCHER_RELEASE_SIGNING_KEY: ${{ secrets.LAUNCHER_RELEASE_SIGNING_KEY }}
+        run: node tools/sign-launcher-release.mjs dist/launcher-release.json tools/launcher-release-public-key.pem
       - name: Upload assets and publish release
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.tag }}
           EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
-          # The CLI is what people download first (it fetches the launcher), so its
-          # releases get GitHub's "Latest" badge. Launcher releases never take it.
-          LATEST: ${{ inputs.component == 'cli' }}
+          # GitHub shows one release on the main page. It is the launcher, so CLI
+          # releases never take the "Latest" badge.
+          LATEST: ${{ inputs.component == 'launcher' }}
         run: |
           # Retry uploads only while the release is still a draft.
           gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft | grep -qx true

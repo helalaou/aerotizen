@@ -38,7 +38,7 @@ export const ContinueWatchingSettings = ({ settings, actions, sources, message, 
               onChange={actions.setContinueWatchingHeadingVisible}
             />
           </SettingsField>
-          <SettingsField title={t("continue.coverArt")}>
+          <SettingsField title={t("continue.coverArt")} description={t("continue.coverArtHint")}>
             <SettingsToggle
               focusKey="continue-watching-cover-art"
               label={t("continue.coverArt")}
@@ -61,7 +61,7 @@ export const ContinueWatchingSettings = ({ settings, actions, sources, message, 
                 variant="source"
                 selected={settings.continueWatchingApps.includes(source.id)}
                 active={active}
-                disabled={!source.storeId}
+                disabled={source.storeIds.length === 0}
                 onSelect={() => actions.toggleContinueApp(source.id)}
                 describeApp={describeApp}
               />
