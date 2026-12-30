@@ -21,7 +21,7 @@ const london = {
 const boston = { name: "Boston", latitude: 42.3584, longitude: -71.0598, country_code: "US" };
 const conditions = (temp = 12) => ({ current: { temperature_2m: temp, weather_code: 3 } });
 
-function harness({ saved, settings = {}, blockedStorage = false, now = NOW } = {}) {
+function harness({ saved, settings = {}, blockedStorage = false, now = NOW, language = "en" } = {}) {
   const requests = [],
     intervals = new Map(),
     storage = new Map();
@@ -106,6 +106,7 @@ function harness({ saved, settings = {}, blockedStorage = false, now = NOW } = {
         return () => clockListeners.delete(listener);
       },
     },
+    language: () => preferences.language || language,
     storage: context.localStorage,
     now: () => clock,
     timers: context,
@@ -1317,6 +1318,7 @@ test("synchronous transport callbacks and disposal cannot leave a refresh timer 
   const timers = new Set();
   let aborts = 0;
   const weather = createWeatherService({
+    language: () => "en",
     platform: {
       requestJSON(url, done) {
         done(conditions());
@@ -1391,4 +1393,278 @@ test("a forecast without a usable daily range still publishes the next sunset", 
   assert.equal(h.weather.getSnapshot().high, null);
   assert.equal(h.weather.getSnapshot().low, null);
   assert.equal(h.weather.getSnapshot().nextSun, "sunset");
+});
+
+const cairoIp = { city: "Cairo", latitude: 30.06, longitude: 31.25, country_code: "EG" };
+const cairoArabic = {
+  id: 360630,
+  name: "القاهرة",
+  admin1: "القاهرة",
+  country: "مصر",
+  latitude: 30.06263,
+  longitude: 31.24967,
+  country_code: "EG",
+};
+const cairoIllinois = {
+  ...cairoArabic,
+  id: 4235193,
+  country: "الولايات المتحدة",
+  latitude: 37.00533,
+  longitude: -89.17646,
+};
+
+test("an automatic city is shown in the launcher's language, using the match near the TV", () => {
+  const h = harness({ language: "ar" });
+  h.start();
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  assert.equal(h.weather.getSnapshot().city, "Cairo", "weather does not wait for the translated name");
+  const url = new URL(h.requests[2].url);
+  assert.equal(url.pathname, "/v1/search");
+  assert.equal(url.searchParams.get("name"), "Cairo");
+  assert.equal(url.searchParams.get("language"), "ar");
+  h.requests[2].respond({ results: [{ ...cairoIllinois, name: "كايرو" }, cairoArabic] });
+  assert.equal(h.weather.getSnapshot().city, "القاهرة");
+  assert.equal(h.weather.getSnapshot().cityLabel, "القاهرة, مصر");
+  assert.equal(h.cached().city, "القاهرة");
+});
+
+test("a translated city is looked up once and kept through later refreshes", () => {
+  const h = harness({ language: "ar" });
+  h.start();
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  h.requests[2].respond({ results: [cairoArabic] });
+  h.weather.refresh();
+  h.requests[3].respond({ ...cairoIp, latitude: 30.1 });
+  h.requests[4].respond(conditions(20));
+  assert.equal(h.requests.length, 5);
+  assert.equal(h.weather.getSnapshot().temperature, 20);
+  assert.equal(h.weather.getSnapshot().city, "القاهرة");
+});
+
+test("a city without a translation keeps its name, and a failed lookup is tried again", () => {
+  for (const [data, status, retried] of [
+    [{}, 200, false],
+    [{ results: [cairoIllinois] }, 200, false],
+    [{ error: true }, 400, true],
+    ["invalid JSON", 200, true],
+  ]) {
+    const h = harness({ language: "ar" });
+    h.start();
+    h.requests[0].respond(cairoIp);
+    h.requests[1].respond(conditions());
+    h.requests[2].respond(data, status);
+    assert.equal(h.weather.getSnapshot().city, "Cairo");
+    assert.equal(h.weather.getSnapshot().temperature, 12);
+    h.advance(30 * 1000);
+    h.weather.refresh();
+    h.requests[3].respond(cairoIp);
+    h.requests[4].respond(conditions());
+    assert.equal(h.requests.length, retried ? 6 : 5);
+  }
+});
+
+test("an automatic city needs no lookup in English", () => {
+  const h = harness({ language: "en-GB" });
+  h.start();
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  assert.equal(h.requests.length, 2);
+});
+
+test("a saved city follows a language change by its id", () => {
+  const h = harness({ language: "ar", settings: { weatherLocation: { ...cairoArabic, label: "القاهرة, مصر" } } });
+  h.start();
+  h.requests[0].respond(conditions());
+  h.requests[1].respond(cairoArabic);
+  h.preferences.language = "pt-BR";
+  h.syncSettings();
+  assert.equal(h.requests.length, 3, "a language change asks only for the name");
+  const url = new URL(h.requests[2].url);
+  assert.equal(url.pathname, "/v1/get");
+  assert.equal(url.searchParams.get("id"), "360630");
+  assert.equal(url.searchParams.get("language"), "pt");
+  h.requests[2].respond({ ...cairoArabic, name: "Cairo", admin1: "Cairo", country: "Egito" });
+  assert.equal(h.weather.getSnapshot().city, "Cairo");
+  assert.equal(h.weather.getSnapshot().cityLabel, "Cairo, Egito");
+});
+
+test("a city saved before ids were kept is looked up by name", () => {
+  const h = harness({ language: "fr", settings: { weatherLocation: london } });
+  h.start();
+  h.requests[0].respond(conditions());
+  assert.equal(new URL(h.requests[1].url).searchParams.get("name"), "London");
+  h.requests[1].respond({ results: [{ ...london, name: "Londres" }] });
+  assert.equal(h.weather.getSnapshot().city, "Londres");
+});
+
+test("a language change ignores a late name in the old language", () => {
+  const h = harness({ language: "ar" });
+  h.start();
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  h.preferences.language = "fr";
+  h.syncSettings();
+  assert.equal(h.requests[2].aborted, true);
+  h.requests[2].respond({ results: [cairoArabic] });
+  assert.equal(h.weather.getSnapshot().city, "Cairo");
+});
+
+test("location search asks for names in the launcher's language and keeps the city id", () => {
+  for (const [language, expected] of [
+    ["zh-CN", "zh"],
+    ["gsw", "de"],
+    ["es-419", "es"],
+    ["en", "en"],
+  ]) {
+    const h = harness({ language });
+    let found;
+    h.weather.searchLocations("Cairo", (value) => {
+      found = value;
+    });
+    assert.equal(new URL(h.requests[0].url).searchParams.get("language"), expected);
+    h.requests[0].respond({ results: [cairoArabic] });
+    assert.equal(found[0].id, 360630);
+  }
+});
+
+test("a failed name lookup is tried again on the clock, without a new forecast", () => {
+  const h = harness({ language: "ar" });
+  h.start();
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  h.requests[2].onerror();
+  h.tick();
+  assert.equal(h.requests.length, 3, "not at once");
+  h.advance(30 * 1000);
+  h.tick();
+  assert.equal(new URL(h.requests[3].url).pathname, "/v1/search");
+  h.requests[3].respond({ results: [cairoArabic] });
+  assert.equal(h.weather.getSnapshot().city, "القاهرة");
+  h.advance(60 * 1000);
+  h.tick();
+  assert.equal(h.requests.length, 4, "a found name is not asked for again");
+});
+
+test("an automatic city returns to its original name in English or without a translation", () => {
+  const h = harness({ language: "ar" });
+  h.start();
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  h.requests[2].respond({ results: [cairoArabic] });
+  h.preferences.language = "en";
+  h.syncSettings();
+  assert.equal(h.requests.length, 3);
+  assert.equal(h.weather.getSnapshot().city, "Cairo");
+  h.preferences.language = "ar";
+  h.syncSettings();
+  h.requests[3].respond({ results: [cairoArabic] });
+  h.preferences.language = "hi";
+  h.syncSettings();
+  assert.equal(h.weather.getSnapshot().city, "القاهرة", "the old name stays until the answer arrives");
+  h.requests[4].respond({});
+  assert.equal(h.weather.getSnapshot().city, "Cairo");
+});
+
+test("a restart in another language renames the cached city without a new forecast", () => {
+  const first = harness({ language: "ar" });
+  first.start();
+  first.requests[0].respond(cairoIp);
+  first.requests[1].respond(conditions());
+  first.requests[2].respond({ results: [cairoArabic] });
+  const h = harness({ language: "fr", saved: first.cached() });
+  h.start();
+  assert.equal(h.requests.length, 1);
+  assert.equal(new URL(h.requests[0].url).searchParams.get("name"), "Cairo");
+  h.requests[0].respond({ results: [{ ...cairoArabic, name: "Le Caire" }] });
+  assert.equal(h.weather.getSnapshot().city, "Le Caire");
+});
+
+test("weather saved by an older version is refreshed once to translate its city", () => {
+  const h = harness({ saved: cached({ city: "Cairo" }) });
+  h.start();
+  assert.equal(h.requests.length, 0);
+  h.preferences.language = "ar";
+  h.syncSettings();
+  h.syncSettings();
+  assert.equal(h.requests.length, 1);
+  h.requests[0].respond(cairoIp);
+  h.requests[1].respond(conditions());
+  h.requests[2].respond({ results: [cairoArabic] });
+  assert.equal(h.weather.getSnapshot().city, "القاهرة");
+  h.syncSettings();
+  assert.equal(h.requests.length, 3);
+});
+
+test("a Chinese city uses the Simplified name when there is one", () => {
+  const londonChinese = { ...london, id: 2643743, name: "倫敦", admin1: "英格兰", country: "英国" };
+  for (const [data, city, label] of [
+    [{ ...londonChinese, name: "伦敦" }, "伦敦", "伦敦, 英格兰, 英国"],
+    [{ ...londonChinese, name: "London" }, "倫敦", "倫敦, 英格兰, 英国"],
+  ]) {
+    const h = harness({ language: "zh-CN" });
+    h.start();
+    h.requests[0].respond({ city: "London", latitude: 51.5, longitude: -0.12, country_code: "GB" });
+    h.requests[1].respond(conditions());
+    h.requests[2].respond({ results: [londonChinese] });
+    const url = new URL(h.requests[3].url);
+    assert.equal(url.searchParams.get("id"), "2643743");
+    assert.equal(url.searchParams.get("language"), "zh-CN");
+    h.requests[3].respond(data);
+    assert.equal(h.weather.getSnapshot().city, city);
+    assert.equal(h.weather.getSnapshot().cityLabel, label);
+    h.syncSettings();
+    assert.equal(h.requests.length, 4);
+  }
+});
+
+test("a failed Simplified Chinese lookup is retried on its own until it answers", () => {
+  const londonChinese = { ...london, id: 2643743, name: "倫敦", admin1: "英格兰", country: "英国" };
+  const h = harness({ language: "zh-CN" });
+  h.start();
+  h.requests[0].respond({ city: "London", latitude: 51.5, longitude: -0.12, country_code: "GB" });
+  h.requests[1].respond(conditions());
+  h.requests[2].respond({ results: [londonChinese] });
+  h.requests[3].respond(null);
+  h.tick();
+  assert.equal(h.requests.length, 4, "a retry waits");
+  h.advance(30 * 1000);
+  h.tick();
+  assert.equal(h.requests.length, 5);
+  assert.equal(new URL(h.requests[4].url).searchParams.get("language"), "zh-CN");
+  h.requests[4].respond(null);
+  assert.equal(h.weather.getSnapshot().city, "倫敦");
+
+  const restarted = harness({ language: "zh-CN", saved: h.cached() });
+  restarted.start();
+  assert.equal(restarted.requests.length, 1);
+  assert.equal(new URL(restarted.requests[0].url).searchParams.get("language"), "zh-CN");
+  restarted.requests[0].respond({ ...londonChinese, name: "伦敦" });
+  assert.equal(restarted.weather.getSnapshot().city, "伦敦");
+  restarted.advance(60 * 1000);
+  restarted.tick();
+  assert.equal(restarted.requests.length, 1, "a found name is not asked for again");
+});
+
+test("a saved city without an ID takes the closest match and an automatic one the best known", () => {
+  const missouri = { id: 4393217, name: "Kansas City", admin1: "Missouri", latitude: 39.09973, longitude: -94.57857 };
+  const kansas = { id: 4273837, name: "Kansas City", admin1: "Kansas", latitude: 39.11417, longitude: -94.62746 };
+  const saved = harness({
+    language: "fr",
+    settings: { weatherLocation: { ...kansas, id: undefined, country_code: "US" } },
+  });
+  saved.start();
+  saved.requests[0].respond(conditions());
+  saved.requests[1].respond({ results: [missouri, kansas] });
+  assert.equal(saved.weather.getSnapshot().cityLabel, "Kansas City, Kansas");
+
+  const seoul = { id: 1835848, name: "서울특별시", latitude: 37.566, longitude: 126.9784 };
+  const forest = { id: 8504951, name: "Seoul Forest", latitude: 37.5443, longitude: 127.0374 };
+  const automatic = harness({ language: "ko" });
+  automatic.start();
+  automatic.requests[0].respond({ city: "Seoul", latitude: 37.545, longitude: 127.03, country_code: "KR" });
+  automatic.requests[1].respond(conditions());
+  automatic.requests[2].respond({ results: [seoul, forest] });
+  assert.equal(automatic.weather.getSnapshot().city, "서울특별시");
 });

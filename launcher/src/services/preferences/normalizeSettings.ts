@@ -47,6 +47,7 @@ const location = (value: unknown): WeatherLocation | null => {
     return null;
   }
   return {
+    ...(typeof item.id === "number" && Number.isFinite(item.id) ? { id: item.id } : {}),
     name: item.name,
     latitude: item.latitude,
     longitude: item.longitude,

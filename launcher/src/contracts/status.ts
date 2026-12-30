@@ -30,6 +30,8 @@ export interface WeatherPhotoSource {
 export interface WeatherSnapshot {
   // Settings can show the resolved city even when the Home widget or city label is hidden.
   readonly city: string;
+  // The city with its region and country, or "" when only the name is known.
+  readonly cityLabel: string;
   readonly code: number | null;
   readonly high: number | null;
   readonly low: number | null;
