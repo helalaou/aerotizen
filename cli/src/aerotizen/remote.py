@@ -59,6 +59,17 @@ def rest_launch(host, app_id, port=8001):
         return False, f"{type(e).__name__}: {e}"
 
 
+def _restrict(path, mode):
+    """Keep the pairing token readable only by its owner. Windows doesn't use these bits."""
+    if os.name == "nt":
+        return
+    try:
+        if os.stat(path).st_mode & 0o777 != mode:
+            os.chmod(path, mode)
+    except OSError:
+        pass
+
+
 class Remote:
     def __init__(self, host, timeout=30):
         self.host, self.timeout = host, timeout
@@ -68,9 +79,29 @@ class Remote:
     def _token(self):
         try:
             with open(self.token_file) as f:
-                return f.read().strip()
+                token = f.read().strip()
         except FileNotFoundError:
             return None
+        _restrict(CONFIG_DIR, 0o700)  # files saved by older versions used the default permissions
+        _restrict(self.token_file, 0o600)
+        return token
+
+    def _save_token(self, token):
+        os.makedirs(CONFIG_DIR, mode=0o700, exist_ok=True)
+        _restrict(CONFIG_DIR, 0o700)
+        temporary = f"{self.token_file}.{os.getpid()}.tmp"
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(fd, "w") as f:
+                f.write(token)
+            os.replace(temporary, self.token_file)
+        except BaseException:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+            raise
+        _restrict(self.token_file, 0o600)
 
     def connect(self):
         url = f"wss://{self.host}:8002/api/v2/channels/samsung.remote.control?name={CLIENT_NAME}"
@@ -83,9 +114,7 @@ class Remote:
             raise RuntimeError(f"TV refused the remote connection: {msg.get('event')}")
         new_token = msg.get("data", {}).get("token")
         if new_token and new_token != token:
-            os.makedirs(CONFIG_DIR, exist_ok=True)
-            with open(self.token_file, "w") as f:
-                f.write(new_token)
+            self._save_token(new_token)
         return self
 
     def close(self):
