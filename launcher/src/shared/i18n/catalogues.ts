@@ -80,6 +80,8 @@ export const fallbackLanguage = "en";
 const fallbackLocales = {
   // Older systems still report Hebrew under its former code.
   he: ["iw"],
+  // Some Samsung TVs report nn-NO for Bokmål menus.
+  nb: ["no", "nn"],
   // English regions that spell the British way, with no catalogue of their own.
   "en-GB": ["en-au", "en-nz", "en-ie", "en-in", "en-za"],
 
