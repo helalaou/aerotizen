@@ -54,6 +54,17 @@ test("TV language sets regional defaults when the browser list only reports US E
   assert.equal(A.clock.formatDate(sample, "short"), runtime({ locale: "nn-NO" }).A.clock.formatDate(sample, "short"));
 });
 
+test("a browser without Nynorsk date support tries Bokmål before US English", () => {
+  const intl = {
+    DateTimeFormat: function (locales, options) {
+      return new Intl.DateTimeFormat(locales.filter((locale) => locale !== "nn-NO"), options);
+    },
+  };
+  const { A } = runtime({ locale: "nn-NO", languages: ["en-US"], intl });
+  assert.equal(A.clock.formatDate(sample, "short"), runtime({ locale: "nb-NO" }).A.clock.formatDate(sample, "short"));
+  assert.equal(A.settings.getSnapshot().timeFormat, "24");
+});
+
 test("Vietnamese short dates use a numeric month and long dates keep it in words", () => {
   const { A } = runtime({ locale: "vi-VN" });
   assert.match(A.clock.formatDate(sample, "short"), / 21\/10$/);
