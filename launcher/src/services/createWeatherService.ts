@@ -41,9 +41,12 @@ const IP_LOCATIONS: readonly { url: string; read: (data: Record<string, unknown>
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/";
 // The internet address only gives an approximate position, so accept a city this many degrees away.
 const SAME_CITY_DEGREES = 0.5;
+// Names under "zh" are sometimes in Traditional characters. "zh-CN" is Simplified but covers fewer cities.
+const SIMPLIFIED_CHINESE = "zh-CN";
+const HAN = /[\u4e00-\u9fff]/;
 const NAME_RETRY_MS = 30 * 1000;
 
-// Open-Meteo takes plain language codes and has no Swiss German names.
+// Open-Meteo takes plain language codes, answers in English for any other, and has no Swiss German names.
 const geocodingLanguage = (language: string) => (language === "gsw" ? "de" : (language.split("-")[0] ?? language));
 
 type Coordinates = Pick<WeatherLocation, "latitude" | "longitude">;
@@ -238,6 +241,18 @@ export const createWeatherService = ({
       rename(place.name, "");
       return;
     }
+    const simplifyName = ({ id, name, label }: WeatherLocation) =>
+      requestJSON(
+        GEOCODING_URL + "get?id=" + id + "&language=" + SIMPLIFIED_CHINESE + "&format=json",
+        (value) => {
+          const simplified = text(record(value)?.name);
+          const current = options();
+          if (HAN.test(simplified) && current.language === opt.language && validReading(current)?.place === place) {
+            rename(simplified, simplified + (label ?? name).slice(name.length));
+          }
+        },
+        nameRequests,
+      );
     const key = opt.language + opt.source + place.name;
     const time = now();
     if (nameRequest?.key === key && time >= nameRequest.at && time - nameRequest.at < NAME_RETRY_MS) {
@@ -262,6 +277,9 @@ export const createWeatherService = ({
         const results: readonly unknown[] = Array.isArray(data.results) ? data.results : [data];
         const match = results.map(geocodedLocation).find((location) => location && isNear(location, place));
         rename(match?.name ?? place.name, match?.label ?? "");
+        if (match?.id !== undefined && opt.language === "zh") {
+          simplifyName(match);
+        }
       },
       nameRequests,
     );

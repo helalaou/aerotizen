@@ -1596,3 +1596,26 @@ test("weather saved by an older version is refreshed once to translate its city"
   h.syncSettings();
   assert.equal(h.requests.length, 3);
 });
+
+test("a Chinese city uses the Simplified name when there is one", () => {
+  const londonChinese = { ...london, id: 2643743, name: "倫敦", admin1: "英格兰", country: "英国" };
+  for (const [data, city, label] of [
+    [{ ...londonChinese, name: "伦敦" }, "伦敦", "伦敦, 英格兰, 英国"],
+    [{ ...londonChinese, name: "London" }, "倫敦", "倫敦, 英格兰, 英国"],
+    [{ error: true }, "倫敦", "倫敦, 英格兰, 英国"],
+  ]) {
+    const h = harness({ language: "zh-CN" });
+    h.start();
+    h.requests[0].respond({ city: "London", latitude: 51.5, longitude: -0.12, country_code: "GB" });
+    h.requests[1].respond(conditions());
+    h.requests[2].respond({ results: [londonChinese] });
+    const url = new URL(h.requests[3].url);
+    assert.equal(url.searchParams.get("id"), "2643743");
+    assert.equal(url.searchParams.get("language"), "zh-CN");
+    h.requests[3].respond(data);
+    assert.equal(h.weather.getSnapshot().city, city);
+    assert.equal(h.weather.getSnapshot().cityLabel, label);
+    h.syncSettings();
+    assert.equal(h.requests.length, 4);
+  }
+});
