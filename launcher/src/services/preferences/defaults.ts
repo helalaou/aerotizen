@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: SettingsDefaults = {
   showTime: true,
   showDate: true,
   showNetwork: true,
+  speedTestAutomatic: false,
   tempUnit: null,
   weatherLocation: null,
   weatherShowLocation: true,

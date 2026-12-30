@@ -117,6 +117,7 @@ export const createSettingsActions = (
     },
     setNumerals: (numerals) => commit({ numerals }, services.applyClock),
     setNetworkVisible: (showNetwork) => commit({ showNetwork }),
+    setSpeedTestAutomatic: (speedTestAutomatic) => commit({ speedTestAutomatic }),
     setInputsHeadingVisible: (showInputsHeading) => commit({ showInputsHeading }),
     setLiveTvVisible: (showLiveTv) => commit({ showLiveTv }),
     setHomeCardColumns: (homeCardColumns) => commit({ homeCardColumns }, services.applyCardSize),
