@@ -17,6 +17,7 @@ import pl from "./pl.json";
 import ptBR from "./pt-BR.json";
 import ptPT from "./pt-PT.json";
 import ru from "./ru.json";
+import sv from "./sv.json";
 import tr from "./tr.json";
 import vi from "./vi.json";
 import zhCN from "./zh-CN.json";
@@ -42,6 +43,7 @@ const polish = { name: "Polski", messages: pl };
 const brazilianPortuguese = { name: "Português (Brasil)", messages: ptBR };
 const europeanPortuguese = { name: "Português (Portugal)", messages: ptPT };
 const russian = { name: "Русский", messages: ru };
+const swedish = { name: "Svenska", messages: sv };
 const turkish = { name: "Türkçe", messages: tr };
 const vietnamese = { name: "Tiếng Việt", messages: vi };
 const simplifiedChinese = { name: "简体中文", messages: zhCN };
@@ -68,6 +70,7 @@ export const catalogues: Readonly<
   "pt-BR": brazilianPortuguese,
   "pt-PT": europeanPortuguese,
   ru: russian,
+  sv: swedish,
   tr: turkish,
   vi: vietnamese,
   "zh-CN": simplifiedChinese,
