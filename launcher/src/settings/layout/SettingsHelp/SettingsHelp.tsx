@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-preact";
+import { ChevronDown, ChevronLeft, ChevronsLeft, ChevronUp } from "lucide-preact";
 
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
@@ -18,6 +18,10 @@ export const SettingsHelp = () => {
       <span class={styles.command}>
         <Icon icon={ChevronLeft} class={styles.icon} mirrorInRtl />
         {t("settings.drawer.back")}
+      </span>
+      <span class={styles.command}>
+        <Icon icon={ChevronsLeft} class={styles.icon} mirrorInRtl />
+        {t("settings.drawer.close")}
       </span>
     </div>
   );

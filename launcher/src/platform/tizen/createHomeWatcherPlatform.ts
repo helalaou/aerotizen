@@ -1,10 +1,10 @@
 import type { HomeWatcherPlatform, HomeWatcherReply } from "../../contracts/homeWatcher";
+import { PLATFORM_VERSION_CAPABILITY } from "../../service/protocol";
 import type { Translate } from "../../shared/i18n/createTranslations";
 
 import { SAMSUNG_HOME_APP_ID } from "./nativeApplicationIds";
 
 const HTTP_OK = 200;
-const PLATFORM_VERSION_CAPABILITY = "http://tizen.org/feature/platform.version";
 const SERVICE_OPERATION = "http://tizen.org/appcontrol/operation/service";
 const SERVICE_MODULE_EVENT = "aero-wrt-service";
 // Keep the TV-only module outside the browser bundle and load it only on demand.

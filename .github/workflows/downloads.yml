@@ -1,0 +1,44 @@
+name: Downloads
+
+# Once a day, refresh the number behind the downloads badge in README.md. It lives in one
+# file on the `badges` branch, so main gets no daily commits.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/downloads.yml
+      - tools/count_downloads.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: downloads
+  cancel-in-progress: true
+
+jobs:
+  update:
+    if: github.repository == 'helalaou/aerotizen'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Count the downloads
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/count_downloads.py "$RUNNER_TEMP/downloads.json" "$GITHUB_REPOSITORY"
+      - name: Save the number on the badges branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # A fresh branch with one commit each time, so no history piles up.
+          git switch --orphan badges
+          cp "$RUNNER_TEMP/downloads.json" downloads.json
+          git add downloads.json
+          git commit -m "Update the download count"
+          git push --force origin badges

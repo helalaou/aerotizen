@@ -622,6 +622,18 @@ test("handoffs carry the automatic return choice, and changing it tells the serv
   ]);
 });
 
+test("legacy app handoffs include the overlay hint only while Automatic Return is on", () => {
+  for (const version of ["5.0.0", "5.5.0", "6.0.0", "10.0.0"]) {
+    const h = harness({ version });
+    const supported = version.startsWith("5.");
+    h.A.homewatch.watch("AppA");
+    assert.equal(h.requests.at(-1).url.endsWith("&overlay=1"), supported);
+    h.A.homewatch.setAutomaticReturn(false);
+    h.A.homewatch.watch("AppA");
+    assert.match(h.requests.at(-1).url, /\/watch\?id=AppA&return=0$/);
+  }
+});
+
 test("typed watcher remains idle after readiness and retains request deadlines", () => {
   const h = harness({ version: "10.0" });
   h.A.homewatch.start();
