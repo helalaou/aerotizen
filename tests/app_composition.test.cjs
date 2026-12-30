@@ -190,3 +190,18 @@ test("replacing views preserves the runtime preference service and TV-service su
   unsubscribe();
   h.settings.dispose();
 });
+
+test("Use TV language prefers the TV menu locale and respects a manual override", () => {
+  const h = harness();
+  const window = new EventTarget();
+  window.navigator = { language: "de_CH", languages: ["fr-FR"] };
+  h.document.defaultView = window;
+  const app = createLauncherApp(h.runtime, h.platform, h.hosts, h.views, h.updates, h.settings);
+  assert.equal(h.document.documentElement.lang, "de-CH");
+  h.settings.update({ language: "it" });
+  assert.equal(h.document.documentElement.lang, "it");
+  window.navigator.language = "ja-JP";
+  h.settings.update({ language: "auto" });
+  assert.equal(h.document.documentElement.lang, "fr");
+  app.dispose();
+});
