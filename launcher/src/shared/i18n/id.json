@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Atur ulang tombol Home",
   "settings.homeButton.confirm": "Konfirmasi atur ulang",
   "settings.homeButton.confirmHint": "Tekan lagi untuk mengatur ulang tombol Home.",
-  "settings.homeButton.nativeNotice": "Native Home disiapkan dari komputer. Jika Anda yang melakukannya, jalankan perintah ini di komputer tersebut. Mengatur ulang di sini dapat membuat pengaturan saat mulai tidak bisa dipulihkan.",
+  "settings.homeButton.nativeNotice": "Native Home disiapkan dari komputer. Untuk mematikannya, jalankan perintah ini di komputer tersebut.",
   "settings.homeButton.done": "Tombol Home sudah diatur ulang dan kembali membuka {{appName}}.",
   "settings.homeButton.changed": "Pengaturan tombol Home baru saja berubah. Periksa lalu coba lagi.",
   "settings.homeButton.failed": "Tidak dapat mengatur ulang tombol Home. Coba lagi.",

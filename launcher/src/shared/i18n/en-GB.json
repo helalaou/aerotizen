@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Reset Home button",
   "settings.homeButton.confirm": "Confirm reset",
   "settings.homeButton.confirmHint": "Press again to reset the Home button.",
-  "settings.homeButton.nativeNotice": "Native Home was set up from a computer. If you did this, run this command on that computer instead. Resetting here can stop it from restoring the startup settings.",
+  "settings.homeButton.nativeNotice": "Native Home was set up from a computer. To turn it off, run this command on that computer.",
   "settings.homeButton.done": "Home button reset. Home returns to {{appName}} again.",
   "settings.homeButton.changed": "The Home settings just changed. Check them and try again.",
   "settings.homeButton.failed": "Couldn’t reset the Home button. Try again.",

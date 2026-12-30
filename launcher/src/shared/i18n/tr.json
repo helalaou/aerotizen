@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Ana ekran düğmesini sıfırla",
   "settings.homeButton.confirm": "Sıfırlamayı onayla",
   "settings.homeButton.confirmHint": "Ana ekran düğmesini sıfırlamak için tekrar basın.",
-  "settings.homeButton.nativeNotice": "Native Home bir bilgisayardan kurulmuş. Bunu siz yaptıysanız bu komutu o bilgisayarda çalıştırın. Buradan sıfırlamak, başlangıç ayarlarının geri yüklenmesini engelleyebilir.",
+  "settings.homeButton.nativeNotice": "Native Home bir bilgisayardan kurulmuş. Kapatmak için bu komutu o bilgisayarda çalıştırın.",
   "settings.homeButton.done": "Ana ekran düğmesi sıfırlandı. Artık yine {{appName}} uygulamasına dönüyor.",
   "settings.homeButton.changed": "Ana ekran düğmesi ayarları az önce değişti. Kontrol edip tekrar deneyin.",
   "settings.homeButton.failed": "Ana ekran düğmesi sıfırlanamadı. Tekrar deneyin.",

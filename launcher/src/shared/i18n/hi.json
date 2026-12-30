@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Home बटन रीसेट करें",
   "settings.homeButton.confirm": "रीसेट की पुष्टि करें",
   "settings.homeButton.confirmHint": "Home बटन रीसेट करने के लिए फिर से दबाएँ।",
-  "settings.homeButton.nativeNotice": "Native Home को कंप्यूटर से सेट किया गया था। अगर यह आपने किया था, तो इसके बजाय उसी कंप्यूटर पर यह कमांड चलाएँ। यहाँ रीसेट करने से वह शायद स्टार्टअप सेटिंग्स वापस न ला पाए।",
+  "settings.homeButton.nativeNotice": "Native Home को कंप्यूटर से सेट किया गया था। इसे बंद करने के लिए उसी कंप्यूटर पर यह कमांड चलाएँ।",
   "settings.homeButton.done": "Home बटन रीसेट हो गया। Home फिर से {{appName}} पर वापस लाता है।",
   "settings.homeButton.changed": "Home की सेटिंग्स अभी-अभी बदली हैं। उन्हें जाँचें और फिर कोशिश करें।",
   "settings.homeButton.failed": "Home बटन रीसेट नहीं हो सका। फिर कोशिश करें।",

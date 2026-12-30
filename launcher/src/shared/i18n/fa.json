@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "بازنشانی دکمه Home",
   "settings.homeButton.confirm": "تأیید بازنشانی",
   "settings.homeButton.confirmHint": "برای بازنشانی دکمه Home دوباره فشار دهید.",
-  "settings.homeButton.nativeNotice": "Native Home از طریق کامپیوتر تنظیم شده است. اگر خودتان این کار را کرده‌اید، به‌جای این کار، این دستور را روی همان کامپیوتر اجرا کنید. بازنشانی در اینجا ممکن است مانع بازگرداندن تنظیمات راه‌اندازی شود.",
+  "settings.homeButton.nativeNotice": "Native Home از طریق کامپیوتر تنظیم شده است. برای خاموش کردن آن، این دستور را روی همان کامپیوتر اجرا کنید.",
   "settings.homeButton.done": "دکمه Home بازنشانی شد. Home دوباره به {{appName}} برمی‌گردد.",
   "settings.homeButton.changed": "تنظیمات Home همین الان تغییر کرد. آن‌ها را بررسی کنید و دوباره امتحان کنید.",
   "settings.homeButton.failed": "دکمه Home بازنشانی نشد. دوباره امتحان کنید.",

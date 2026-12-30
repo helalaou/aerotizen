@@ -133,15 +133,13 @@ Home opens Samsung Home. Keep the backup on the PC after uninstall.
 ### Reset Home button in Settings
 
 The background service only accepts Home changes from the aerotizen helper. If
-the Home button no longer returns to aerotizen, open **Settings → About**. When
-the watcher is off, **Reset Home button** turns it back on so Home returns to
-aerotizen again. Press it twice to confirm.
+its saved Home mode can't be read, the watcher stays off and Home no longer
+returns to aerotizen. **Settings → About → Reset Home button** then turns the
+watcher back on. Press it twice to confirm.
 
-If you set up Native Home from a computer, run `aerotizen home restore` there
-instead. A reset in Settings removes the service's record of that setup, so a
-later `home restore` cannot undo changed startup settings directly. In that case,
-uninstall aerotizen, then run `home restore` with the same backup folder. It uses
-the saved boot receipt to restore the original settings.
+While Native Home or an unfinished setup is active, Settings shows
+`aerotizen home restore` instead of the button. Restore needs the service's
+record of that setup to undo the startup settings, so a reset never removes it.
 
 ### Recovery and backup transfer
 

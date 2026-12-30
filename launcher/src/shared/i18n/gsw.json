@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Home-Taschte zroggsetze",
   "settings.homeButton.confirm": "Zroggsetze bestätige",
   "settings.homeButton.confirmHint": "Drück nomou, zum d Home-Taschte zroggsetze.",
-  "settings.homeButton.nativeNotice": "Native Home esch över en Computer iigrichtet worde. Wenn du das gsi besch, füer stattdesse dä Befähl uf dem Computer uus. Wenn du do zroggsetzisch, chas sii, dass er d Startiistellige nümm cha widerherstelle.",
+  "settings.homeButton.nativeNotice": "Native Home esch över en Computer iigrichtet worde. Zum Uusschalte füer dä Befähl uf dem Computer uus.",
   "settings.homeButton.done": "Home-Taschte zroggsetzt. Home füert wider zu {{appName}}.",
   "settings.homeButton.changed": "D Home-Iistellige händ sich grad gänderet. Lueg si aa ond probiers nomou.",
   "settings.homeButton.failed": "D Home-Taschte het sich ned lo zroggsetze. Probiers nomou.",

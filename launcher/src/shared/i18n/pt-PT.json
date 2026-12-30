@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Repor o botão Home",
   "settings.homeButton.confirm": "Confirmar reposição",
   "settings.homeButton.confirmHint": "Prima novamente para repor o botão Home.",
-  "settings.homeButton.nativeNotice": "O Native Home foi configurado a partir de um computador. Se foi você, execute antes este comando nesse computador. Repor aqui pode impedir que ele restaure as definições de arranque.",
+  "settings.homeButton.nativeNotice": "O Native Home foi configurado a partir de um computador. Para o desativar, execute este comando nesse computador.",
   "settings.homeButton.done": "Botão Home reposto. Volta a abrir o {{appName}}.",
   "settings.homeButton.changed": "As definições do Home acabaram de mudar. Verifique-as e tente novamente.",
   "settings.homeButton.failed": "Não foi possível repor o botão Home. Tente novamente.",

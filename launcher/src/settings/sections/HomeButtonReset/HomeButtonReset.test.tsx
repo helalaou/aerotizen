@@ -63,29 +63,31 @@ test("a blocked mode resets to the watcher after a confirming second press", asy
   expect(services.resetHomeControl).toHaveBeenCalledTimes(1);
 });
 
-test("Native Home and a held handoff point to the computer restore before a reset", async () => {
-  for (const receipt of [NATIVE, HOLD]) {
+test("a Home setup from a computer shows the restore command and no reset button", async () => {
+  for (const receipt of [
+    NATIVE,
+    HOLD,
+    { ...HOLD, mode: "blocked" as const },
+    { ...BLOCKED, baseline_sha256: "b".repeat(64) },
+  ]) {
     services.readHomeControl.mockResolvedValueOnce({ status: "ok", homeControl: receipt });
     const { unmount } = renderWithEnglish(<HomeButtonReset active />);
     await screen.findByText("aerotizen home restore");
     expect(screen.getByText(/Native Home was set up from a computer/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
     unmount();
   }
 });
 
-test("a newer handoff is shown instead of being overwritten", async () => {
-  services.readHomeControl.mockResolvedValue({ status: "ok", homeControl: HOLD });
+test("a newer computer setup replaces the reset button with the restore command", async () => {
+  services.readHomeControl.mockResolvedValue({ status: "ok", homeControl: BLOCKED });
   services.resetHomeControl.mockResolvedValueOnce({ status: "changed", homeControl: NATIVE });
-  const { container } = renderWithEnglish(<HomeButtonReset active />);
+  renderWithEnglish(<HomeButtonReset active />);
   await screen.findByText("Home button");
   fireEvent.click(resetButton());
   fireEvent.click(resetButton());
-  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("The Home settings just changed."));
-  expect(container.querySelector("[data-home-mode]")?.getAttribute("data-home-mode")).toBe("native");
-  services.resetHomeControl.mockResolvedValueOnce({ status: "ok", homeControl: WATCHER });
-  fireEvent.click(resetButton());
-  fireEvent.click(resetButton());
-  await waitFor(() => expect(services.resetHomeControl).toHaveBeenLastCalledWith(NATIVE));
+  await screen.findByText("aerotizen home restore");
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 test("a failed or unanswered reset can be tried again", async () => {

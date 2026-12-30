@@ -104,7 +104,9 @@ const createHomeMode = (preference: Partial<HomePreference> | null, changed: () 
     }
     return write(storage, next);
   };
-  // The launcher's own Settings can return Home to the watcher from any other mode.
+  // The launcher's own Settings can return Home to the watcher when the saved mode is unreadable.
+  // A receipt with a transaction or checksum belongs to a computer: `home restore` needs it to undo the startup
+  // settings, and the CLI refuses to uninstall while Native Home is assigned.
   // The caller must name the receipt it showed, so a concurrent handoff is never overwritten.
   const reset = (expected: unknown) => {
     const request = fields(expected);
@@ -118,6 +120,9 @@ const createHomeMode = (preference: Partial<HomePreference> | null, changed: () 
     }
     if (saved.mode === "watcher") {
       return read();
+    }
+    if (saved.mode !== "blocked" || saved.transaction !== null || saved.baseline_sha256 !== null) {
+      throw new Error("Restore Home from the computer that set it up");
     }
     if (!storage) {
       throw new Error("Persistent Home mode is unavailable");

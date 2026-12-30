@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Đặt lại nút Home",
   "settings.homeButton.confirm": "Xác nhận đặt lại",
   "settings.homeButton.confirmHint": "Nhấn lần nữa để đặt lại nút Home.",
-  "settings.homeButton.nativeNotice": "Native Home đã được thiết lập từ máy tính. Nếu bạn là người thiết lập, hãy chạy lệnh này trên máy tính đó. Đặt lại tại đây có thể khiến các cài đặt khởi động không khôi phục được.",
+  "settings.homeButton.nativeNotice": "Native Home đã được thiết lập từ máy tính. Để tắt, hãy chạy lệnh này trên máy tính đó.",
   "settings.homeButton.done": "Đã đặt lại nút Home. Nút Home lại đưa bạn về {{appName}}.",
   "settings.homeButton.changed": "Cài đặt nút Home vừa thay đổi. Hãy kiểm tra rồi thử lại.",
   "settings.homeButton.failed": "Không đặt lại được nút Home. Hãy thử lại.",

@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Reimposta il tasto Home",
   "settings.homeButton.confirm": "Conferma reimpostazione",
   "settings.homeButton.confirmHint": "Premi di nuovo per reimpostare il tasto Home.",
-  "settings.homeButton.nativeNotice": "Native Home è stato configurato da un computer. Se sei stato tu, esegui invece questo comando su quel computer. Reimpostarlo qui può impedire il ripristino delle impostazioni di avvio.",
+  "settings.homeButton.nativeNotice": "Native Home è stato configurato da un computer. Per disattivarlo, esegui questo comando su quel computer.",
   "settings.homeButton.done": "Tasto Home reimpostato. Home riporta di nuovo a {{appName}}.",
   "settings.homeButton.changed": "Le impostazioni Home sono appena cambiate. Controllale e riprova.",
   "settings.homeButton.failed": "Impossibile reimpostare il tasto Home. Riprova.",

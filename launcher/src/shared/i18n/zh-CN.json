@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "重置 Home 键",
   "settings.homeButton.confirm": "确认重置",
   "settings.homeButton.confirmHint": "再按一次即可重置 Home 键。",
-  "settings.homeButton.nativeNotice": "Native Home 是通过电脑设置的。如果是您设置的，请改为在那台电脑上运行此命令。在此处重置可能会导致电脑无法恢复启动设置。",
+  "settings.homeButton.nativeNotice": "Native Home 是通过电脑设置的。要将其关闭，请在那台电脑上运行此命令。",
   "settings.homeButton.done": "Home 键已重置，按 Home 键会再次返回 {{appName}}。",
   "settings.homeButton.changed": "Home 设置刚刚发生了变化。请检查后重试。",
   "settings.homeButton.failed": "无法重置 Home 键，请重试。",

@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Redefinir botão Home",
   "settings.homeButton.confirm": "Confirmar redefinição",
   "settings.homeButton.confirmHint": "Pressione de novo para redefinir o botão Home.",
-  "settings.homeButton.nativeNotice": "O Native Home foi configurado em um computador. Se foi você, execute este comando nesse computador. Redefinir aqui pode impedir que ele restaure as configurações de inicialização.",
+  "settings.homeButton.nativeNotice": "O Native Home foi configurado em um computador. Para desativá-lo, execute este comando nesse computador.",
   "settings.homeButton.done": "Botão Home redefinido. O Home volta para o {{appName}} novamente.",
   "settings.homeButton.changed": "As configurações do Home acabaram de mudar. Verifique-as e tente novamente.",
   "settings.homeButton.failed": "Não foi possível redefinir o botão Home. Tente novamente.",

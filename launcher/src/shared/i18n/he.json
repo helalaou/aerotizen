@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "איפוס לחצן Home",
   "settings.homeButton.confirm": "אישור האיפוס",
   "settings.homeButton.confirmHint": "לחצו שוב כדי לאפס את לחצן Home.",
-  "settings.homeButton.nativeNotice": "Native Home הוגדר ממחשב. אם אתם הגדרתם אותו, הריצו את הפקודה הזו באותו מחשב במקום. איפוס מכאן עלול למנוע את שחזור הגדרות ההפעלה.",
+  "settings.homeButton.nativeNotice": "Native Home הוגדר ממחשב. כדי לכבות אותו, הריצו את הפקודה הזו באותו מחשב.",
   "settings.homeButton.done": "לחצן Home אופס ושוב מחזיר אל {{appName}}.",
   "settings.homeButton.changed": "ההגדרות של לחצן Home השתנו הרגע. בדקו אותן ונסו שוב.",
   "settings.homeButton.failed": "לא ניתן היה לאפס את לחצן Home. נסו שוב.",

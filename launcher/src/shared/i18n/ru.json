@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Сбросить кнопку Home",
   "settings.homeButton.confirm": "Подтвердить сброс",
   "settings.homeButton.confirmHint": "Нажмите ещё раз, чтобы сбросить кнопку Home.",
-  "settings.homeButton.nativeNotice": "Native Home был настроен с компьютера. Если это сделали вы, выполните вместо этого эту команду на том компьютере. Сброс здесь может помешать ему восстановить настройки запуска.",
+  "settings.homeButton.nativeNotice": "Native Home был настроен с компьютера. Чтобы отключить его, выполните эту команду на том компьютере.",
   "settings.homeButton.done": "Кнопка Home сброшена. Home снова возвращает в {{appName}}.",
   "settings.homeButton.changed": "Настройки Home только что изменились. Проверьте их и повторите попытку.",
   "settings.homeButton.failed": "Не удалось сбросить кнопку Home. Повторите попытку.",

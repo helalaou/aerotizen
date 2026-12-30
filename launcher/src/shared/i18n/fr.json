@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Réinitialiser le bouton Accueil",
   "settings.homeButton.confirm": "Confirmer la réinitialisation",
   "settings.homeButton.confirmHint": "Appuyez de nouveau pour réinitialiser le bouton Accueil.",
-  "settings.homeButton.nativeNotice": "Native Home a été configuré depuis un ordinateur. Si c’est vous, exécutez plutôt cette commande sur cet ordinateur. Une réinitialisation ici peut l’empêcher de restaurer les paramètres de démarrage.",
+  "settings.homeButton.nativeNotice": "Native Home a été configuré depuis un ordinateur. Pour le désactiver, exécutez cette commande sur cet ordinateur.",
   "settings.homeButton.done": "Bouton Accueil réinitialisé. Il ramène de nouveau à {{appName}}.",
   "settings.homeButton.changed": "Les paramètres d’accueil viennent de changer. Vérifiez-les, puis réessayez.",
   "settings.homeButton.failed": "Impossible de réinitialiser le bouton Accueil. Réessayez.",

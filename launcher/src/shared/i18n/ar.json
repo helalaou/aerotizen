@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "إعادة ضبط زر Home",
   "settings.homeButton.confirm": "تأكيد إعادة الضبط",
   "settings.homeButton.confirmHint": "اضغط مرة أخرى لإعادة ضبط زر Home.",
-  "settings.homeButton.nativeNotice": "تم إعداد Native Home من حاسوب. إن كنت أنت من فعل ذلك، فنفّذ هذا الأمر على ذلك الحاسوب بدلًا من ذلك. قد تمنعه إعادة الضبط هنا من استعادة إعدادات بدء التشغيل.",
+  "settings.homeButton.nativeNotice": "تم إعداد Native Home من حاسوب. لإيقافه، نفّذ هذا الأمر على ذلك الحاسوب.",
   "settings.homeButton.done": "تمت إعادة ضبط زر Home. يعيدك Home إلى {{appName}} من جديد.",
   "settings.homeButton.changed": "تغيّرت إعدادات Home للتو. تحقّق منها ثم أعد المحاولة.",
   "settings.homeButton.failed": "تعذّرت إعادة ضبط زر Home. أعد المحاولة.",

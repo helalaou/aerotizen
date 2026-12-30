@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Zresetuj przycisk Home",
   "settings.homeButton.confirm": "Potwierdź reset",
   "settings.homeButton.confirmHint": "Naciśnij ponownie, aby zresetować przycisk Home.",
-  "settings.homeButton.nativeNotice": "Native Home skonfigurowano z komputera. Jeśli to Twoja konfiguracja, uruchom zamiast tego to polecenie na tym komputerze. Reset w tym miejscu może uniemożliwić przywrócenie ustawień uruchamiania.",
+  "settings.homeButton.nativeNotice": "Native Home skonfigurowano z komputera. Aby go wyłączyć, uruchom to polecenie na tym komputerze.",
   "settings.homeButton.done": "Przycisk Home został zresetowany. Home znów wraca do {{appName}}.",
   "settings.homeButton.changed": "Ustawienia Home właśnie się zmieniły. Sprawdź je i spróbuj ponownie.",
   "settings.homeButton.failed": "Nie udało się zresetować przycisku Home. Spróbuj ponownie.",

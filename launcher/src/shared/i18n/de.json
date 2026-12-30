@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Home-Taste zurücksetzen",
   "settings.homeButton.confirm": "Zurücksetzen bestätigen",
   "settings.homeButton.confirmHint": "Drücke noch einmal, um die Home-Taste zurückzusetzen.",
-  "settings.homeButton.nativeNotice": "Native Home wurde über einen Computer eingerichtet. Wenn du das warst, führe stattdessen diesen Befehl auf diesem Computer aus. Ein Zurücksetzen hier kann verhindern, dass er die Starteinstellungen wiederherstellt.",
+  "settings.homeButton.nativeNotice": "Native Home wurde über einen Computer eingerichtet. Um es auszuschalten, führe diesen Befehl auf diesem Computer aus.",
   "settings.homeButton.done": "Home-Taste zurückgesetzt. Home führt wieder zu {{appName}}.",
   "settings.homeButton.changed": "Die Home-Einstellungen haben sich gerade geändert. Prüfe sie und versuche es erneut.",
   "settings.homeButton.failed": "Die Home-Taste konnte nicht zurückgesetzt werden. Versuche es erneut.",

@@ -1638,56 +1638,79 @@ test("a reset call from another app does nothing without the launcher's private 
   assert.equal(serviceRecords(h, "home_control.reset").length, 0);
 });
 
+const corrupt = () => new Map([["aerotizen.home-routing.v1", "{bad json"]]);
+
 test("a reset request works once and never when it can't be marked as used", () => {
-  const h = harness({ capability: false });
+  const h = harness({ stored: corrupt(), capability: false });
   h.api.onStart();
   h.advance(0);
-  h.handoff("hold");
   const shown = receipt(h);
   assert.equal(h.reset(shown).homeControl.mode, "watcher");
-  h.handoff("hold");
   assert.deepEqual(h.control("/control/home-reset"), { status: "unavailable" }, "the used request can't be replayed");
-  assert.equal(h.state().homeControl.mode, "hold");
-  const stuck = harness({ stored: h.stored, capability: false, failResetFile: true });
+  const stuck = harness({ stored: corrupt(), capability: false, failResetFile: true });
   stuck.api.onStart();
   assert.deepEqual(stuck.reset(shown), { status: "unavailable" });
-  assert.equal(stuck.state().homeControl.mode, "hold");
+  assert.equal(stuck.state().homeControl.mode, "blocked");
 });
 
 for (const mode of ["hold", "native"]) {
-  test(`Settings reset returns Home to the watcher from ${mode} and survives restart`, () => {
+  test(`Settings reset keeps the ${mode} record that the computer's restore needs`, () => {
     const h = harness({ capability: false });
     h.api.onStart();
     h.advance(0);
     h.handoff("hold");
     if (mode === "native") h.handoff("native");
-    h.advance(60000);
-    assert.equal(h.launches.length, 0, "the handoff stopped the boot launch");
-    const reply = h.reset(receipt(h));
-    assert.deepEqual(reply, {
-      status: "ok",
-      homeControl: { mode: "watcher", transaction: null, baseline_sha256: null },
+    const shown = receipt(h);
+    assert.deepEqual(h.reset(shown), { status: "failed", homeControl: shown });
+    assert.deepEqual(serviceRecords(h, "home_control.reset")[0].data, {
+      mode,
+      status: "failed",
+      message: "detail_omitted",
     });
-    assert.deepEqual(serviceRecords(h, "home_control.reset")[0].data, { mode, status: "ok" });
-    h.advance(3000);
-    assert.equal(h.launches.length, 1, "the watcher runs again");
+    h.advance(60000);
+    assert.equal(h.launches.length, 0, "the watcher stays off");
     const restarted = harness({ stored: h.stored, capability: false });
     restarted.api.onStart();
-    assert.equal(restarted.state().homeControl.mode, "watcher");
-    // The CLI can start a new handoff from the restored watcher.
-    assert.equal(h.handoff("hold", "c".repeat(32)).code, 200);
+    assert.deepEqual(receipt(restarted), shown);
   });
 }
 
-test("Settings reset clears a blocked mode left by a corrupt saved receipt", () => {
-  const stored = new Map([["aerotizen.home-routing.v1", "{bad json"]]);
-  const h = harness({ stored, capability: false });
+test("Settings reset keeps the computer's record after a failed write blocks the mode", () => {
+  const options = { capability: false };
+  const h = harness(options);
+  h.api.onStart();
+  h.advance(0);
+  h.handoff("hold");
+  h.handoff("native");
+  const { transaction, baseline_sha256 } = receipt(h);
+  options.failStorage = true;
+  h.handoff("hold", "c".repeat(32));
+  const blocked = receipt(h);
+  assert.deepEqual(blocked, { mode: "blocked", transaction, baseline_sha256 });
+  options.failStorage = false;
+  assert.deepEqual(h.reset(blocked), { status: "failed", homeControl: blocked });
+  const restarted = harness({ stored: h.stored, capability: false });
+  restarted.api.onStart();
+  assert.deepEqual(receipt(restarted), { mode: "native", transaction, baseline_sha256 });
+});
+
+test("Settings reset clears a blocked mode left by a corrupt saved receipt and survives restart", () => {
+  const h = harness({ stored: corrupt(), capability: false });
   h.api.onStart();
   h.advance(0);
   assert.equal(h.state().homeControl.mode, "blocked");
-  assert.equal(h.reset(receipt(h)).homeControl.mode, "watcher");
+  assert.deepEqual(h.reset(receipt(h)), {
+    status: "ok",
+    homeControl: { mode: "watcher", transaction: null, baseline_sha256: null },
+  });
+  assert.deepEqual(serviceRecords(h, "home_control.reset")[0].data, { mode: "blocked", status: "ok" });
   h.advance(3000);
-  assert.equal(h.launches.length, 1);
+  assert.equal(h.launches.length, 1, "the watcher runs again");
+  const restarted = harness({ stored: h.stored, capability: false });
+  restarted.api.onStart();
+  assert.equal(restarted.state().homeControl.mode, "watcher");
+  // The CLI can start a new handoff from the restored watcher.
+  assert.equal(h.handoff("hold", "c".repeat(32)).code, 200);
 });
 
 test("Settings reset never overwrites a newer handoff or a missing store", () => {
@@ -1708,17 +1731,12 @@ test("Settings reset never overwrites a newer handoff or a missing store", () =>
   missing.api.onStart();
   const failed = missing.reset(receipt(missing));
   assert.equal(failed.status, "ok", "the watcher needs no reset");
-  const failing = harness({ failStorage: true, capability: false, stored: new Map(h.stored) });
+  const failing = harness({ failStorage: true, capability: false, stored: corrupt() });
   failing.api.onStart();
   const refused = failing.reset(receipt(failing));
   assert.equal(refused.status, "failed");
   assert.equal(refused.homeControl.mode, "blocked");
   assert.equal(failing.state().homeControl.mode, "blocked");
-  assert.deepEqual(serviceRecords(failing, "home_control.reset")[0].data, {
-    mode: "native",
-    status: "failed",
-    message: "detail_omitted",
-  });
 });
 
 test("startup diagnostics cannot restart native polling or launch an app", () => {

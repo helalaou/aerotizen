@@ -84,7 +84,7 @@
   "settings.homeButton.reset": "Restablecer el botón Inicio",
   "settings.homeButton.confirm": "Confirmar restablecimiento",
   "settings.homeButton.confirmHint": "Pulsa de nuevo para restablecer el botón Inicio.",
-  "settings.homeButton.nativeNotice": "Native Home se configuró desde un ordenador. Si fuiste tú, ejecuta este comando en ese ordenador. Si lo restableces aquí, es posible que no pueda recuperar los ajustes de inicio.",
+  "settings.homeButton.nativeNotice": "Native Home se configuró desde un ordenador. Para desactivarlo, ejecuta este comando en ese ordenador.",
   "settings.homeButton.done": "Botón Inicio restablecido. Vuelve a llevarte a {{appName}}.",
   "settings.homeButton.changed": "Los ajustes del botón Inicio acaban de cambiar. Revísalos e inténtalo de nuevo.",
   "settings.homeButton.failed": "No se pudo restablecer el botón Inicio. Inténtalo de nuevo.",

@@ -27,9 +27,10 @@ const STATUS_MESSAGES: Readonly<Partial<Record<Phase, MessageKey>>> = {
   unavailable: "settings.homeButton.unavailable",
 };
 
-// Native Home and an interrupted handoff carry a computer's transaction. Resetting here
-// drops it, so the CLI can no longer restore changed startup settings without help.
-const fromComputer = (receipt: HomeRoutingReceipt) => receipt.mode === "native" || receipt.mode === "hold";
+// Native Home and an interrupted handoff carry a computer's transaction. The CLI needs it to restore
+// the startup settings, so only that computer can turn them off.
+const fromComputer = (receipt: HomeRoutingReceipt) =>
+  receipt.mode !== "blocked" || receipt.transaction !== null || receipt.baseline_sha256 !== null;
 
 // Shown only while the background service reports a mode other than the watcher.
 export const HomeButtonReset = ({ active }: { active: boolean }) => {
@@ -84,19 +85,29 @@ export const HomeButtonReset = ({ active }: { active: boolean }) => {
     }
   };
   const message = STATUS_MESSAGES[state.phase];
-  const warn = fromComputer(state.receipt) && state.phase !== "done";
+  if (state.phase !== "done" && fromComputer(state.receipt)) {
+    return (
+      <SettingsField
+        title={t("settings.homeButton.title")}
+        details={
+          <div data-home-mode={state.receipt.mode}>
+            <SettingsHint class={styles.command} data-home-restore-command>
+              {t("settings.homeButton.nativeNotice")}
+              <code>{restoreCommand}</code>
+            </SettingsHint>
+          </div>
+        }
+      >
+        {null}
+      </SettingsField>
+    );
+  }
   return (
     <SettingsField
       title={t("settings.homeButton.title")}
       description={t("settings.homeButton.description")}
       details={
         <div data-home-button-reset={state.phase} data-home-mode={state.receipt.mode}>
-          {warn && (
-            <SettingsHint class={styles.command} data-home-restore-command>
-              {t("settings.homeButton.nativeNotice")}
-              <code>{restoreCommand}</code>
-            </SettingsHint>
-          )}
           <SettingsHint role="status" hidden={!message}>
             {message && t(message)}
           </SettingsHint>
