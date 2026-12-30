@@ -260,6 +260,7 @@ body[data-theme="mint"] [data-input-dock] {
 
 /* This cut of Noto Sans KR is missing Turkish and Polish letters, so whole words use one font that does. */
 body[data-theme="mint"]:lang(tr),
-body[data-theme="mint"]:lang(pl) {
+body[data-theme="mint"]:lang(pl),
+body[data-theme="mint"]:lang(cs) {
   --font-ui: "Manrope", SamsungOne, Arial, sans-serif;
 }
