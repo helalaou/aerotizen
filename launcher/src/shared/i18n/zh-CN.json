@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "通过电视更新需要 Tizen {{required}} 或更高版本。此电视的版本为 Tizen {{version}}。",
   "settings.about.cannotInstall": "此电视无法自行安装更新。",
   "settings.about.needsComputer": "此次更新包含电视无法自行安装的更改。请通过电脑更新。",
+  "settings.about.needsPermissions": "此更新需要新的权限，电视无法自行添加。",
+  "settings.about.needsService": "此更新会更改 {{appName}} 的后台服务，电视无法自行替换。",
   "update.finished": "更新完成",
   "update.previousVersion": "之前的版本",
   "update.newVersion": "新版本",

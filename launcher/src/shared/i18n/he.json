@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "כדי לעדכן מהטלוויזיה נדרשת גרסת Tizen {{required}} ומעלה. בטלוויזיה הזו מותקנת Tizen {{version}}.",
   "settings.about.cannotInstall": "הטלוויזיה הזו לא יכולה להתקין עדכונים בעצמה.",
   "settings.about.needsComputer": "העדכון הזה כולל שינויים שהטלוויזיה לא יכולה להתקין בעצמה. עדכנו מהמחשב.",
+  "settings.about.needsPermissions": "העדכון הזה דורש הרשאות חדשות שהטלוויזיה לא יכולה להוסיף בעצמה.",
+  "settings.about.needsService": "העדכון הזה משנה את שירות הרקע של {{appName}}, והטלוויזיה לא יכולה להחליף אותו בעצמה.",
   "update.finished": "העדכון הושלם",
   "update.previousVersion": "הגרסה הקודמת",
   "update.newVersion": "הגרסה החדשה",

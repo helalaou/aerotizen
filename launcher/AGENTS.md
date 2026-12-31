@@ -43,7 +43,7 @@ background service modules and build metadata ES5-compatible. Preserve current s
 broader global-service migrations separate from unrelated changes.
 
 A launcher updated from the TV runs with the Watcher and permissions last installed from a
-computer. When a change needs newer ones, raise `min_installed_version` in `release.json`;
+computer. The release build finds changes to them and makes the TV ask for a computer;
 see [Updates installed on the TV](../docs/releases.md#updates-installed-on-the-tv).
 
 Do not add settings migrations for old storage keys, fields or values. Use defaults
