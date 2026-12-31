@@ -42,6 +42,7 @@ import { createSamsungContinueWatchingProvider } from "./platform/tizen/createSa
 import { createStremioContinueWatchingProvider } from "./platform/tizen/createStremioContinueWatchingProvider";
 import { createWeatherPlatform } from "./platform/tizen/createWeatherPlatform";
 import { defaultTemperatureUnit } from "./platform/tizen/defaultTemperatureUnit";
+import { getSystemLocales } from "./platform/tizen/getSystemLocales";
 import { readTizenVersion } from "./platform/tizen/readTizenVersion";
 import { createCinemetaArtworkLookup } from "./services/continueWatching/createCinemetaArtworkLookup";
 import { createAppsService } from "./services/createAppsService";
@@ -142,8 +143,7 @@ const settings =
     speedRange: runtime.config.SPEED,
     locale: {
       timeFormat: clock.defaultTimeFormat,
-      tempUnit: () =>
-        defaultTemperatureUnit(navigator.languages?.length ? navigator.languages : [navigator.language], Intl),
+      tempUnit: () => defaultTemperatureUnit(getSystemLocales(navigator), Intl),
     },
   });
 runtime.settings = settings;
@@ -203,11 +203,7 @@ const weather =
     platform: createWeatherPlatform(window),
     settings,
     clock,
-    language: () =>
-      resolveLanguage(
-        settings.getSnapshot().language,
-        navigator.languages?.length ? navigator.languages : [navigator.language],
-      ),
+    language: () => resolveLanguage(settings.getSnapshot().language, getSystemLocales(navigator)),
     storage: {
       getItem: (key) => localStorage.getItem(key),
       setItem: (key, value) => localStorage.setItem(key, value),

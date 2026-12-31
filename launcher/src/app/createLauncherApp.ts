@@ -2,6 +2,7 @@ import type { HomeBridge, SettingsBridge } from "../contracts/launcher";
 import type { SettingsStore } from "../contracts/preferences";
 import type { StatusStores } from "../contracts/status";
 import type { LauncherUpdateNotice } from "../contracts/updates";
+import { getSystemLocales } from "../platform/tizen/getSystemLocales";
 import type { LauncherPlatform, LauncherRuntime } from "../platform/tizen/launcherRuntime";
 import type { LauncherUpdates } from "../services/createLauncherUpdates";
 import { catalogues, resolveLanguage } from "../shared/i18n/catalogues";
@@ -50,14 +51,7 @@ export const createLauncherApp = (
   const html = document.documentElement;
   const originalLanguage = html.lang;
   const originalDirection = html.dir;
-  const language = () => {
-    const navigator = window?.navigator;
-    const languages = navigator?.languages;
-    return resolveLanguage(
-      settings.getSnapshot().language,
-      languages?.length ? languages : [navigator?.language || ""],
-    );
-  };
+  const language = () => resolveLanguage(settings.getSnapshot().language, getSystemLocales(window?.navigator));
   const translations = createTranslations(language());
   const translate: typeof runtime.translate = (key, values) => translations.getSnapshot().t(key, values);
   const syncLanguage = () => {

@@ -74,74 +74,64 @@ export const catalogues: Readonly<
 };
 export const fallbackLanguage = "en";
 
-// English regions that spell the British way, with no catalogue of their own.
-const britishSpellingRegions = ["en-au", "en-nz", "en-ie", "en-in", "en-za"];
+const fallbackLocales = {
+  // Older systems still report Hebrew under its former code.
+  he: ["iw"],
+  // English regions that spell the British way, with no catalogue of their own.
+  "en-GB": ["en-au", "en-nz", "en-ie", "en-in", "en-za"],
 
-// CLDR parent locales for es-419 in common/supplemental/supplementalData.xml.
-const latinAmericanSpanishLocales = [
-  "es-ar",
-  "es-bo",
-  "es-br",
-  "es-bz",
-  "es-cl",
-  "es-co",
-  "es-cr",
-  "es-cu",
-  "es-do",
-  "es-ec",
-  "es-gt",
-  "es-hn",
-  "es-jp",
-  "es-mx",
-  "es-ni",
-  "es-pa",
-  "es-pe",
-  "es-pr",
-  "es-py",
-  "es-sv",
-  "es-us",
-  "es-uy",
-  "es-ve",
-];
+  // CLDR parent locales for es-419 in common/supplemental/supplementalData.xml.
+  "es-419": [
+    "es-ar",
+    "es-bo",
+    "es-br",
+    "es-bz",
+    "es-cl",
+    "es-co",
+    "es-cr",
+    "es-cu",
+    "es-do",
+    "es-ec",
+    "es-gt",
+    "es-hn",
+    "es-jp",
+    "es-mx",
+    "es-ni",
+    "es-pa",
+    "es-pe",
+    "es-pr",
+    "es-py",
+    "es-sv",
+    "es-us",
+    "es-uy",
+    "es-ve",
+  ],
 
-// CLDR parent locales for pt-PT in the same file.
-const europeanPortugueseLocales = [
-  "pt-ao",
-  "pt-ch",
-  "pt-cv",
-  "pt-fr",
-  "pt-gq",
-  "pt-gw",
-  "pt-lu",
-  "pt-mo",
-  "pt-mz",
-  "pt-st",
-  "pt-tl",
-];
+  // CLDR parent locales for pt-PT in the same file.
+  "pt-PT": ["pt-ao", "pt-ch", "pt-cv", "pt-fr", "pt-gq", "pt-gw", "pt-lu", "pt-mo", "pt-mz", "pt-st", "pt-tl"],
+};
+
+const languageByTag = new Map<string, string>();
+for (const [language, locales] of Object.entries(fallbackLocales)) {
+  for (const tag of locales) {
+    languageByTag.set(tag, language);
+  }
+}
+// Register exact matches last so a new catalogue supersedes its previous fallback.
+for (const language of Object.keys(catalogues)) {
+  languageByTag.set(language.toLowerCase(), language);
+}
 
 export const resolveLanguage = (preference: unknown, systemLanguages: readonly string[]) => {
   const requested =
     typeof preference === "string" && preference !== "auto" ? [preference, ...systemLanguages] : systemLanguages;
-  const supported = Object.keys(catalogues);
   for (const locale of requested) {
     const normalizedLocale = locale.replace(/_/g, "-").toLowerCase();
     const parts = normalizedLocale.replace(/^es-latn-/, "es-").split("-");
     while (parts.length > 0) {
-      const tag = parts.join("-");
-      // Older systems still report Hebrew under its former code, "iw".
-      const current = tag === "iw" ? "he" : tag;
-      const match = supported.find((language) => language.toLowerCase() === current);
+      const match = languageByTag.get(parts.join("-"));
       if (match) {
         return match;
-      }
-      if (britishSpellingRegions.includes(tag)) {
-        return "en-GB";
-      }
-      if (latinAmericanSpanishLocales.includes(tag)) {
-        return "es-419";
-      }
-      if (europeanPortugueseLocales.includes(tag)) {
-        return "pt-PT";
       }
       parts.pop();
     }
