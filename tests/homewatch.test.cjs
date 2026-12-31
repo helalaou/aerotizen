@@ -622,6 +622,17 @@ test("handoffs carry the automatic return choice, and changing it tells the serv
   ]);
 });
 
+test("a watched app is sent with the other IDs that the TV may use for it", () => {
+  const h = harness();
+  h.A.watcherIds = (id) => [id, "111", "222"];
+  h.A.homewatch.setAutomaticReturn(false);
+  const opened = [];
+  h.A.homewatch.watch("AppA", () => opened.push("AppA"));
+  assert.equal(h.requests[1].url, "http://127.0.0.1:47790/watch?id=AppA&other_ids=111,222&return=0");
+  h.requests[1].reply({ watched: "AppA" });
+  assert.deepEqual(opened, ["AppA"]);
+});
+
 test("legacy app handoffs include the overlay hint only while Automatic Return is on", () => {
   for (const version of ["5.0.0", "5.5.0", "6.0.0", "10.0.0"]) {
     const h = harness({ version });
