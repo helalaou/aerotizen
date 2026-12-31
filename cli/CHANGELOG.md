@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.4.0](https://github.com/helalaou/aerotizen/compare/cli-v3.3.0...cli-v3.4.0) (2026-12-31)
+
+
+### Features
+
+* **launcher:** add a setting to turn off automatic return ([#479](https://github.com/helalaou/aerotizen/issues/479)) ([cf5aafb](https://github.com/helalaou/aerotizen/commit/cf5aafb9a0a25bee062891f97db7c2aee66f7a5f))
+* use lowercase aerotizen branding and add the Settings wordmark ([#547](https://github.com/helalaou/aerotizen/issues/547)) ([7da86c7](https://github.com/helalaou/aerotizen/commit/7da86c7e61836cdcb89f3078354e5dae4a34e3fc))
+
+
+### Bug Fixes
+
+* **cli:** keep the TV pairing token readable only by its owner ([#591](https://github.com/helalaou/aerotizen/issues/591)) ([7574c3b](https://github.com/helalaou/aerotizen/commit/7574c3b6abaf08309138a226101edf1c95bb2701))
+* **launcher:** accept Home mode changes only from the Home helper ([#592](https://github.com/helalaou/aerotizen/issues/592)) ([f873f88](https://github.com/helalaou/aerotizen/commit/f873f882efd51b8dbb3bbc862904b6ee0feff7c9))
+* **launcher:** detect Home overlays on Tizen 5.0 and 5.5 ([#584](https://github.com/helalaou/aerotizen/issues/584)) ([7729f8f](https://github.com/helalaou/aerotizen/commit/7729f8f370a0cd46796798ba9a10a18a0470714a))
+* **launcher:** keep the watcher running on Tizen 10 ([#477](https://github.com/helalaou/aerotizen/issues/477)) ([5d4fe24](https://github.com/helalaou/aerotizen/commit/5d4fe241aad55b326c95762019f785e9692e23ac))
+
 ## [3.3.0](https://github.com/helalaou/aerotizen/compare/cli-v3.2.3...cli-v3.3.0) (2026-12-22)
 
 
