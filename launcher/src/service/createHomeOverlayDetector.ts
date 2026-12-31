@@ -16,13 +16,13 @@ interface Sample {
 type OverlaySignal = "unavailable" | "ready" | "home";
 
 export const createHomeOverlayDetector = (files: () => Pick<typeof fs, "readFileSync" | "statSync">) => {
-  let previous: Sample | null = null;
-  let risingBar: { readonly at: number; readonly minimum: number } | null = null;
+  let samples: Sample[] = [];
+  let risingAt: number | null = null;
   let toneAt: number | null = null;
 
   const reset = () => {
-    previous = null;
-    risingBar = null;
+    samples = [];
+    risingAt = null;
     toneAt = null;
   };
 
@@ -36,33 +36,35 @@ export const createHomeOverlayDetector = (files: () => Pick<typeof fs, "readFile
         const memory = io.readFileSync(GPU_MEMORY_PATH, "utf8");
         const keyboard = /(?:^|\n)\s*ise-\S+\s+\d+\s+(\d+)/.exec(memory);
         const bar = /(?:^|\n)\s*\S*csfs\s+\d+\s+(\d+)/.exec(memory);
-        if (!keyboard || !bar || !isFinite(tone)) {
+        if (!bar || !isFinite(tone)) {
           reset();
           return "unavailable";
         }
-        if (Number(keyboard[1]) >= KEYBOARD_ACTIVE_KIB) {
+        // Some TVs list the keyboard only while it holds graphics memory. No row means it is not shown.
+        if (keyboard && Number(keyboard[1]) >= KEYBOARD_ACTIVE_KIB) {
           reset();
           return "ready";
         }
         const current = { at: now, bar: Number(bar[1]), tone };
-        const last = previous;
+        const last = samples[samples.length - 1];
         if (!last || now < last.at || now - last.at > SIGNAL_WINDOW_MS) {
           reset();
-          previous = current;
+          samples.push(current);
           return "ready";
         }
-        previous = current;
         if (current.tone !== last.tone) {
           toneAt = now;
         }
-        const minimum = last.bar + OVERLAY_GROWTH_KIB;
-        if (current.bar >= minimum) {
-          risingBar = { at: now, minimum };
+        // The bar can grow over several samples, so compare with the lowest recent value.
+        samples = samples.filter((sample) => now - sample.at <= SIGNAL_WINDOW_MS);
+        const lowest = samples.reduce((low, sample) => Math.min(low, sample.bar), Infinity);
+        samples.push(current);
+        if (current.bar >= lowest + OVERLAY_GROWTH_KIB) {
+          risingAt = now;
+        } else if (risingAt !== null && now - risingAt > SIGNAL_WINDOW_MS) {
+          risingAt = null;
         }
-        if (risingBar && (now - risingBar.at > SIGNAL_WINDOW_MS || current.bar < risingBar.minimum)) {
-          risingBar = null;
-        }
-        if (risingBar && toneAt !== null && now - toneAt <= SIGNAL_WINDOW_MS) {
+        if (risingAt !== null && toneAt !== null && now - toneAt <= SIGNAL_WINDOW_MS) {
           reset();
           return "home";
         }

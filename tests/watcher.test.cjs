@@ -172,7 +172,8 @@ function harness(options = {}) {
           readFileSync(path) {
             if (path === "/sys/kernel/debug/mali0/gpu_memory") {
               if (!overlayReadable) throw new Error("denied");
-              return "ise-default-tv 123 " + keyboard + "\nDN_sung.tv.csfs 456 " + bar + "\n";
+              const ise = keyboard === null ? "" : "ise-default-tv 123 " + keyboard + "\n";
+              return ise + "DN_sung.tv.csfs 456 " + bar + "\n";
             }
             assert.equal(path, "/proc/sys/kernel/random/boot_id");
             if (options.boot === null) throw new Error("denied");
@@ -704,6 +705,42 @@ test("legacy Home detection needs a recent key tone and a rising Samsung bar", (
   assert.equal(h.launches.length, 2, "the tone can arrive after the bar");
   assert.ok(h.state().guard.history.some((event) => event.detail === "Home overlay detected"));
   assert.equal(h.state().watchHomeOverlay, false);
+});
+
+test("legacy Home detection works when the TV does not list a hidden keyboard", () => {
+  const h = harness({ capability: false, node4: true, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.advance(4000);
+  h.setOverlay({ keyboardMemory: null, barMemory: 10868 });
+  watchOverlay(h);
+  h.setOverlay({ keyPressed: true, barMemory: 11028 });
+  h.advance(600);
+  assert.equal(h.launches.length, 1, "a small change from another key is not Home");
+  h.setOverlay({ barMemory: 10868 });
+  h.advance(2100);
+  h.setOverlay({ keyPressed: true, barMemory: 11220 });
+  h.advance(300);
+  assert.equal(h.launches.length, 2);
+});
+
+test("a short Home overlay is kept while the TV is slow to report app status", () => {
+  const h = harness({ capability: false, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.advance(4000);
+  h.setOverlay({ keyboardMemory: null, barMemory: 10868 });
+  watchOverlay(h);
+  h.statuses.set(SELF, "error");
+  h.advance(600);
+  h.setOverlay({ keyPressed: true, barMemory: 11000 });
+  h.advance(200);
+  h.setOverlay({ barMemory: 11156 });
+  h.advance(400);
+  h.setOverlay({ barMemory: 10868 });
+  h.advance(2000);
+  assert.equal(h.launches.length, 1);
+  h.statuses.set(SELF, { running: true, visible: false });
+  h.advance(600);
+  assert.equal(h.launches.length, 2);
 });
 
 test("keyboard input and unavailable overlay data leave the watched app alone", () => {

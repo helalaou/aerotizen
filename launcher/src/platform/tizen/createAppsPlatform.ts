@@ -104,7 +104,9 @@ export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
   };
   const reportsYouTubeVisibility = () => {
     try {
-      return parseFloat(tizen?.systeminfo?.getCapability("http://tizen.org/feature/platform.version") || "") >= 10;
+      const version = parseFloat(tizen?.systeminfo?.getCapability("http://tizen.org/feature/platform.version") || "");
+      // Measured on a Tizen 5.5 TU8079: YouTube reports itself visible under its store ID.
+      return version === 5.5 || version >= 10;
     } catch {
       return false;
     }

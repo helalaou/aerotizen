@@ -220,6 +220,9 @@ const POWER_POLL_INTERVAL_MS = 2000; // how often to look for standby while auto
 const SUSPEND_GAP_MS = 15000; // polls this far apart mean the TV suspended the service in standby
 const WAKE_OPEN_WINDOW_MS = 60000; // after the TV wakes, aerotizen may open once within this time
 const WATCHER_POLL_INTERVAL_MS = 300;
+const OVERLAY_SAMPLE_INTERVAL_MS = 200;
+const OVERLAY_ARMED_MS = 8000; // keep sampling this long after the app was last confirmed on screen
+const OVERLAY_PRESS_VALID_MS = 6000; // two slow status replies can pass before a press is handled
 const GUARD_HISTORY_LIMIT = 100;
 const MAX_MODE_REQUEST_CHARACTERS = 4096;
 const MAX_EVENT_BATCH_CHARACTERS = 16384;
@@ -313,20 +316,51 @@ let ownsPort = false;
 function watcherEnabled() {
   return !stopped && ownsPort && homeMode.read().mode === "watcher";
 }
-const homeOverlay = createHomeOverlayDetector(() => require("fs"));
+const overlayDetector = createHomeOverlayDetector(() => require("fs"));
 let homeOverlayAvailable: boolean | null = null;
+let overlayInterval: ServiceTimer | undefined;
+let overlayArmedUntil = 0;
+let overlayPressedAt = 0;
+const homeOverlay = {
+  reset() {
+    overlayDetector.reset();
+    clearInterval(overlayInterval);
+    overlayInterval = undefined;
+    overlayArmedUntil = 0;
+    overlayPressedAt = 0;
+  },
+};
 
-function detectHomeOverlay(now: number) {
-  if (!state.watchHomeOverlay || !state.automaticReturn || !nonFrameTv()) {
-    return false;
+// The Samsung bar holds the extra memory for about a second, but one app status reply can take
+// longer than that. Sample on a separate timer and keep the press until the next status check.
+function sampleHomeOverlay() {
+  const now = Date.now();
+  if (now > overlayArmedUntil) {
+    homeOverlay.reset();
+    return;
   }
-  const signal = homeOverlay.sample(now);
+  const signal = overlayDetector.sample(now);
   const available = signal !== "unavailable";
   if (homeOverlayAvailable !== available) {
     homeOverlayAvailable = available;
     record("overlay", available ? "Home overlay signals available" : "Home overlay signals unavailable");
   }
-  return signal === "home";
+  if (signal === "home") {
+    overlayPressedAt = now;
+  }
+}
+
+function detectHomeOverlay() {
+  if (!state.watchHomeOverlay || !state.automaticReturn || !nonFrameTv()) {
+    return false;
+  }
+  const now = Date.now();
+  overlayArmedUntil = now + OVERLAY_ARMED_MS;
+  overlayInterval ??= setInterval(sampleHomeOverlay, OVERLAY_SAMPLE_INTERVAL_MS);
+  sampleHomeOverlay();
+  const pressed = overlayPressedAt > 0 && now - overlayPressedAt <= OVERLAY_PRESS_VALID_MS;
+  overlayPressedAt = 0;
+  return pressed;
 }
 
 function record(kind: string, detail: string) {
@@ -1110,9 +1144,6 @@ function tick() {
   }
   appStatus(SELF, function (me) {
     if (!valid() || !me) {
-      if (valid()) {
-        homeOverlay.reset();
-      }
       done();
       return;
     }
@@ -1156,9 +1187,6 @@ function tick() {
       clearTimeout(watchdog);
       cancelScan = watchedStatus(id, function (watched, visibleId) {
         if (!valid() || state.watched !== id || !watched) {
-          if (valid() && state.watched === id) {
-            homeOverlay.reset();
-          }
           done();
           return;
         }
@@ -1176,7 +1204,7 @@ function tick() {
           wakeUntil = 0;
           state.watchedHiddenSince = 0;
           saveSession();
-          if (!settling && detectHomeOverlay(now)) {
+          if (!settling && detectHomeOverlay()) {
             launchSelf("Home overlay detected");
           }
         } else if (state.seen) {
@@ -1640,6 +1668,7 @@ export const onExit = () => {
   invalidate("service exit");
   scanNumber += 1;
   clearInterval(interval);
+  homeOverlay.reset();
   clearTimeout(capabilityRetry);
   clearTimeout(bootFallback);
   clearTimeout(bootTimer);

@@ -514,6 +514,17 @@ test("inventory changed during recovery is restored before readiness", async () 
   assert.equal(ready, 1);
 });
 
+test("YouTube is watched on Tizen 5.5, where it reports itself visible, and left alone on 9.0", () => {
+  for (const [version, path] of [
+    ["5.5", /\/watch\?id=youtube\.app/],
+    ["9.0", /\/leave$/],
+  ]) {
+    const h = harness({ version, native: true, apps: true });
+    h.A.apps.launch({ id: "youtube.app", name: "YouTube" });
+    assert.match(h.requests[0].url, path);
+  }
+});
+
 for (const { name, open } of [
   { name: "YouTube", open: (h) => h.A.apps.launch({ id: "youtube.app", name: "YouTube" }) },
   { name: "Samsung Home", open: (h) => h.A.homewatch.openSamsungHome() },
