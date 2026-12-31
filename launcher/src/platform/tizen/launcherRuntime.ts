@@ -5,6 +5,7 @@ import type { ContinueWatchingService } from "../../contracts/continueWatching";
 import type { DeviceInfoSource } from "../../contracts/deviceInfo";
 import type { LauncherStartup, UiDiagnostics } from "../../contracts/diagnostics";
 import type { FireplaceControls } from "../../contracts/fireplace";
+import type { HomeControlPlatform } from "../../contracts/homeControl";
 import type { HomeWatcherService } from "../../contracts/homeWatcher";
 import type { InputsService } from "../../contracts/inputs";
 import type { ClockService, HomeBridge, LauncherConfig, SettingsBridge } from "../../contracts/launcher";
@@ -15,6 +16,7 @@ import type { ConnectionTest, NetworkService, WeatherService } from "../../contr
 import type { Translate } from "../../shared/i18n/createTranslations";
 
 import type { AppsTizen } from "./createAppsPlatform";
+import type { HomeControlTizen } from "./createHomeControlPlatform";
 import type { HomeWatcherTizen } from "./createHomeWatcherPlatform";
 import type { InputsTizen } from "./createInputsPlatform";
 import type { NativeNavigationTizen } from "./createNativeNavigation";
@@ -31,6 +33,7 @@ export interface LauncherRuntime {
   continueWatching: ContinueWatchingService;
   deviceInfo?: DeviceInfoSource;
   hideToast(): void;
+  homeControl?: HomeControlPlatform;
   homeScreen?: HomeBridge;
   homewatch: HomeWatcherService & Partial<NativeNavigationCommands>;
   inputs: InputsService;
@@ -39,7 +42,7 @@ export interface LauncherRuntime {
   platforms?: PlatformOverrides;
   settings: SettingsService;
   settingsUi?: SettingsBridge;
-  tizen?: (AppsTizen & HomeWatcherTizen & InputsTizen & StremioTizen & NativeNavigationTizen) | null;
+  tizen?: (AppsTizen & HomeControlTizen & HomeWatcherTizen & InputsTizen & StremioTizen & NativeNavigationTizen) | null;
   toast(message: string): void;
   translate: Translate;
   weather: WeatherService;

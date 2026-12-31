@@ -130,6 +130,19 @@ aerotizen --tv TV_IP home restore --yes
 Disconnect TV or One Connect power for 60 seconds. Reconnect it and check that
 Home opens Samsung Home. Keep the backup on the PC after uninstall.
 
+### Reset Home button in Settings
+
+The background service only accepts Home changes from the aerotizen helper. If
+its saved Home mode can't be read, the watcher stays off and Home no longer
+returns to aerotizen. **Settings → About → Reset Home button** then turns the
+watcher back on. Press it twice to confirm.
+
+While Native Home or an unfinished setup is active, Settings shows
+`aerotizen home restore` instead of the button. Restore needs the service's
+record of that setup to undo the startup settings, so a reset never removes it.
+The service reads the saved mode again before a reset. If it finds such a record,
+Settings shows the command; if the read still fails, nothing changes.
+
 ### Recovery and backup transfer
 
 The CLI checks the TV's native application registry, including both launcher and

@@ -14,6 +14,7 @@ import { mountBackgrounds } from "./backgrounds/mountBackgrounds";
 import type { AppsService } from "./contracts/apps";
 import type { BluetoothService } from "./contracts/bluetooth";
 import type { ContinueWatchingService } from "./contracts/continueWatching";
+import type { HomeControlPlatform } from "./contracts/homeControl";
 import type { HomeWatcherService } from "./contracts/homeWatcher";
 import type { InputsService } from "./contracts/inputs";
 import type { ClockService } from "./contracts/launcher";
@@ -31,6 +32,7 @@ import { createClockPlatform } from "./platform/tizen/createClockPlatform";
 import { createConnectionTestPlatform } from "./platform/tizen/createConnectionTestPlatform";
 import { createContinueWatchingPlatform } from "./platform/tizen/createContinueWatchingPlatform";
 import { createDeviceInfoPlatform } from "./platform/tizen/createDeviceInfoPlatform";
+import { createHomeControlPlatform } from "./platform/tizen/createHomeControlPlatform";
 import { createHomeWatcherPlatform } from "./platform/tizen/createHomeWatcherPlatform";
 import { createInputsPlatform } from "./platform/tizen/createInputsPlatform";
 import { createLauncherInstallPlatform } from "./platform/tizen/createLauncherInstallPlatform";
@@ -171,6 +173,11 @@ const inputs =
     toast: (message) => runtime.toast(message),
   });
 runtime.inputs = inputs;
+runtime.homeControl?.dispose();
+runtime.homeControl = createPlatform<HomeControlPlatform | undefined>(
+  () => createHomeControlPlatform(window),
+  runtime.platforms?.homeControl,
+);
 const network =
   hotData?.network ||
   createNetworkService({
