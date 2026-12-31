@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "Oppdatering fra TV-en krever Tizen {{required}} eller nyere. Denne TV-en har Tizen {{version}}.",
   "settings.about.cannotInstall": "Denne TV-en kan ikke installere oppdateringer på egen hånd.",
   "settings.about.needsComputer": "Oppdateringen inneholder endringer som TV-en ikke kan installere selv. Oppdater fra datamaskinen.",
+  "settings.about.needsPermissions": "Denne oppdateringen krever nye tillatelser som TV-en ikke kan legge til selv.",
+  "settings.about.needsService": "Denne oppdateringen endrer bakgrunnstjenesten til {{appName}}, og TV-en kan ikke erstatte den selv.",
   "update.finished": "Oppdateringen er fullført",
   "update.previousVersion": "Forrige versjon",
   "update.newVersion": "Ny versjon",
