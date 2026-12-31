@@ -1,5 +1,5 @@
 import type { LauncherInstallPlatform } from "../../contracts/launcherInstall";
-import type { LauncherInstaller } from "../../contracts/updates";
+import type { LauncherComputerPart, LauncherInstaller } from "../../contracts/updates";
 import { isNewerVersion, isVersion } from "../../shared/versions";
 
 import { readPackage } from "./readPackage";
@@ -8,6 +8,7 @@ const RELEASES = "https://github.com/helalaou/aerotizen/releases/download/launch
 const MANIFEST = "launcher-release.json";
 const SIGNATURE = MANIFEST + ".sig";
 const MANIFEST_SCHEMA = 1;
+const COMPUTER_PARTS: readonly LauncherComputerPart[] = ["permissions", "service"];
 const START_PAGE = "index.html";
 const SHA256 = /^[0-9a-f]{64}$/;
 
@@ -16,7 +17,7 @@ const toHex = (buffer: ArrayBuffer) =>
 
 const readManifest = (data: ArrayBuffer, version: string) => {
   const manifest = JSON.parse(new TextDecoder().decode(data)) as Record<string, unknown>;
-  const { min_installed_version: minInstalledVersion, sha256 } = manifest;
+  const { min_installed: minInstalled, min_installed_version: minInstalledVersion, sha256 } = manifest;
   if (
     manifest.schema_version !== MANIFEST_SCHEMA ||
     manifest.version !== version ||
@@ -25,7 +26,8 @@ const readManifest = (data: ArrayBuffer, version: string) => {
   ) {
     throw new Error("The release manifest is invalid");
   }
-  return { minInstalledVersion, sha256 };
+  const partVersions = (minInstalled ?? {}) as Partial<Record<LauncherComputerPart, unknown>>;
+  return { minInstalledVersion, partVersions, sha256 };
 };
 
 export const createLauncherInstaller = (
@@ -63,9 +65,11 @@ export const createLauncherInstaller = (
         throw new Error("The release manifest has the wrong signature");
       }
       const manifest = readManifest(manifestData, version);
+      const isMissing = (required: unknown) => isVersion(required) && isNewerVersion(required, installedVersion);
+      const changes = COMPUTER_PARTS.filter((part) => isMissing(manifest.partVersions[part]));
       // A release without this field was not made for updating from the TV.
-      if (!isVersion(manifest.minInstalledVersion) || isNewerVersion(manifest.minInstalledVersion, installedVersion)) {
-        return "needsComputer";
+      if (changes.length || !isVersion(manifest.minInstalledVersion) || isMissing(manifest.minInstalledVersion)) {
+        return { status: "needsComputer", changes };
       }
       const data = await platform.download(release + "aerotizen-launcher-" + version + ".wgt");
       if (toHex(await platform.digest(data)) !== manifest.sha256) {
@@ -88,7 +92,7 @@ export const createLauncherInstaller = (
         updatedFrom: runningVersion,
       });
       platform.openPage(installedPage);
-      return "restarting";
+      return { status: "restarting" };
     },
   };
 };

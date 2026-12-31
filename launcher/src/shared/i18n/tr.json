@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "TV'den güncellemek için Tizen {{required}} veya üstü gerekir. Bu TV'de Tizen {{version}} var.",
   "settings.about.cannotInstall": "Bu TV güncellemeleri kendi başına yükleyemez.",
   "settings.about.needsComputer": "Bu güncelleme, TV'nin kendi başına yükleyemeyeceği değişiklikler içeriyor. Lütfen bilgisayarınızdan güncelleyin.",
+  "settings.about.needsPermissions": "Bu güncelleme, TV’nin kendi başına ekleyemediği yeni izinler gerektiriyor.",
+  "settings.about.needsService": "Bu güncelleme, TV’nin kendi başına değiştiremediği {{appName}} arka plan hizmetini değiştiriyor.",
   "update.finished": "Güncelleme tamamlandı",
   "update.previousVersion": "Önceki sürüm",
   "update.newVersion": "Yeni sürüm",

@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "برای به‌روزرسانی از روی تلویزیون، Tizen {{required}} یا جدیدتر لازم است. این تلویزیون Tizen {{version}} دارد.",
   "settings.about.cannotInstall": "این تلویزیون نمی‌تواند خودش به‌روزرسانی‌ها را نصب کند.",
   "settings.about.needsComputer": "این به‌روزرسانی تغییراتی دارد که تلویزیون نمی‌تواند خودش نصب کند. لطفاً از طریق کامپیوتر به‌روزرسانی کنید.",
+  "settings.about.needsPermissions": "این به‌روزرسانی به مجوزهای جدیدی نیاز دارد که تلویزیون نمی‌تواند خودش اضافه کند.",
+  "settings.about.needsService": "این به‌روزرسانی سرویس پس‌زمینهٔ {{appName}} را تغییر می‌دهد که تلویزیون نمی‌تواند خودش جایگزین کند.",
   "update.finished": "به‌روزرسانی انجام شد",
   "update.previousVersion": "نسخه قبلی",
   "update.newVersion": "نسخه جدید",

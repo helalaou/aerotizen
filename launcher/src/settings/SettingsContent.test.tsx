@@ -84,6 +84,7 @@ const openSettings = () => {
   const updates: LauncherUpdateNotice = {
     ...createStore({
       check: "idle",
+      computerChanges: [],
       install: "unsupported",
       installedVersion: "1.0.0",
       latestVersion: null,

@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "Para atualizar pela TV, é preciso ter o Tizen {{required}} ou mais recente. Esta TV tem o Tizen {{version}}.",
   "settings.about.cannotInstall": "Esta TV não consegue instalar atualizações sozinha.",
   "settings.about.needsComputer": "Esta atualização inclui mudanças que a TV não consegue instalar sozinha. Atualize pelo computador.",
+  "settings.about.needsPermissions": "Esta atualização precisa de novas permissões que a TV não consegue adicionar sozinha.",
+  "settings.about.needsService": "Esta atualização muda o serviço em segundo plano do {{appName}}, que a TV não consegue substituir sozinha.",
   "update.finished": "Atualização concluída",
   "update.previousVersion": "Versão anterior",
   "update.newVersion": "Nova versão",

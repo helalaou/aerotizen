@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "يتطلب التحديث من التلفزيون إصدار Tizen {{required}} أو أحدث. إصدار Tizen على هذا التلفزيون هو {{version}}.",
   "settings.about.cannotInstall": "لا يستطيع هذا التلفزيون تثبيت التحديثات بنفسه.",
   "settings.about.needsComputer": "يتضمن هذا التحديث تغييرات لا يستطيع التلفزيون تثبيتها بنفسه. يُرجى التحديث من الكمبيوتر.",
+  "settings.about.needsPermissions": "يحتاج هذا التحديث إلى أذونات جديدة لا يستطيع التلفزيون إضافتها بنفسه.",
+  "settings.about.needsService": "يغيّر هذا التحديث خدمة {{appName}} التي تعمل في الخلفية، ولا يستطيع التلفزيون استبدالها بنفسه.",
   "update.finished": "اكتمل التحديث",
   "update.previousVersion": "الإصدار السابق",
   "update.newVersion": "الإصدار الجديد",

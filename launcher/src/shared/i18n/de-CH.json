@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "Zum Aktualisieren direkt am TV ist Tizen {{required}} oder neuer nötig. Dieser TV hat Tizen {{version}}.",
   "settings.about.cannotInstall": "Dieser TV kann Updates nicht selbst installieren.",
   "settings.about.needsComputer": "Dieses Update enthält Änderungen, die dein TV nicht selbst installieren kann. Bitte aktualisiere vom Computer aus.",
+  "settings.about.needsPermissions": "Dieses Update braucht neue Berechtigungen, die dein TV nicht selbst hinzufügen kann.",
+  "settings.about.needsService": "Dieses Update ändert den Hintergrunddienst von {{appName}}, den dein TV nicht selbst ersetzen kann.",
   "update.finished": "Update abgeschlossen",
   "update.previousVersion": "Vorherige Version",
   "update.newVersion": "Neue Version",

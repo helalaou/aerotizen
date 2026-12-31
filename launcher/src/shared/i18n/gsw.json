@@ -58,6 +58,8 @@
   "settings.about.needsNewerTizen": "Zom direkt am Fernseh z’update bruchts Tizen {{required}} oder neuer. De Fernseh het Tizen {{version}}.",
   "settings.about.cannotInstall": "De Fernseh cha Updates ned sälber installiere.",
   "settings.about.needsComputer": "I dem Update hets Änderige, wo de Fernseh ned sälber cha installiere. Bitte mach s Update vom Computer us.",
+  "settings.about.needsPermissions": "Das Update brucht neui Berächtigunge, wo de Fernseh ned sälber cha hinzuefüege.",
+  "settings.about.needsService": "Das Update änderet de Hintergrunddienst vo {{appName}}, wo de Fernseh ned sälber cha ersetze.",
   "update.finished": "Update esch fertig",
   "update.previousVersion": "Vorherigi Version",
   "update.newVersion": "Neui Version",
