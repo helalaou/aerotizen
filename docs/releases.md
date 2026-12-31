@@ -241,8 +241,10 @@ Nothing has to be set by hand. `min_installed` in `launcher-release.json` has th
 installed version that already has each part:
 
 - `permissions`: the privileges in `config.xml`. Removing one doesn't need a computer.
+  `permissions` next to `min_installed` has the version for each privilege.
 - `service`: the Watcher's entry in `config.xml` and every file in `service/`.
-- `app`: everything else in `config.xml` except the version, and `icon.png`.
+- `app`: everything else in `config.xml` except the version, `icon.png`, and
+  `js/launcher-handover.js`, which the installed package runs to open an update.
 
 An unchanged part keeps its version from the previous release, so a TV that skips releases
 is still stopped by a change in one of them. `min_installed_version` is the newest of the

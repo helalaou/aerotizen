@@ -38,6 +38,10 @@ def write_checksums(path, assets):
     path.write_text("".join(f"{checksum(asset)}  {asset.name}\n" for asset in assets), encoding="utf-8")
 
 
+# The installed package runs this file to open an updated launcher.
+STARTUP_SCRIPT = "js/launcher-handover.js"
+
+
 def version_key(value):
     return tuple(int(part) for part in check_version(value).split("."))
 
@@ -60,18 +64,24 @@ def installed_parts(read, names):
     return {
         "permissions": permissions,
         "service": (services, service_files),
-        "app": (sorted(config.attrib.items()), sorted(settings), read("icon.png")),
+        "app": (
+            sorted(config.attrib.items()),
+            sorted(settings),
+            read("icon.png"),
+            # Releases before 4.0.0 don't have it.
+            read(STARTUP_SCRIPT) if STARTUP_SCRIPT in names else None,
+        ),
     }
 
 
 def minimum_installed_versions(version, parts, previous):
-    """Return the oldest computer-installed version that already has each of these parts.
+    """Return the oldest computer-installed version that already has each part, and each permission.
 
     Only the previous release is compared: its own minimums already cover everything before it.
     """
     if previous is None:
         # Nothing to compare with, so assume that everything changed.
-        return dict.fromkeys(parts, version)
+        return dict.fromkeys(parts, version), dict.fromkeys(sorted(parts["permissions"]), version)
     manifest = json.loads((previous / "launcher-release.json").read_text(encoding="utf-8"))
     previous_version = check_version(manifest["version"])
     if version_key(previous_version) >= version_key(version):
@@ -83,16 +93,19 @@ def minimum_installed_versions(version, parts, previous):
         before = installed_parts(archive.read, archive.namelist())
     # Releases before 4.0.0 have no minimums. Those TVs can't update themselves anyway.
     known = manifest.get("min_installed", {})
-    unchanged = {
-        # A TV that keeps a permission the launcher no longer uses is not missing anything.
-        "permissions": parts["permissions"] <= before["permissions"],
-        "service": parts["service"] == before["service"],
-        "app": parts["app"] == before["app"],
+    known_permissions = manifest.get("permissions", {})
+    # Each permission keeps its own version, so one that was removed again no longer counts.
+    permissions = {
+        name: check_version(known_permissions.get(name, previous_version))
+        if name in before["permissions"]
+        else version
+        for name in sorted(parts["permissions"])
     }
-    return {
-        part: check_version(known.get(part, previous_version)) if same else version
-        for part, same in unchanged.items()
-    }
+    minimums = {"permissions": max(permissions.values(), key=version_key, default="0.0.0")}
+    for part in ("service", "app"):
+        same = parts[part] == before[part]
+        minimums[part] = check_version(known.get(part, previous_version)) if same else version
+    return minimums, permissions
 
 
 def build_launcher(root, output, tag=None, previous=None):
@@ -153,6 +166,7 @@ def build_launcher(root, output, tag=None, previous=None):
         files.extend(weather / name for name in ("CREDITS.md", "MANIFEST.json"))
     for name in (
         "js/launcher-ui.js",
+        STARTUP_SCRIPT,
         "service/index.js",
         "service/artmode.js",
         "service/home-mode.js",
@@ -173,7 +187,7 @@ def build_launcher(root, output, tag=None, previous=None):
 
     names = [path.relative_to(launcher).as_posix() for path in files]
     parts = installed_parts(lambda name: (launcher / name).read_bytes(), names)
-    minimum_installed = minimum_installed_versions(version, parts, previous)
+    minimum_installed, permissions = minimum_installed_versions(version, parts, previous)
     output.mkdir(parents=True, exist_ok=True)
     package = output / f"aerotizen-launcher-{version}.wgt"
     with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
@@ -191,6 +205,7 @@ def build_launcher(root, output, tag=None, previous=None):
         "min_cli_version": minimum,
         "min_installed_version": max(minimum_installed.values(), key=version_key),
         "min_installed": minimum_installed,
+        "permissions": permissions,
         "app_id": application.get("id"),
         "package_id": application.get("package"),
         "asset": package.name,

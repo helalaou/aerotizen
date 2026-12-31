@@ -65,6 +65,7 @@ def launcher(tmp_path):
     )
     (runtime / "js/launcher-ui.css").write_text(".home { display: grid; }")
     (runtime / "js/launcher-ui.js").write_text("compiled Home and Settings")
+    (runtime / "js/launcher-handover.js").write_text("open the updated launcher")
     (runtime / "licenses").mkdir()
     (runtime / "licenses/i18next.txt").write_text("MIT License")
     (runtime / "licenses/preact.txt").write_text("MIT License")
@@ -86,6 +87,7 @@ def test_launcher_is_unsigned_deterministic_and_has_verified_manifest(launcher, 
             "css/style.css",
             "icon.png",
             "index.html",
+            "js/launcher-handover.js",
             "js/launcher-ui.css",
             "js/launcher-ui.js",
             "js/main.js",
@@ -106,6 +108,7 @@ def test_launcher_is_unsigned_deterministic_and_has_verified_manifest(launcher, 
         "min_cli_version": "2.2.0",
         "min_installed_version": "2.3.0",
         "min_installed": {"permissions": "2.3.0", "service": "2.3.0", "app": "2.3.0"},
+        "permissions": {},
         "app_id": "DclHome001.Home",
         "package_id": "DclHome001",
         "asset": "aerotizen-launcher-2.3.0.wgt",
@@ -169,13 +172,13 @@ def release_minimums(launcher, output, version, previous):
 def test_each_release_asks_for_a_computer_only_after_a_change_the_tv_cannot_install(launcher, tmp_path):
     runtime = launcher / "dist/launcher"
     internet, bluetooth = privilege("internet"), privilege("bluetooth")
-    folders = [tmp_path / str(number) for number in range(9)]
+    folders = [tmp_path / str(number) for number in range(10)]
     set_config(launcher, "3.9.0", internet)
     build.build_launcher(launcher, folders[0])
     # Releases before 4.0.0 have no minimums.
     manifest_path = folders[0] / "launcher-release.json"
     manifest = json.loads(manifest_path.read_text())
-    del manifest["min_installed"]
+    del manifest["min_installed"], manifest["permissions"]
     manifest_path.write_text(json.dumps(manifest))
 
     def release(number, version):
@@ -201,16 +204,43 @@ def test_each_release_asks_for_a_computer_only_after_a_change_the_tv_cannot_inst
     set_config(launcher, "4.10.0", internet + bluetooth)
     assert release(5, "4.10.0") == ("4.1.0", "4.10.0", "3.9.0")
 
-    # The TV keeps a removed permission, which does no harm.
+    # A TV on 4.0.0 never had the permission that is removed here, and no longer needs it.
     set_config(launcher, "4.10.1", internet)
-    assert release(6, "4.10.1") == ("4.1.0", "4.10.0", "3.9.0")
+    assert release(6, "4.10.1") == ("3.9.0", "4.10.0", "3.9.0")
 
     service = '<tizen:service id="DclHome001.Watcher" on-boot="true"/>'
     set_config(launcher, "4.11.0", internet + service)
-    assert release(7, "4.11.0") == ("4.1.0", "4.11.0", "3.9.0")
+    assert release(7, "4.11.0") == ("3.9.0", "4.11.0", "3.9.0")
 
     set_config(launcher, "4.12.0", internet + service + '<tizen:metadata key="prelaunch" value="true"/>')
-    assert release(8, "4.12.0") == ("4.1.0", "4.11.0", "4.12.0")
+    assert release(8, "4.12.0") == ("3.9.0", "4.11.0", "4.12.0")
+
+    # A permission that comes back counts from then on: 4.10.1 to 4.12.0 don't have it.
+    set_config(launcher, "4.13.0", internet + bluetooth + service)
+    assert release(9, "4.13.0") == ("4.13.0", "4.11.0", "4.13.0")
+
+
+def test_a_change_to_the_startup_script_needs_a_computer(launcher, tmp_path):
+    script = launcher / "dist/launcher/js/launcher-handover.js"
+    current = script.read_text()
+    script.unlink()
+    with pytest.raises(ValueError, match="missing required runtime file js/launcher-handover"):
+        build.build_launcher(launcher, tmp_path / "missing")
+
+    # The installed package runs this file, also when the update brings a newer one.
+    script.write_text(current)
+    build.build_launcher(launcher, tmp_path / "2.3.0")
+    previous = tmp_path / "2.3.0"
+    for version, content, minimum in (
+        ("4.0.0", current, "2.3.0"),
+        ("4.1.0", "open the updated launcher in another way", "4.1.0"),
+        ("4.2.0", "open the updated launcher in another way", "4.1.0"),
+    ):
+        script.write_text(content)
+        set_config(launcher, version)
+        output = tmp_path / version
+        assert release_minimums(launcher, output, version, previous) == ("0.0.0", "2.3.0", minimum)
+        previous = output
 
 
 def test_a_launcher_release_is_not_built_without_a_valid_previous_release(launcher, tmp_path):
