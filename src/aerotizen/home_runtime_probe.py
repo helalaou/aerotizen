@@ -19,11 +19,28 @@ LIBRARIES = (
     "libcapi-appfw-app-manager.so.0",
     "libapp-context-manager-common.so",
 )
-GETTERS = (
+STRING_KEYS = (
     *(key for key, kind in home.SETTINGS.items() if kind == "string"),
+    "db/appfw/booting_appid",
+)
+APP_GETTERS = (*STRING_KEYS, "main_operation", "control_string", "control_operation")
+APP_VALUES = {
+    releases.APP_ID,
+    "com.samsung.tv.csfs",
+    "com.samsung.tv.coba.home",
+    "org.tizen.tv-viewer",
+    "empty",
+    "other",
+}
+GETTERS = (
+    *APP_GETTERS,
     "auto_start",
-    "main_operation",
     "launcher_registration",
+    "samsung_home_registration",
+    "coba_home_registration",
+    "viewer_registration",
+    *("integer." + key for key in STRING_KEYS),
+    "control_integer",
 )
 CAPABILITIES = ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb")
 CHECKS = (*("library." + name for name in LIBRARIES), *("getter." + name for name in GETTERS))
@@ -63,6 +80,24 @@ def load_helper():
         raise DeviceSessionError(
             "The .NET 3.0 diagnostic payload is missing or invalid. Reinstall this build."
         ) from error
+
+
+def _parse_check(key, field):
+    status, native_code, *details = field.split(",")
+    if status not in STATUSES or (native_code != "-" and not re.fullmatch(r"-?\d{1,10}", native_code)):
+        raise ValueError("Invalid getter result")
+    check = {"status": status, "code": None if native_code == "-" else int(native_code)}
+    if details:
+        if len(details) != 1 or status != "ok" or native_code != "0":
+            raise ValueError("Invalid getter detail")
+        detail = details[0]
+        if key == "getter.auto_start" and detail in {"0", "1", "other"}:
+            check["value"] = int(detail) if detail != "other" else detail
+        elif key.removeprefix("getter.") in APP_GETTERS and detail in APP_VALUES:
+            check["value"] = detail
+        else:
+            raise ValueError("Unknown getter detail")
+    return check
 
 
 def parse_output(result, capabilities, launcher, *, app_context=False):
@@ -158,17 +193,7 @@ def parse_output(result, capabilities, launcher, *, app_context=False):
             or (source == "file" and not {"argument_count", "managed_exit_code"} <= fields.keys())
         ):
             raise ValueError("Inconsistent managed completion")
-        checks = {}
-        for key in CHECKS:
-            if key not in fields:
-                checks[key] = None
-                continue
-            status, native_code = fields[key].split(",")
-            if status not in STATUSES or (
-                native_code != "-" and not re.fullmatch(r"-?\d{1,10}", native_code)
-            ):
-                raise ValueError("Invalid getter result")
-            checks[key] = {"status": status, "code": None if native_code == "-" else int(native_code)}
+        checks = {key: _parse_check(key, fields[key]) if key in fields else None for key in CHECKS}
 
         def number(key, allowed_values=None):
             value = fields.get(key, "")
@@ -189,7 +214,7 @@ def parse_output(result, capabilities, launcher, *, app_context=False):
         elif code == 0 and complete:
             state = "completed"
         return {
-            "schema_version": 2,
+            "schema_version": 3,
             "probe": "home-dotnet30-execution",
             "cli_version": __version__,
             "collected_at": datetime.now(timezone.utc).isoformat(),

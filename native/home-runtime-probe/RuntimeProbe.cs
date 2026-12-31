@@ -1,4 +1,4 @@
-// Diagnostic only: no setters, app launches, database access or settings values.
+// Diagnostic only: no setters, app launches, database access or arbitrary app IDs.
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -13,9 +13,17 @@ internal static class RuntimeProbe
         "libvconf.so.0", "libcapi-appfw-app-operation-tv.so.0",
         "libcapi-appfw-app-manager.so.0", "libapp-context-manager-common.so"
     };
+    private const string LauncherId = "DclHome001.Home";
+    private const string SamsungHomeId = "com.samsung.tv.csfs";
+    private const string CobaHomeId = "com.samsung.tv.coba.home";
+    private const string ViewerId = "org.tizen.tv-viewer";
+    private const string AutoStartKey = "db/menu/smart_hub/ontvsetting/auto_start";
+    private const string MainOperation = "http://tizen.org/appcontrol/operation/main";
+    private const string ControlOperation = "http://tizen.org/appcontrol/operation/aerotizen_probe_unassigned";
+    private const string ControlKey = "db/appfw/aerotizen_probe_unassigned";
     private static readonly string[] Keys = {
         "db/appfw/home_appid", "db/appfw/startup_appid",
-        "db/appfw/booting_appid_backup", "db/first_screen/type"
+        "db/appfw/booting_appid_backup", "db/first_screen/type", "db/appfw/booting_appid"
     };
     [DllImport("libc.so.6")] private static extern uint getuid();
     [DllImport("libc.so.6")] private static extern uint getgid();
@@ -68,6 +76,20 @@ internal static class RuntimeProbe
         catch (Exception) { Emit(key, "error,-"); }
     }
 
+    // Classify before writing either channel. Never export arbitrary setting contents.
+    private static string AppValue(IntPtr pointer)
+    {
+        switch (Marshal.PtrToStringUTF8(pointer))
+        {
+            case LauncherId: return LauncherId;
+            case SamsungHomeId: return SamsungHomeId;
+            case CobaHomeId: return CobaHomeId;
+            case ViewerId: return ViewerId;
+            case "": return "empty";
+            default: return "other";
+        }
+    }
+
     private static string ReadString(string key, bool operation = false)
     {
         IntPtr value = IntPtr.Zero;
@@ -78,25 +100,26 @@ internal static class RuntimeProbe
             else value = vconf_get_str(key);
             if (code != 0) return "unavailable," + code;
             if (value == IntPtr.Zero) return "unavailable," + (operation ? 0 : Marshal.GetLastWin32Error());
-            // Do not decode, print or save the setting value.
-            return "ok,0";
+            return "ok,0," + AppValue(value);
         }
         finally { if (value != IntPtr.Zero) free(value); }
     }
 
-    private static string ReadInteger()
+    private static string ReadInteger(string key)
     {
         int value;
-        int code = vconf_get_int("db/menu/smart_hub/ontvsetting/auto_start", out value);
-        return (code == 0 ? "ok," : "unavailable,") + code;
+        int code = vconf_get_int(key, out value);
+        if (code != 0) return "unavailable," + code;
+        if (key != AutoStartKey) return "ok,0";
+        return "ok,0," + (value == 0 ? "0" : value == 1 ? "1" : "other");
     }
 
-    private static string ReadInstallation()
+    private static string ReadInstallation(string appId)
     {
         IntPtr info = IntPtr.Zero;
         try
         {
-            int code = app_manager_get_app_info("DclHome001.Home", out info);
+            int code = app_manager_get_app_info(appId, out info);
             if (code == 0 && info != IntPtr.Zero) return "ok,0";
             // TizenFX NoSuchApp: a successful lookup of an absent app is useful evidence.
             if (code == (-0x01110000 | 0x01) && info == IntPtr.Zero) return "absent," + code;
@@ -201,9 +224,18 @@ internal static class RuntimeProbe
             });
         foreach (string key in Keys)
             Check("getter." + key, () => allowed ? ReadString(key) : "skipped,-");
-        Check("getter.auto_start", () => allowed ? ReadInteger() : "skipped,-");
-        Check("getter.main_operation", () => allowed ? ReadString("http://tizen.org/appcontrol/operation/main", true) : "skipped,-");
-        Check("getter.launcher_registration", () => allowed ? ReadInstallation() : "skipped,-");
+        Check("getter.auto_start", () => allowed ? ReadInteger(AutoStartKey) : "skipped,-");
+        Check("getter.main_operation", () => allowed ? ReadString(MainOperation, true) : "skipped,-");
+        Check("getter.launcher_registration", () => allowed ? ReadInstallation(LauncherId) : "skipped,-");
+        Check("getter.samsung_home_registration", () => allowed ? ReadInstallation(SamsungHomeId) : "skipped,-");
+        Check("getter.coba_home_registration", () => allowed ? ReadInstallation(CobaHomeId) : "skipped,-");
+        Check("getter.viewer_registration", () => allowed ? ReadInstallation(ViewerId) : "skipped,-");
+        // Compare the same APIs with names expected to be unassigned on this firmware.
+        Check("getter.control_string", () => allowed ? ReadString(ControlKey) : "skipped,-");
+        Check("getter.control_operation", () => allowed ? ReadString(ControlOperation, true) : "skipped,-");
+        foreach (string key in Keys)
+            Check("getter.integer." + key, () => allowed ? ReadInteger(key) : "skipped,-");
+        Check("getter.control_integer", () => allowed ? ReadInteger(ControlKey) : "skipped,-");
         Stage("complete");
         return 0;
     }

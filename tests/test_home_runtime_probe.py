@@ -105,6 +105,55 @@ def test_runtime_and_identity_output_cannot_export_private_data():
     assert report["launcher"]["errors"] == ["assembly_load_failed"]
 
 
+@pytest.mark.parametrize("auto_start", [0, 1, "other"])
+def test_tu7179_file_reports_values_and_comparisons_without_inferring_support(auto_start):
+    output = file_output(
+        **{
+            "getter.db/appfw/home_appid": "unavailable,2",
+            "getter.db/appfw/startup_appid": "unavailable,2",
+            "getter.db/appfw/booting_appid_backup": "ok,0,org.tizen.tv-viewer",
+            "getter.db/appfw/booting_appid": "ok,0,empty",
+            "getter.db/first_screen/type": "ok,0,com.samsung.tv.coba.home",
+            "getter.auto_start": f"ok,0,{auto_start}",
+            "getter.main_operation": "unavailable,-2",
+            "getter.control_operation": "unavailable,-2",
+            "getter.control_string": "unavailable,2",
+            "getter.integer.db/appfw/home_appid": "unavailable,-1",
+            "getter.control_integer": "unavailable,-1",
+            "getter.coba_home_registration": "absent,-1",
+        }
+    )
+    report = parse(result(managed_output() + output))
+    assert report["schema_version"] == 3
+    assert report["native_home_supported"] is None
+    getters = report["getters"]
+    assert getters["db/appfw/home_appid"] == getters["control_string"] == {"status": "unavailable", "code": 2}
+    assert getters["main_operation"] == getters["control_operation"] == {"status": "unavailable", "code": -2}
+    assert getters["integer.db/appfw/home_appid"] == getters["control_integer"]
+    assert getters["db/appfw/booting_appid_backup"]["value"] == "org.tizen.tv-viewer"
+    assert getters["db/appfw/booting_appid"]["value"] == "empty"
+    assert getters["db/first_screen/type"]["value"] == "com.samsung.tv.coba.home"
+    assert getters["auto_start"]["value"] == auto_start
+    assert getters["coba_home_registration"]["status"] == "absent"
+
+
+@pytest.mark.parametrize(
+    ("field", "detail"),
+    [
+        ("getter.main_operation", "ok,0,private.app"),
+        ("getter.auto_start", "ok,0,42"),
+        ("getter.control_integer", "ok,0,1"),
+        ("getter.viewer_registration", "ok,0,other"),
+        ("getter.main_operation", "unavailable,-2,empty"),
+        ("getter.main_operation", "ok,0,other,private"),
+        ("library.libvconf.so.0", "ok,0,empty"),
+    ],
+)
+def test_reject_unexpected_details(field, detail):
+    with pytest.raises(DeviceSessionError, match="invalid report"):
+        parse(result(managed_output() + file_output(**{field: detail})))
+
+
 def test_file_results_complete_without_console_and_do_not_duplicate_console_fields():
     for console in ("", managed_output().split("\n", 1)[1]):
         report = parse(result("AEROTIZEN_RUNTIME_LAUNCHER=available\n" + console + file_output()))

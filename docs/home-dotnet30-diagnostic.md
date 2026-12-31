@@ -16,28 +16,45 @@ The existing `home probe`, `status`, `backup`, `apply` and `restore` routes are
 unchanged. On the reported TU8079 / Tizen 5.5, both standalone launchers exited 0
 without console startup evidence. The file-marker version also observed no
 startup marker with `dotnet-launcher-inhouse`. The app-context mode below has not
-yet been tested on that TV. On dosolly's GU65TU7179UXZG, the standard
-`dotnet-launcher --app-context` test wrote the startup marker, but no console
-results or completion marker were received. This confirms managed startup;
-it does not distinguish a later failure from lost console output.
+yet been tested on that TV. On dosolly's GU65TU7179UXZG, the
+[file report](https://github.com/helalaou/aerotizen/pull/320#issuecomment-7392911907)
+confirmed completion with the standard launcher and `--app-context` on firmware
+T-KTSU2DEUC-2743.0. All four libraries loaded. The Home and startup strings
+returned code 2 and the main operation returned -2. Home from YouTube opened
+Samsung Home. HDMI was unavailable.
 
-The next test is limited to that TU7179 and the same standard launcher with
-`--app-context`. The updated probe also saves its results and progress to a
-private temporary file, independent of console output. Native Home support
-remains unverified.
+For this TU7179 follow-up, use only the [app-context command](#test-the-installed-aerotizen-app-context)
+below. Leave the TV settings unchanged. One run collects all comparisons.
 
 The SDK transport starts as UID 901. The diagnostic reports its actual UID/GID,
 runtime description, process bitness, Linux capability masks, `NoNewPrivs`, and
 a limited security-label category. Missing metadata is `null`. The `User` category
 does not include any package-specific label suffix. It loads the four fixed
 Home-related libraries and calls only the fixed getters used to read Home
-settings, main-operation ownership and AeroTizen's app registration. It releases
+settings, main-operation ownership and fixed app registrations. It releases
 returned native memory. Native checks are skipped outside a 32-bit Tizen process
 or if the managed process unexpectedly runs as root.
 
-Reports contain getter status and numeric return/errno codes, **not setting
-values**. A successful app lookup or an explicit “no such app” result distinguishes
-access from missing registration. Other unavailable values do not imply absence.
+Schema 3 adds the following evidence to `getters`.
+
+- String reads report only `DclHome001.Home`, `com.samsung.tv.csfs`,
+  `com.samsung.tv.coba.home`, `org.tizen.tv-viewer`, `empty` or `other`.
+  The helper filters values before writing to either output. The CLI validates
+  them again. `auto_start` reports 0, 1 or `other`.
+- `db/appfw/booting_appid` is a candidate based on the readable backup key.
+  Its presence and purpose on this firmware are unknown.
+- `integer.*` tests the same keys with the integer getter. Only the return
+  code is recorded. Success can indicate a different representation.
+- `control_string` and `control_integer` use the same synthetic key under
+  `db/appfw`. `control_operation` uses a synthetic operation. These names
+  should be unassigned. Compare like calls only. String failures report
+  errno, while integer and operation failures report API return codes.
+  Matching errors cannot prove absence or rule out access restrictions.
+- Registration checks cover AeroTizen, Samsung Home, Coba Home and TV Viewer.
+  The [TU7103 report](https://github.com/oghuzrustamli/samsung-tizen-home-launcher/blob/main/docs/FINDINGS.md)
+  identifies two Samsung components. Registration alone does not show which
+  one handles Home.
+
 Reports include fixed launcher error categories for recognised messages, such as
 `runtime_load_failed` and `access_denied`. The probe checks console output and,
 if readable, the first 8 KiB of a current Samsung error log for the launcher PID.
@@ -92,8 +109,8 @@ The output's parent folder must already exist. Review the report before sharing.
 - `launcher.app_context_requested` records whether `--app-context` was selected.
   It describes the requested environment, not proof that Samsung accepted it or
   that managed code started. Use the startup and getter results for that evidence.
-- Getter `ok`: the native getter returned successfully. No value is exported.
-- Getter `absent`: the app-manager getter explicitly reported no AeroTizen app.
+- Getter `ok`: the native getter returned successfully.
+- Getter `absent`: the app-manager getter explicitly reported no such app.
 - `missing_library`, `missing_symbol`, `unavailable`, `error` or `skipped`: the
   relevant check did not establish readable state. Its code can be `null`.
 
@@ -125,8 +142,7 @@ establishes compatibility or getter access on the issue #84 device.
 
 CleanFrame's separate [2020 Frame helper instructions](https://github.com/nthnclrk/CleanFrame/blob/main/scripts/native-home/frame-2020/README.md)
 set `APP_ID` to the installed launcher when invoking `dotnet-launcher --standalone`.
-This led to observed managed startup on dosolly's TU7179, but no getter results
-have been received. CleanFrame's firmware and owner-supplied transport differ
+CleanFrame's firmware and owner-supplied transport differ
 from the issue #84 TVs.
 
 After reviewing the previous report, run the same selected launcher with an
@@ -135,7 +151,7 @@ explicit AeroTizen context and a new output path:
 ```sh
 aerotizen --tv TV_IP home diagnose-runtime \
   --launcher dotnet-launcher --app-context \
-  --output home-runtime-tu7179-file-report.json
+  --output home-runtime-tu7179-settings-v3.json
 ```
 
 This mode first checks the installed-app list for `DclHome001.Home`. If it cannot
