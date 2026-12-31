@@ -1,5 +1,64 @@
 # Changelog
 
+## [4.0.0](https://github.com/helalaou/aerotizen/compare/launcher-v3.9.0...launcher-v4.0.0) (2026-12-31)
+
+
+### Features
+
+* **brand:** add the AeroTizen wordmark ([#531](https://github.com/helalaou/aerotizen/issues/531)) ([850c3e6](https://github.com/helalaou/aerotizen/commit/850c3e6d3ed0f129982922432f5c8eb33173cc8d))
+* **demo:** add shareable URL presets ([#544](https://github.com/helalaou/aerotizen/issues/544)) ([0e955eb](https://github.com/helalaou/aerotizen/commit/0e955ebbd81b39bd14a81856971ed43bff807749))
+* **demo:** add YouTube samples to Continue Watching ([#545](https://github.com/helalaou/aerotizen/issues/545)) ([79cfc8c](https://github.com/helalaou/aerotizen/commit/79cfc8c727937ec76db8689f4f49d9a71defd609))
+* **demo:** show app icons in the browser demo ([#540](https://github.com/helalaou/aerotizen/issues/540)) ([68e29db](https://github.com/helalaou/aerotizen/commit/68e29db72c1e92c2d8641a1c3ae81f1c6280199c))
+* **launcher:** add European Portuguese translation ([#523](https://github.com/helalaou/aerotizen/issues/523)) ([c2ab973](https://github.com/helalaou/aerotizen/commit/c2ab9737b4df60023989c9b63a38b1815a79fb9a))
+* **launcher:** add Farsi translation ([#568](https://github.com/helalaou/aerotizen/issues/568)) ([7ceabc2](https://github.com/helalaou/aerotizen/commit/7ceabc243e9f5d3345a3f0eb4233999d44269127))
+* **launcher:** add Hindi translation ([#552](https://github.com/helalaou/aerotizen/issues/552)) ([0aed1a9](https://github.com/helalaou/aerotizen/commit/0aed1a98b1739b28502d72dccd9821f0ecb46048))
+* **launcher:** add Korean translation ([#542](https://github.com/helalaou/aerotizen/issues/542)) ([e148134](https://github.com/helalaou/aerotizen/commit/e148134bb86d9c97450af2427709648216e2f28a))
+* **launcher:** add Norwegian Bokmål translations ([#598](https://github.com/helalaou/aerotizen/issues/598)) ([9da705a](https://github.com/helalaou/aerotizen/commit/9da705af8d92bd74e60b5e8970425adcb271774d))
+* **launcher:** add Polish translation ([#580](https://github.com/helalaou/aerotizen/issues/580)) ([835cbf8](https://github.com/helalaou/aerotizen/commit/835cbf8b54f4eb9a78a231cc1085362389a1335e))
+* **launcher:** add Retro theme and Retro Stripes wallpaper ([#485](https://github.com/helalaou/aerotizen/issues/485)) ([aaba0e2](https://github.com/helalaou/aerotizen/commit/aaba0e2a46eecb27bc1d090f1f196e2c51879333))
+* **launcher:** add Simplified Chinese translation ([#548](https://github.com/helalaou/aerotizen/issues/548)) ([88b6b0d](https://github.com/helalaou/aerotizen/commit/88b6b0db83a2b82e508a2ead253e8387fc1c25df))
+* **launcher:** add Spanish for Spain and Latin America ([#521](https://github.com/helalaou/aerotizen/issues/521)) ([7323e05](https://github.com/helalaou/aerotizen/commit/7323e055f12f5d46fb63e869020aef0e72481fe2))
+* **launcher:** add the Diptych layout ([#456](https://github.com/helalaou/aerotizen/issues/456)) ([32e8715](https://github.com/helalaou/aerotizen/commit/32e87154dad36a25b97b9c73ad055a05be92577a))
+* **launcher:** add Turkish translation ([#517](https://github.com/helalaou/aerotizen/issues/517)) ([a0b0367](https://github.com/helalaou/aerotizen/commit/a0b03673ce7b7c80d1381a7c9e291f5a098df9b4))
+* **launcher:** double-tap Back to close Settings ([#546](https://github.com/helalaou/aerotizen/issues/546)) ([12ffe57](https://github.com/helalaou/aerotizen/commit/12ffe57e34d90933d8e2737fe9e3f1af8c99e805))
+* **launcher:** fill portrait Continue Watching cards without a poster ([#526](https://github.com/helalaou/aerotizen/issues/526)) ([9bfbeee](https://github.com/helalaou/aerotizen/commit/9bfbeeecb0a843a2633d872a96f51f824f17720c))
+* **launcher:** give Farsi its own font in every theme ([#572](https://github.com/helalaou/aerotizen/issues/572)) ([6bb7f38](https://github.com/helalaou/aerotizen/commit/6bb7f38f57a3cbf559d7f868c7672b3d7f8ba736))
+* **launcher:** refresh the About page text ([#583](https://github.com/helalaou/aerotizen/issues/583)) ([f34957b](https://github.com/helalaou/aerotizen/commit/f34957ba75d5137121dcfbb0285d5eb6ed29957e))
+* **launcher:** refresh the update complete popup ([#535](https://github.com/helalaou/aerotizen/issues/535)) ([92190df](https://github.com/helalaou/aerotizen/commit/92190dfda2fe45c031875ee7144b80687fe6b862))
+* **launcher:** say why an update needs a computer ([#596](https://github.com/helalaou/aerotizen/issues/596)) ([bc4bde0](https://github.com/helalaou/aerotizen/commit/bc4bde0f59838ae6e36668616a819bdf35529734))
+* **launcher:** say why older TVs can't update themselves ([#539](https://github.com/helalaou/aerotizen/issues/539)) ([bfc3088](https://github.com/helalaou/aerotizen/commit/bfc308810a0a1046bc90f3a5a1d06e373f9d1131))
+* **launcher:** show city names in the launcher's language ([#593](https://github.com/helalaou/aerotizen/issues/593)) ([b205192](https://github.com/helalaou/aerotizen/commit/b2051923efd3b6903ed1f811146093a67313b633))
+* **launcher:** show internet status and speed from the network icon ([#585](https://github.com/helalaou/aerotizen/issues/585)) ([d1d3c88](https://github.com/helalaou/aerotizen/commit/d1d3c88e9dfd4f022a45946980821d10a61cab53))
+* **launcher:** tidy up the About page ([#534](https://github.com/helalaou/aerotizen/issues/534)) ([ffa7d7d](https://github.com/helalaou/aerotizen/commit/ffa7d7db0aae514e3b068ae00d40e04b77c9bdc7))
+* **launcher:** update the launcher from the TV ([#507](https://github.com/helalaou/aerotizen/issues/507)) ([7019678](https://github.com/helalaou/aerotizen/commit/7019678772cbfdc6142d6ca89bf7a4abcbf25bac))
+* use lowercase aerotizen branding and add the Settings wordmark ([#547](https://github.com/helalaou/aerotizen/issues/547)) ([7da86c7](https://github.com/helalaou/aerotizen/commit/7da86c7e61836cdcb89f3078354e5dae4a34e3fc))
+
+
+### Bug Fixes
+
+* **demo:** show Continue Watching icons in Settings ([#543](https://github.com/helalaou/aerotizen/issues/543)) ([4f4334b](https://github.com/helalaou/aerotizen/commit/4f4334bce6eea5ac954e0606c50eeed51f1d0ee2))
+* **launcher:** accept Home mode changes only from the Home helper ([#592](https://github.com/helalaou/aerotizen/issues/592)) ([f873f88](https://github.com/helalaou/aerotizen/commit/f873f882efd51b8dbb3bbc862904b6ee0feff7c9))
+* **launcher:** correct RTL header and HDMI dock spacing ([#522](https://github.com/helalaou/aerotizen/issues/522)) ([f0fb39b](https://github.com/helalaou/aerotizen/commit/f0fb39bfd62f76e39a5946fb05cafa5e7253164b))
+* **launcher:** detect Home overlays on Tizen 5.0 and 5.5 ([#584](https://github.com/helalaou/aerotizen/issues/584)) ([7729f8f](https://github.com/helalaou/aerotizen/commit/7729f8f370a0cd46796798ba9a10a18a0470714a))
+* **launcher:** full font audit, every language now displays properly in every theme ([#569](https://github.com/helalaou/aerotizen/issues/569)) ([dba6131](https://github.com/helalaou/aerotizen/commit/dba6131e16f5b5f0b9a72f283239d199f24d9275))
+* **launcher:** keep a second service instance out of the watch session ([#541](https://github.com/helalaou/aerotizen/issues/541)) ([30f88bc](https://github.com/helalaou/aerotizen/commit/30f88bc1bc9ae1a1ad88c92c1cb70ac715cbb200))
+* **launcher:** keep regional date formats with UK English ([#516](https://github.com/helalaou/aerotizen/issues/516)) ([fa3e99b](https://github.com/helalaou/aerotizen/commit/fa3e99bdb6454c17c76b7f98f1b3b3be7c584d20))
+* **launcher:** keep the current-page dot clear of the Amethyst tab underline ([#553](https://github.com/helalaou/aerotizen/issues/553)) ([c468a64](https://github.com/helalaou/aerotizen/commit/c468a6429d6acbd0c46ac9a33a43ab2bee8afdf5))
+* **launcher:** keep the watcher running on Tizen 10 ([#477](https://github.com/helalaou/aerotizen/issues/477)) ([5d4fe24](https://github.com/helalaou/aerotizen/commit/5d4fe241aad55b326c95762019f785e9692e23ac))
+* **launcher:** make Update now work on supported TVs ([#533](https://github.com/helalaou/aerotizen/issues/533)) ([7c13d32](https://github.com/helalaou/aerotizen/commit/7c13d320b112c5a1a7a557a0f8ee33d08f2b0b3b))
+* **launcher:** prefer the TV menu locale over the browser language list ([#602](https://github.com/helalaou/aerotizen/issues/602)) ([0830139](https://github.com/helalaou/aerotizen/commit/083013963394b0d5f0d3b371fae3b9271dc51d0a))
+* **launcher:** read Spotify's alternate store ID for Continue Watching ([#408](https://github.com/helalaou/aerotizen/issues/408)) ([6b63163](https://github.com/helalaou/aerotizen/commit/6b631631bd4e619f3c4d076e89ef7eeb986b647f))
+* **launcher:** return Home from an app that is left right after it opens ([#558](https://github.com/helalaou/aerotizen/issues/558)) ([1f653f4](https://github.com/helalaou/aerotizen/commit/1f653f429bd2004514527242bcdbe6cc587a450c))
+* **launcher:** return Home from Netflix and YouTube on Tizen 5.5 ([#607](https://github.com/helalaou/aerotizen/issues/607)) ([bd7d7cb](https://github.com/helalaou/aerotizen/commit/bd7d7cb85d4467f3839edcb4ec7da683d40fef6f))
+* **launcher:** stop Continue Watching metadata reads from freezing Home ([#481](https://github.com/helalaou/aerotizen/issues/481)) ([10bab57](https://github.com/helalaou/aerotizen/commit/10bab57dfea148e2eb44a0ce8a1eb60f29c98d8d))
+* **launcher:** understand the Art Mode message a 2025 The Frame sends ([#560](https://github.com/helalaou/aerotizen/issues/560)) ([5e1b95d](https://github.com/helalaou/aerotizen/commit/5e1b95d5e6c8c00b9747822b84c4c90ee666a555))
+
+
+### Performance Improvements
+
+* **launcher:** make Settings respond faster to the remote ([#550](https://github.com/helalaou/aerotizen/issues/550)) ([93b8d42](https://github.com/helalaou/aerotizen/commit/93b8d426ee96f6ab168792bcdec77cafab5612eb))
+* **launcher:** move between rows of apps faster ([#554](https://github.com/helalaou/aerotizen/issues/554)) ([6a7f3ce](https://github.com/helalaou/aerotizen/commit/6a7f3ce525e393beb7c126808703e533fa08465b))
+
 ## [3.9.0](https://github.com/helalaou/aerotizen/compare/launcher-v3.8.0...launcher-v3.9.0) (2026-12-24)
 
 
