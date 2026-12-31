@@ -11,6 +11,7 @@ import { ChoiceOption } from "../../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../../components/ControlGroup/ControlGroup";
 import { SettingsHint } from "../../components/SettingsHint/SettingsHint";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
+import { HomeButtonReset } from "../HomeButtonReset/HomeButtonReset";
 
 import styles from "./AboutSettings.module.css";
 
@@ -69,6 +70,7 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
   }, [active, drawer, state, unread, updates]);
   return (
     <>
+      <HomeButtonReset active={active} />
       <header class={styles.header}>
         <div>
           <Wordmark class={styles.wordmark} />

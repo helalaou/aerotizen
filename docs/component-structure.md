@@ -321,7 +321,9 @@ The background runtime builds from `launcher/src/service/` into ES5 CommonJS in
 and `onExit` exports. `createArtMode` owns the lazy loopback WebSocket transport,
 correlated status queries, bounded buffers and cancellation. `createHomeMode`
 owns routing receipts and transitions; `openHomeStore` keeps atomic rename and
-file/directory fsync before acknowledging a handoff. Node types are confined to
+file/directory fsync before acknowledging a handoff. `createCallerCheck` limits
+Home mode changes to the aerotizen helper. `answerHomeReset` returns Home to the watcher
+only for a request that Settings left in the private folder. Node types are confined to
 the service TypeScript project, and the package keeps its existing entry paths.
 
 The Art Mode, watcher and Home storage cases run against current typed source. After

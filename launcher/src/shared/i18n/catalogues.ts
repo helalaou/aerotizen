@@ -13,6 +13,7 @@ import hi from "./hi.json";
 import id from "./id.json";
 import it from "./it.json";
 import ko from "./ko.json";
+import nb from "./nb.json";
 import pl from "./pl.json";
 import ptBR from "./pt-BR.json";
 import ptPT from "./pt-PT.json";
@@ -38,6 +39,7 @@ const hindi = { name: "हिन्दी", messages: hi };
 const indonesian = { name: "Bahasa Indonesia", messages: id };
 const italian = { name: "Italiano", messages: it };
 const korean = { name: "한국어", messages: ko };
+const norwegianBokmal = { name: "Norsk bokmål", messages: nb };
 const polish = { name: "Polski", messages: pl };
 const brazilianPortuguese = { name: "Português (Brasil)", messages: ptBR };
 const europeanPortuguese = { name: "Português (Portugal)", messages: ptPT };
@@ -64,6 +66,7 @@ export const catalogues: Readonly<
   id: indonesian,
   it: italian,
   ko: korean,
+  nb: norwegianBokmal,
   pl: polish,
   "pt-BR": brazilianPortuguese,
   "pt-PT": europeanPortuguese,
@@ -77,6 +80,8 @@ export const fallbackLanguage = "en";
 const fallbackLocales = {
   // Older systems still report Hebrew under its former code.
   he: ["iw"],
+  // Some Samsung TVs report nn-NO for Bokmål menus.
+  nb: ["no", "nn"],
   // English regions that spell the British way, with no catalogue of their own.
   "en-GB": ["en-au", "en-nz", "en-ie", "en-in", "en-za"],
 

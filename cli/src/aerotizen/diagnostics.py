@@ -296,6 +296,7 @@ _EVENT_FIELDS = set(
         "build_id",
         "commit",
         "dirty",
+        "uid",
     ]
 )
 _SECTION_KEYS = {

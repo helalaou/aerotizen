@@ -1,12 +1,15 @@
 import type { ClientRequest, IncomingMessage, Server, ServerResponse } from "http";
 
 import type { DiagnosticHealth, DiagnosticRecord, DiagnosticStorage } from "../contracts/diagnostics";
+import { HOME_RESET_FILENAME, HOME_RESET_PATH } from "../contracts/homeControl";
 import type contextFactory from "../diagnostics/context";
 import type { DiagnosticsStorageHost } from "../diagnostics/service/openDiagnosticsStore";
 import type storageFactory from "../diagnostics/storage";
 
+import answerHomeReset from "./answerHomeReset";
 import type artFactory from "./createArtMode";
 import type { ArtModeStatus } from "./createArtMode";
+import type callerCheckFactory from "./createCallerCheck";
 import type modeFactory from "./createHomeMode";
 import type { HomePreference } from "./createHomeMode";
 import { createHomeOverlayDetector } from "./createHomeOverlayDetector";
@@ -110,6 +113,7 @@ declare const require: {
   (name: "os"): typeof import("os");
   (name: "url"): typeof import("url");
   (name: "./artmode"): typeof artFactory;
+  (name: "./caller-check"): typeof callerCheckFactory;
   (name: "./home-mode"): typeof modeFactory;
   (name: "./home-store"): typeof storeFactory;
   (name: "./ip-control"): typeof ipControlFactory;
@@ -246,6 +250,7 @@ const HTTP_STATUS = {
   conflict: 409,
   tooLarge: 413,
   unsupportedMedia: 415,
+  unavailable: 503,
 } as const;
 
 // Services on Tizen 5.5 run on Node 4, which lacks Object.values. Samsung's own toURI() calls it, so no storage opens.
@@ -273,6 +278,7 @@ let watchedAppId: string | null = null; // the app ID, while the app is followed
 let bootRecovery: { readonly retryAt: number; finished: boolean } | null = null;
 let bootIdentity: BootIdentity | null = null;
 let sessionStore: HomePreference | null = null;
+let resetRequests: HomePreference | null = null;
 let savedSession: WatchSession | null = null; // read from storage, not applied yet
 let sessionText = "";
 let handedOff = false; // the launcher has spoken to this instance, so it knows better than the saved session
@@ -1389,6 +1395,19 @@ function updateMode() {
   resumeSession();
   discoverCapability();
 }
+let callerCheck: ReturnType<typeof callerCheckFactory> | null = null;
+// Persistent Home changes come only from the CLI's Home helper. The check is kept in one
+// module so a TV that reports socket owners differently needs a change in one place.
+function homeHelperCaller(req: IncomingMessage) {
+  try {
+    if (!callerCheck) {
+      callerCheck = require("./caller-check")();
+    }
+    return callerCheck(req.socket ? req.socket.remotePort : undefined);
+  } catch (e) {
+    return { allowed: false, reason: "socket_owner_unavailable", unverified: true } as const;
+  }
+}
 function controlHome(req: IncomingMessage, res: ServerResponse) {
   function reply(code: number, value: unknown) {
     res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -1401,6 +1420,18 @@ function controlHome(req: IncomingMessage, res: ServerResponse) {
   }
   if (headers.origin || headers["x-aerotizen-home"] !== LOCAL_CONTROL_MARKER) {
     reply(HTTP_STATUS.forbidden, { error: "Local native control required" });
+    return;
+  }
+  const caller = homeHelperCaller(req);
+  if (!caller.allowed) {
+    diagnostics.record("home_control.refused", {
+      reason: caller.reason,
+      mode: homeMode.read().mode,
+      uid: "uid" in caller ? caller.uid : undefined,
+    });
+    reply(caller.unverified ? HTTP_STATUS.unavailable : HTTP_STATUS.forbidden, {
+      error: "Home changes are accepted only from the AeroTizen helper",
+    });
     return;
   }
   if (headers["content-type"] !== "application/json") {
@@ -1513,6 +1544,18 @@ function diagnosticRequest(req: IncomingMessage, res: ServerResponse, pathname: 
   });
 }
 let disposeIpControl: (() => void) | undefined;
+// Settings' reset button: the launcher UI returns Home to the watcher.
+function resetHome(expected: unknown) {
+  const from = homeMode.read().mode;
+  try {
+    const value = homeMode.reset(expected);
+    diagnostics.record("home_control.reset", { mode: from, status: "ok" });
+    return value;
+  } catch (e) {
+    diagnostics.record("home_control.reset", { mode: from, status: "failed", message: errorMessage(e) });
+    throw e;
+  }
+}
 export const onStart = () => {
   if (started) {
     return;
@@ -1555,6 +1598,16 @@ export const onStart = () => {
     }
     if (pathname === HOME_CONTROL_PATH) {
       controlHome(req, res);
+      return;
+    }
+    if (pathname === HOME_RESET_PATH) {
+      const reply = answerHomeReset(resetRequests, { read: () => homeMode.read(), reset: resetHome });
+      res.writeHead(HTTP_STATUS.ok, {
+        "Access-Control-Allow-Origin": "*",
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      res.end(JSON.stringify(reply));
       return;
     }
     if (
@@ -1654,6 +1707,7 @@ export const onStart = () => {
     homeMode = createHomeMode(storage, updateMode, failed);
     homeReady = true;
     sessionStore = open ? open(WATCH_SESSION_FILENAME) : null;
+    resetRequests = open ? open(HOME_RESET_FILENAME) : null;
     readSession();
     updateMode();
     saveSession();

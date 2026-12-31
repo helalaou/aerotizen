@@ -105,3 +105,10 @@ test("Portuguese for Portugal stays separate from Brazil and covers the regions 
   assert.equal(t("settings.bluetooth.kind.phone"), "Telemóvel");
   assert.equal(t("inputs.liveTv"), "TV em direto");
 });
+
+test("Norwegian TV locales fall back to Bokmål before the next language", () => {
+  for (const locale of ["nb-NO", "no", "no_NO", "nn", "nn-NO"]) {
+    assert.equal(resolveLanguage("auto", [locale, "en-US"]), "nb", locale);
+  }
+  assert.equal(resolveLanguage("de", ["nn-NO"]), "de");
+});

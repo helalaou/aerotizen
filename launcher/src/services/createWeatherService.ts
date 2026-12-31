@@ -46,8 +46,13 @@ const SIMPLIFIED_CHINESE = "zh-CN";
 const HAN = /[\u4e00-\u9fff]/;
 const NAME_RETRY_MS = 30 * 1000;
 
-// Open-Meteo takes plain language codes, answers in English for any other, and has no Swiss German names.
-const geocodingLanguage = (language: string) => (language === "gsw" ? "de" : (language.split("-")[0] ?? language));
+// Open-Meteo returns English names for unsupported codes such as Swiss German and Bokmål.
+const GEOCODING_LANGUAGES: Readonly<Record<string, string>> = { gsw: "de", nb: "no" };
+
+const geocodingLanguage = (language: string) => {
+  const code = language.split("-")[0] ?? language;
+  return GEOCODING_LANGUAGES[code] ?? code;
+};
 
 type Coordinates = Pick<WeatherLocation, "latitude" | "longitude">;
 

@@ -16,7 +16,7 @@
   <a href="https://github.com/helalaou/aerotizen/releases"><img src="https://img.shields.io/github/v/release/helalaou/aerotizen?filter=launcher-v*&amp;label=release" alt="Latest launcher version" /></a>
   <a href="https://github.com/helalaou/aerotizen/releases?q=cli"><img src="https://img.shields.io/github/v/release/helalaou/aerotizen?filter=cli-v*&amp;label=release" alt="Latest CLI version" /></a>
   <a href="https://github.com/helalaou/aerotizen/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fhelalaou%2Faerotizen%2Fbadges%2Fdownloads.json" alt="Launcher and CLI downloads" /></a>
-  <a href="https://github.com/helalaou/aerotizen/graphs/contributors"><img src="https://img.shields.io/badge/contributors-33-brightgreen" alt="Number of contributors" /></a>
+  <a href="https://github.com/helalaou/aerotizen/graphs/contributors"><img src="https://img.shields.io/badge/contributors-34-brightgreen" alt="Number of contributors" /></a>
   <a href="https://github.com/helalaou/aerotizen/stargazers"><img src="https://img.shields.io/github/stars/helalaou/aerotizen?style=flat" alt="Number of stars" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
 </p>
@@ -220,6 +220,7 @@ They've had at least one pull request merged. Anyone can become one.
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/kshatriya-abhay"><img src="https://github.com/kshatriya-abhay.png?size=100" width="64" height="64" alt="kshatriya-abhay"><br><sub>kshatriya-abhay</sub></a></td>
+    <td align="center"><a href="https://github.com/x0n1-nh"><img src="https://github.com/x0n1-nh.png?size=100" width="64" height="64" alt="x0n1-nh"><br><sub>x0n1-nh</sub></a></td>
   </tr>
 </table>
 

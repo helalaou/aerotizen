@@ -1515,6 +1515,7 @@ test("location search asks for names in the launcher's language and keeps the ci
   for (const [language, expected] of [
     ["zh-CN", "zh"],
     ["gsw", "de"],
+    ["nb", "no"],
     ["es-419", "es"],
     ["en", "en"],
   ]) {

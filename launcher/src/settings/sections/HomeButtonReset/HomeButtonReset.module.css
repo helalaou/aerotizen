@@ -1,0 +1,9 @@
+.command {
+  --settings-hint-margin: 0 0 8px;
+
+  > code {
+    display: block;
+    margin-top: 4px;
+    color: var(--settings-text);
+  }
+}
