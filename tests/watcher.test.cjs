@@ -82,7 +82,10 @@ function harness(options = {}) {
     ? null
     : {
         exists: (key) => stored.has(key),
-        getValue: (key) => stored.get(key),
+        getValue(key) {
+          if (options.failRead) throw new Error("read failed");
+          return stored.get(key);
+        },
         setValue(key, value) {
           if (options.failStorage) throw new Error("storage failed");
           stored.set(key, value);
@@ -1692,6 +1695,36 @@ test("Settings reset keeps the computer's record after a failed write blocks the
   const restarted = harness({ stored: h.stored, capability: false });
   restarted.api.onStart();
   assert.deepEqual(receipt(restarted), { mode: "native", transaction, baseline_sha256 });
+});
+
+for (const mode of ["hold", "native"]) {
+  test(`Settings reset recovers a saved ${mode} record that couldn't be read at startup`, () => {
+    const saved = { mode, transaction: "a".repeat(32), baseline_sha256: "b".repeat(64) };
+    const stored = new Map([["aerotizen.home-routing.v1", JSON.stringify(saved)]]);
+    const options = { stored, capability: false, failRead: true };
+    const h = harness(options);
+    h.api.onStart();
+    h.advance(0);
+    const shown = receipt(h);
+    assert.deepEqual(shown, { mode: "blocked", transaction: null, baseline_sha256: null });
+    options.failRead = false;
+    assert.deepEqual(h.reset(shown), { status: "failed", homeControl: saved });
+    assert.deepEqual(JSON.parse(stored.get("aerotizen.home-routing.v1")), saved);
+    h.advance(60000);
+    assert.equal(h.launches.length, 0, "the watcher stays off");
+    assert.equal(h.handoff("hold", "c".repeat(32)).code, 200, "the computer can start a restore without a restart");
+  });
+}
+
+test("Settings reset leaves the saved record alone while it still can't be read", () => {
+  const stored = corrupt();
+  const h = harness({ stored, capability: false, failRead: true });
+  h.api.onStart();
+  h.advance(0);
+  const shown = receipt(h);
+  const before = new Map(stored);
+  assert.deepEqual(h.reset(shown), { status: "failed", homeControl: shown });
+  assert.deepEqual(stored, before);
 });
 
 test("Settings reset clears a blocked mode left by a corrupt saved receipt and survives restart", () => {

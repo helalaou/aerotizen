@@ -79,16 +79,19 @@ test("a Home setup from a computer shows the restore command and no reset button
   }
 });
 
-test("a newer computer setup replaces the reset button with the restore command", async () => {
-  services.readHomeControl.mockResolvedValue({ status: "ok", homeControl: BLOCKED });
-  services.resetHomeControl.mockResolvedValueOnce({ status: "changed", homeControl: NATIVE });
-  renderWithEnglish(<HomeButtonReset active />);
-  await screen.findByText("Home button");
-  fireEvent.click(resetButton());
-  fireEvent.click(resetButton());
-  await screen.findByText("aerotizen home restore");
-  expect(screen.queryByRole("button")).toBeNull();
-});
+test.each(["changed", "failed"] as const)(
+  "a computer setup in a %s reply shows the restore command",
+  async (status) => {
+    services.readHomeControl.mockResolvedValue({ status: "ok", homeControl: BLOCKED });
+    services.resetHomeControl.mockResolvedValueOnce({ status, homeControl: NATIVE });
+    renderWithEnglish(<HomeButtonReset active />);
+    await screen.findByText("Home button");
+    fireEvent.click(resetButton());
+    fireEvent.click(resetButton());
+    await screen.findByText("aerotizen home restore");
+    expect(screen.queryByRole("button")).toBeNull();
+  },
+);
 
 test("a failed or unanswered reset can be tried again", async () => {
   services.readHomeControl.mockResolvedValue({ status: "ok", homeControl: BLOCKED });

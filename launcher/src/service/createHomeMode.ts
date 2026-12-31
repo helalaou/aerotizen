@@ -37,21 +37,29 @@ const validReceipt = (input: unknown): input is HomeReceipt => {
   );
 };
 
+// Null means the saved text is corrupt.
+const parseReceipt = (text: string): HomeReceipt | null => {
+  try {
+    const value: unknown = JSON.parse(text);
+    return validReceipt(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const BLOCKED: HomeReceipt = { mode: "blocked", transaction: null, baseline_sha256: null };
+
 // Only native control changes this receipt. Ordinary launcher events cannot.
 const createHomeMode = (preference: Partial<HomePreference> | null, changed: () => void, blocked = false) => {
   const storage =
     preference?.exists && preference.getValue && preference.setValue ? (preference as HomePreference) : null;
-  let saved: HomeReceipt = { mode: blocked ? "blocked" : "watcher", transaction: null, baseline_sha256: null };
+  let saved: HomeReceipt = blocked ? BLOCKED : { mode: "watcher", transaction: null, baseline_sha256: null };
   try {
     if (storage?.exists(HOME_ROUTING_KEY)) {
-      const value: unknown = JSON.parse(storage.getValue(HOME_ROUTING_KEY));
-      if (!validReceipt(value)) {
-        throw new Error("Invalid saved Home mode");
-      }
-      saved = value;
+      saved = parseReceipt(storage.getValue(HOME_ROUTING_KEY)) ?? BLOCKED;
     }
   } catch {
-    saved = { mode: "blocked", transaction: null, baseline_sha256: null };
+    saved = BLOCKED;
   }
   const read = () => ({
     protocol: HOME_CONTROL_PROTOCOL,
@@ -126,6 +134,13 @@ const createHomeMode = (preference: Partial<HomePreference> | null, changed: () 
     }
     if (!storage) {
       throw new Error("Persistent Home mode is unavailable");
+    }
+    // The read at startup may have failed only once, so look again before overwriting. If it still fails, this throws.
+    const stored = storage.exists(HOME_ROUTING_KEY) ? parseReceipt(storage.getValue(HOME_ROUTING_KEY)) : null;
+    if (stored && stored.mode !== "watcher") {
+      saved = stored;
+      changed();
+      throw new Error("Restore Home from the computer that set it up");
     }
     return write(storage, { mode: "watcher", transaction: null, baseline_sha256: null });
   };

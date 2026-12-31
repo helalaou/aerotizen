@@ -140,6 +140,8 @@ watcher back on. Press it twice to confirm.
 While Native Home or an unfinished setup is active, Settings shows
 `aerotizen home restore` instead of the button. Restore needs the service's
 record of that setup to undo the startup settings, so a reset never removes it.
+The service reads the saved mode again before a reset. If it finds such a record,
+Settings shows the command; if the read still fails, nothing changes.
 
 ### Recovery and backup transfer
 
