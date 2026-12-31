@@ -43,7 +43,20 @@ GETTERS = (
     "control_integer",
 )
 CAPABILITIES = ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb")
-CHECKS = (*("library." + name for name in LIBRARIES), *("getter." + name for name in GETTERS))
+SCOPES = ("owner", "global", "sdk")
+DEFAULT_COUNTS = ("main_rows", "launcher_rows", "launcher_main_default_rows")
+ROUTING_TABLES = ("managed_app", "key_filter")
+DATABASE_CHECKS = {
+    **{"defaults." + scope: DEFAULT_COUNTS for scope in SCOPES},
+    "routing.tables": ROUTING_TABLES,
+}
+DATABASE_FAILURES = {"not_found", "denied", "open_failed", "prepare_failed", "read_failed"}
+CHECKS = (
+    *("library." + name for name in LIBRARIES),
+    *("getter." + name for name in GETTERS),
+    *DATABASE_CHECKS,
+    "startup.eligibility",
+)
 STATUSES = {"ok", "absent", "unavailable", "missing_library", "missing_symbol", "skipped", "error"}
 STARTUP_MARKER_PREFIX = "AEROTIZEN_RUNTIME_STARTUP_MARKER="
 STAGES = {
@@ -84,14 +97,36 @@ def load_helper():
 
 def _parse_check(key, field):
     status, native_code, *details = field.split(",")
-    if status not in STATUSES or (native_code != "-" and not re.fullmatch(r"-?\d{1,10}", native_code)):
+    allowed = STATUSES if key not in DATABASE_CHECKS else (STATUSES - {"absent"}) | DATABASE_FAILURES
+    if key.startswith("defaults."):
+        allowed = allowed | {"main_only"}
+    if status not in allowed or (native_code != "-" and not re.fullmatch(r"-?\d{1,10}", native_code)):
         raise ValueError("Invalid getter result")
     check = {"status": status, "code": None if native_code == "-" else int(native_code)}
-    if details:
+    if key in DATABASE_CHECKS and status in {"ok", "main_only"}:
+        names = ("main_rows",) if status == "main_only" else DATABASE_CHECKS[key]
+        if (
+            native_code != "0"
+            or len(details) != len(names)
+            or not all(re.fullmatch(r"[0-9]{1,10}", value) for value in details)
+        ):
+            raise ValueError("Invalid database result")
+        counts = dict(zip(names, map(int, details), strict=True))
+        if key == "routing.tables":
+            if max(counts.values()) > 1:
+                raise ValueError("Invalid table presence")
+            check.update({name: bool(count) for name, count in counts.items()})
+        else:
+            if status == "ok" and counts["launcher_main_default_rows"] > min(
+                counts["main_rows"], counts["launcher_rows"]
+            ):
+                raise ValueError("Inconsistent default counts")
+            check.update(counts)
+    elif details:
         if len(details) != 1 or status != "ok" or native_code != "0":
             raise ValueError("Invalid getter detail")
         detail = details[0]
-        if key == "getter.auto_start" and detail in {"0", "1", "other"}:
+        if key in {"getter.auto_start", "startup.eligibility"} and detail in {"0", "1", "other"}:
             check["value"] = int(detail) if detail != "other" else detail
         elif key.removeprefix("getter.") in APP_GETTERS and detail in APP_VALUES:
             check["value"] = detail
@@ -124,6 +159,7 @@ def parse_output(result, capabilities, launcher, *, app_context=False):
             "security_label",
             "NoNewPrivs",
             "argument_count",
+            "main_app_null",
             "managed_exit_code",
             "error_category",
             *CAPABILITIES,
@@ -195,6 +231,17 @@ def parse_output(result, capabilities, launcher, *, app_context=False):
             raise ValueError("Inconsistent managed completion")
         checks = {key: _parse_check(key, fields[key]) if key in fields else None for key in CHECKS}
 
+        pointer = fields.get("main_app_null")
+        if pointer not in (None, "0", "1"):
+            raise ValueError("Invalid operation pointer state")
+        operation = checks["getter.main_operation"]
+        if (
+            operation
+            and operation["status"] in {"ok", "unavailable"}
+            and ((complete and pointer is None) or (operation["status"] == "ok" and pointer == "1"))
+        ):
+            raise ValueError("Missing or inconsistent operation pointer state")
+
         def number(key, allowed_values=None):
             value = fields.get(key, "")
             if not re.fullmatch(r"\d{1,10}", value):
@@ -214,7 +261,7 @@ def parse_output(result, capabilities, launcher, *, app_context=False):
         elif code == 0 and complete:
             state = "completed"
         return {
-            "schema_version": 3,
+            "schema_version": 4,
             "probe": "home-dotnet30-execution",
             "cli_version": __version__,
             "collected_at": datetime.now(timezone.utc).isoformat(),
@@ -261,6 +308,12 @@ def parse_output(result, capabilities, launcher, *, app_context=False):
             },
             "libraries": {name: checks["library." + name] for name in LIBRARIES},
             "getters": {name: checks["getter." + name] for name in GETTERS},
+            "home_operation": {
+                "app_pointer_null": None if pointer is None else pointer == "1",
+                "defaults": {scope: checks["defaults." + scope] for scope in SCOPES},
+            },
+            "home_key_tables": checks["routing.tables"],
+            "startup_eligibility": checks["startup.eligibility"],
             "transport": {"access": "sdk_uid_901", "staging_cleaned": True},
             "native_home_supported": None,
         }

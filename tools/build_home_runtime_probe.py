@@ -41,7 +41,8 @@ def build(dotnet):
                 "sha256": hashlib.sha256(data).hexdigest(),
             }
         sources = b"\0".join(
-            (SOURCE / name).read_bytes() for name in ("RuntimeProbe.cs", "RuntimeProbe.csproj", "global.json")
+            (SOURCE / name).read_bytes()
+            for name in ("RuntimeProbe.cs", "HomeEvidence.cs", "RuntimeProbe.csproj", "global.json")
         )
         return (
             json.dumps(

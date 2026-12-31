@@ -29,13 +29,13 @@ below. Leave the TV settings unchanged. One run collects all comparisons.
 The SDK transport starts as UID 901. The diagnostic reports its actual UID/GID,
 runtime description, process bitness, Linux capability masks, `NoNewPrivs`, and
 a limited security-label category. Missing metadata is `null`. The `User` category
-does not include any package-specific label suffix. It loads the four fixed
-Home-related libraries and calls only the fixed getters used to read Home
-settings, main-operation ownership and fixed app registrations. It releases
+does not include any package-specific label suffix. It checks four Home-related libraries,
+reads fixed settings and registration details, and requests aggregate evidence
+through read-only SQLite connections. It releases
 returned native memory. Native checks are skipped outside a 32-bit Tizen process
-or if the managed process unexpectedly runs as root.
+or if the managed UID differs from SDK UID 901.
 
-Schema 3 adds the following evidence to `getters`.
+Schema 4 retains these schema 3 checks in `getters`.
 
 - String reads report only `DclHome001.Home`, `com.samsung.tv.csfs`,
   `com.samsung.tv.coba.home`, `org.tizen.tv-viewer`, `empty` or `other`.
@@ -55,6 +55,62 @@ Schema 3 adds the following evidence to `getters`.
   identifies two Samsung components. Registration alone does not show which
   one handles Home.
 
+## Schema 4 evidence and limits
+
+The [CleanFrame LS03T report](https://github.com/nthnclrk/CleanFrame/blob/8ebf35680027446aa69bbe2e4e19098b8f157105/docs/frame-2020.md)
+describes a different model and firmware. The following checks test whether
+the TU7179 has similar initial conditions. They cannot authorise a write.
+
+### Native Home
+
+Compare the return code in `getters.main_operation` with
+`home_operation.app_pointer_null` from the same call. Only `true` means the
+native pointer was null. A JSON null means the observation was unavailable.
+
+The probe opens the owner (5001), global and SDK (901) `.appsvc.db` stores
+with SQLite read-only access. Each `home_operation.defaults` entry counts
+main-operation rows, all rows for `DclHome001.Home`, and rows for that launcher
+with the main operation and literal `NULL` MIME and URI markers. Only counts
+and fixed statuses leave the TV. A different schema may give `main_only`
+with just the main count. Missing, denied, failed and skipped reads have no
+count. Never substitute zero for an unknown count.
+
+A return of -2, a null pointer and zero main rows across readable stores
+are consistent with an unassigned operation. Check every scope. Missing or
+partial evidence, existing launcher defaults or a conflicting assignment
+require review. The reads are sequential and do not form a backup.
+
+The [reference recovery policy](https://github.com/nthnclrk/CleanFrame/blob/8ebf35680027446aa69bbe2e4e19098b8f157105/scripts/native-home/frame-2020/Home.cs.in)
+checks firmware and library identity, preserves the original state privately
+and confines removal to a single trial default. Removing an app's defaults
+can affect unrelated operations. A future implementation needs a verified
+baseline, no conflicting defaults, and readback of the original absence
+after removal. Do not guess a Samsung app ID or create missing vconf keys.
+
+### Physical Home key
+
+`home_key_tables` checks only for the `managed_app` and `key_filter` tables
+in `.app-context.db`. It reads no key rules. Table presence cannot confirm a
+managed launcher, permission to register a rule or a physical button result.
+
+[CleanFrame's Frame profile](https://github.com/nthnclrk/CleanFrame/blob/8ebf35680027446aa69bbe2e4e19098b8f157105/scripts/native-home/frame-2020/README.md#optional-signed-home-route)
+uses one signed router. A [TU6979 owner on T-KTSU2DEUC-2743.0](https://github.com/andrearicci93/vetro/issues/95#issuecomment-7913264549)
+reported needing a separate managed-app registration before the signed
+`XF86Home` rule worked. Full two-package removal remains unverified.
+The rule takes effect at install time. Before a separate trial, verify exact
+identities, preserve the original rules privately and plan removal of the
+router before the registration package. Compare restored state and test the
+physical key from an app and HDMI independently. No package is installed here.
+
+### Startup
+
+`startup_eligibility` records only the result of the web-app boot eligibility
+getter for aerotizen. Review it separately from `auto_start` and
+`db/first_screen/type`. A positive result cannot establish power-on behaviour.
+No startup setting is changed and no reboot is needed.
+
+## Report handling
+
 Reports include fixed launcher error categories for recognised messages, such as
 `runtime_load_failed` and `access_denied`. The probe checks console output and,
 if readable, the first 8 KiB of a current Samsung error log for the launcher PID.
@@ -68,7 +124,7 @@ marker separately from the console. It also creates an empty private report
 file. The helper flushes each result and a checkpoint before each operation to
 that file, and records its own return code. Console errors do not stop the checks.
 The script reads at most 16 KiB of this file and removes both files with the
-other staged files. Settings values, argument contents and exception messages
+other staged files. Unknown app IDs, argument contents and exception messages
 are not recorded. An incomplete final record is discarded after a forced stop.
 A TV-side watchdog attempts to terminate the launcher after 12 seconds, then
 attempts a forced stop two seconds later. The
@@ -151,7 +207,7 @@ explicit AeroTizen context and a new output path:
 ```sh
 aerotizen --tv TV_IP home diagnose-runtime \
   --launcher dotnet-launcher --app-context \
-  --output home-runtime-tu7179-settings-v3.json
+  --output home-runtime-tu7179-settings-v4.json
 ```
 
 This mode first checks the installed-app list for `DclHome001.Home`. If it cannot

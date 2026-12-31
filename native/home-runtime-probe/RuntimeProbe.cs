@@ -1,4 +1,4 @@
-// Diagnostic only: no setters, app launches, database access or arbitrary app IDs.
+// Diagnostic only: no setters, app launches, database writes or arbitrary app IDs.
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -13,12 +13,12 @@ internal static class RuntimeProbe
         "libvconf.so.0", "libcapi-appfw-app-operation-tv.so.0",
         "libcapi-appfw-app-manager.so.0", "libapp-context-manager-common.so"
     };
-    private const string LauncherId = "DclHome001.Home";
+    private const string LauncherId = HomeEvidence.Launcher;
     private const string SamsungHomeId = "com.samsung.tv.csfs";
     private const string CobaHomeId = "com.samsung.tv.coba.home";
     private const string ViewerId = "org.tizen.tv-viewer";
     private const string AutoStartKey = "db/menu/smart_hub/ontvsetting/auto_start";
-    private const string MainOperation = "http://tizen.org/appcontrol/operation/main";
+    private const string MainOperation = HomeEvidence.MainOperation;
     private const string ControlOperation = "http://tizen.org/appcontrol/operation/aerotizen_probe_unassigned";
     private const string ControlKey = "db/appfw/aerotizen_probe_unassigned";
     private static readonly string[] Keys = {
@@ -98,6 +98,8 @@ internal static class RuntimeProbe
             int code = 0;
             if (operation) code = app_operation_get_current_app(key, out value);
             else value = vconf_get_str(key);
+            if (key == MainOperation)
+                Emit("main_app_null", value == IntPtr.Zero ? 1 : 0);
             if (code != 0) return "unavailable," + code;
             if (value == IntPtr.Zero) return "unavailable," + (operation ? 0 : Marshal.GetLastWin32Error());
             return "ok,0," + AppValue(value);
@@ -213,7 +215,7 @@ internal static class RuntimeProbe
         Emit("tizen", tizen ? 1 : 0);
         Stage("native_guard");
         bool allowed = false;
-        try { allowed = tizen && IntPtr.Size == 4 && getuid() != 0; } catch (Exception) { }
+        try { allowed = tizen && IntPtr.Size == 4 && getuid() == HomeEvidence.SdkUid; } catch (Exception) { }
         foreach (string library in Libraries)
             Check("library." + library, () => {
                 if (!allowed) return "skipped,-";
@@ -236,6 +238,11 @@ internal static class RuntimeProbe
         foreach (string key in Keys)
             Check("getter.integer." + key, () => allowed ? ReadInteger(key) : "skipped,-");
         Check("getter.control_integer", () => allowed ? ReadInteger(ControlKey) : "skipped,-");
+        Check("defaults.owner", () => allowed ? HomeEvidence.Owner() : "skipped,-");
+        Check("defaults.global", () => allowed ? HomeEvidence.Global() : "skipped,-");
+        Check("defaults.sdk", () => allowed ? HomeEvidence.Sdk() : "skipped,-");
+        Check("routing.tables", () => allowed ? HomeEvidence.Routing() : "skipped,-");
+        Check("startup.eligibility", () => allowed ? HomeEvidence.StartupEligibility() : "skipped,-");
         Stage("complete");
         return 0;
     }

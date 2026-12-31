@@ -7,9 +7,10 @@ import os
 import re
 import shlex
 import shutil
+import sqlite3
 import subprocess
 import sys
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,10 @@ def managed_output(**changes):
         "NoNewPrivs": "0",
         "security_label": "System",
         **dict.fromkeys(probe.CHECKS, "ok,0"),
+        **{"defaults." + scope: "ok,0,0,0,0" for scope in probe.SCOPES},
+        "routing.tables": "ok,0,1,1",
+        "startup.eligibility": "skipped,-",
+        "main_app_null": "0",
         "complete": "1",
         **changes,
     }
@@ -116,6 +121,7 @@ def test_tu7179_file_reports_values_and_comparisons_without_inferring_support(au
             "getter.db/first_screen/type": "ok,0,com.samsung.tv.coba.home",
             "getter.auto_start": f"ok,0,{auto_start}",
             "getter.main_operation": "unavailable,-2",
+            "main_app_null": "1",
             "getter.control_operation": "unavailable,-2",
             "getter.control_string": "unavailable,2",
             "getter.integer.db/appfw/home_appid": "unavailable,-1",
@@ -124,7 +130,9 @@ def test_tu7179_file_reports_values_and_comparisons_without_inferring_support(au
         }
     )
     report = parse(result(managed_output() + output))
-    assert report["schema_version"] == 3
+    assert report["schema_version"] == 4
+    assert report["home_operation"]["app_pointer_null"] is True
+    assert all(scope["main_rows"] == 0 for scope in report["home_operation"]["defaults"].values())
     assert report["native_home_supported"] is None
     getters = report["getters"]
     assert getters["db/appfw/home_appid"] == getters["control_string"] == {"status": "unavailable", "code": 2}
@@ -224,7 +232,7 @@ def test_shipped_payload_is_net30_and_matches_getter_only_source():
     manifest = json.loads(probe.PAYLOAD_PATH.read_text())
     sources = b"\0".join(
         (ROOT / "native/home-runtime-probe" / name).read_bytes()
-        for name in ("RuntimeProbe.cs", "RuntimeProbe.csproj", "global.json")
+        for name in ("RuntimeProbe.cs", "HomeEvidence.cs", "RuntimeProbe.csproj", "global.json")
     )
     assert manifest["source_sha256"] == hashlib.sha256(sources).hexdigest()
     files = probe.load_helper()
@@ -232,6 +240,7 @@ def test_shipped_payload_is_net30_and_matches_getter_only_source():
     runtime = json.loads(files[probe.FILES[1]])["runtimeOptions"]
     assert runtime["tfm"] == "netcoreapp3.0" and runtime["framework"]["version"] == "3.0.0"
     source = (ROOT / "native/home-runtime-probe/RuntimeProbe.cs").read_text()
+    source += (ROOT / "native/home-runtime-probe/HomeEvidence.cs").read_text()
     imports = set(re.findall(r"extern\s+\w+\s+(\w+)\(", source))
     assert imports == {
         "getuid",
@@ -242,6 +251,13 @@ def test_shipped_payload_is_net30_and_matches_getter_only_source():
         "app_operation_get_current_app",
         "app_manager_get_app_info",
         "app_info_destroy",
+        "util_get_appbooting_supported_webapp_byappid",
+        "sqlite3_open_v2",
+        "sqlite3_prepare_v2",
+        "sqlite3_step",
+        "sqlite3_column_int64",
+        "sqlite3_finalize",
+        "sqlite3_close",
     }
 
 
@@ -547,6 +563,8 @@ def test_compiled_probe_runs_on_host_and_skips_native_checks(tmp_path, console_m
     assert report["execution"]["last_stage"] == "complete"
     assert report["execution"]["runtime"] is not None
     assert all(check["status"] == "skipped" for check in report["getters"].values())
+    assert all(db["status"] == "skipped" for db in report["home_operation"]["defaults"].values())
+    assert report["home_key_tables"]["status"] == report["startup_eligibility"]["status"] == "skipped"
 
 
 def test_committed_diagnostic_rebuilds_with_pinned_sdk():
@@ -563,3 +581,108 @@ def test_committed_diagnostic_rebuilds_with_pinned_sdk():
         timeout=120,
     )
     assert process.returncode == 0, process.stdout + process.stderr
+
+
+@pytest.mark.parametrize("pointer", ["0", "1"])
+def test_operation_evidence_is_independent_of_key_tables_and_startup(pointer):
+    output = file_output(
+        **{
+            "main_app_null": pointer,
+            "getter.main_operation": "unavailable,-2",
+            "defaults.owner": "ok,0,2,3,1",
+            "defaults.global": "not_found,-",
+            "defaults.sdk": "open_failed,14",
+            "routing.tables": "ok,0,1,0",
+            "startup.eligibility": "ok,0,1",
+        }
+    )
+    report = parse(result(managed_output() + output))
+    evidence = report["home_operation"]
+    assert evidence["app_pointer_null"] is (pointer == "1")
+    assert evidence["defaults"] == {
+        "owner": {
+            "status": "ok",
+            "code": 0,
+            "main_rows": 2,
+            "launcher_rows": 3,
+            "launcher_main_default_rows": 1,
+        },
+        "global": {"status": "not_found", "code": None},
+        "sdk": {"status": "open_failed", "code": 14},
+    }
+    assert report["home_key_tables"] == {"status": "ok", "code": 0, "managed_app": True, "key_filter": False}
+    assert report["startup_eligibility"] == {"status": "ok", "code": 0, "value": 1}
+    assert report["native_home_supported"] is None
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("main_app_null", "1"),
+        ("main_app_null", "private"),
+        ("defaults.owner", "ok,0,0,0,1"),
+        ("defaults.sdk", "ok,0,0,0"),
+        ("defaults.global", "ok,0,0,private,0"),
+        ("defaults.owner", "denied,-,0,0,0"),
+        ("routing.tables", "ok,0,1,2"),
+        ("startup.eligibility", "ok,0,private"),
+    ],
+)
+def test_invalid_evidence_is_rejected(field, value):
+    with pytest.raises(DeviceSessionError, match="invalid report"):
+        parse(result(managed_output(**{field: value})))
+
+
+def test_compiled_read_only_counts(tmp_path):
+    dotnet = os.environ.get("AEROTIZEN_DOTNET") or shutil.which("dotnet")
+    if not dotnet or sys.platform not in {"linux", "darwin"}:
+        pytest.skip("Requires .NET 6 and host SQLite")
+    (tmp_path / probe.FILES[0]).write_bytes(probe.load_helper()[probe.FILES[0]])
+    (tmp_path / "Check.csproj").write_text(
+        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net6.0</TargetFramework>'
+        "<OutputType>Exe</OutputType></PropertyGroup></Project>"
+    )
+    shutil.copy(ROOT / "tests/ProbeDatabaseChecks.cs", tmp_path)
+    databases = tmp_path / "fixtures"
+    databases.mkdir()
+    for name in ("empty", "assigned", "minimal", "unexpected"):
+        with closing(sqlite3.connect(databases / name)) as db, db:
+            db.execute("CREATE TABLE managed_app(id TEXT)")
+            if name == "minimal":
+                db.execute("CREATE TABLE appsvc(operation TEXT)")
+                db.execute("INSERT INTO appsvc VALUES (?)", (probe.home.OPERATION,))
+            elif name != "unexpected":
+                db.execute("CREATE TABLE appsvc(operation TEXT, pkg_name TEXT, mime_type TEXT, uri TEXT)")
+            if name == "assigned":
+                db.executemany(
+                    "INSERT INTO appsvc VALUES (?, ?, 'NULL', 'NULL')",
+                    [
+                        (probe.home.OPERATION, releases.APP_ID),
+                        (probe.home.OPERATION, "private.app"),
+                        ("unrelated", releases.APP_ID),
+                    ],
+                )
+    before = {p.name: p.read_bytes() for p in databases.iterdir()}
+    process = subprocess.run(
+        [dotnet, "run", "--project", "Check.csproj", "-p:UseSharedCompilation=false"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=90,
+        check=True,
+    )
+    assert process.stdout.splitlines()[-6:] == [
+        "ok,0,0,0,0",
+        "ok,0,2,2,1",
+        "main_only,0,1",
+        "prepare_failed,1",
+        "not_found,-",
+        "ok,0,1,0",
+    ]
+    assert {p.name: p.read_bytes() for p in databases.iterdir()} == before
+
+
+def test_partial_database_has_no_implied_launcher_count():
+    report = parse(result(managed_output(**{"defaults.owner": "main_only,0,0"})))
+    assert report["home_operation"]["defaults"]["owner"] == {"status": "main_only", "code": 0, "main_rows": 0}
+    assert report["native_home_supported"] is None
