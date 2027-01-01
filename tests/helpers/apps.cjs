@@ -13,6 +13,7 @@ exports.installApps = (context) => {
     config: runtime.config,
     platform: platforms.apps(createAppsPlatform(context.window)),
     storage: context.localStorage || { getItem: () => null, setItem() {} },
+    timers: { setTimeout: () => 0, clearTimeout() {} },
   });
   runtime.apps = service;
   return service;

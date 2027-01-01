@@ -1,5 +1,6 @@
 import type { AppRecord, AppsConfig, AppsPlatform, AppsService, AppsSnapshot } from "../contracts/apps";
 import type { InstalledApp } from "../contracts/launcher";
+import { hasTizenForgeMarker, isTizenForgeCandidate } from "../shared/apps/tizenForge";
 import { createStore } from "../shared/state/createStore";
 import { equalRecord } from "../shared/state/equalRecord";
 import { snapshotList } from "../shared/state/snapshotList";
@@ -14,10 +15,38 @@ interface AppsDependencies {
   config: AppsConfig;
   platform: AppsPlatform;
   storage: Pick<Storage, "getItem" | "setItem">;
+  timers: Pick<Window, "clearTimeout" | "setTimeout">;
+}
+
+interface MarkerResult {
+  readonly marked: boolean;
+  readonly revision: string;
 }
 
 const CACHE_KEY = "aerotizen.apps.v1";
+const MARKER_CACHE_KEY = "aerotizen.appMarkers.v1";
 const MAX_CACHED_APPS = 1000;
+
+// An update changes the version; reinstalling the same version changes the install time.
+const appRevision = (app: AppRecord) => [app.version ?? "", app.installTimeMs ?? ""].join("|");
+
+const parseMarkerResults = (text: string | null): Map<string, MarkerResult> => {
+  const results = new Map<string, MarkerResult>();
+  const value: unknown = JSON.parse(text || "[]");
+  if (!Array.isArray(value) || value.length > MAX_CACHED_APPS) {
+    return results;
+  }
+  for (const entry of value as unknown[]) {
+    if (!Array.isArray(entry)) {
+      continue;
+    }
+    const [id, revision, marked] = entry as unknown[];
+    if (typeof id === "string" && typeof revision === "string" && typeof marked === "boolean") {
+      results.set(id, { marked, revision });
+    }
+  }
+  return results;
+};
 
 const appRecords = (value: unknown): AppRecord[] | null => {
   if (!Array.isArray(value)) {
@@ -47,7 +76,7 @@ const appRecords = (value: unknown): AppRecord[] | null => {
   return records;
 };
 
-export const createAppsService = ({ catalog, config, platform, storage }: AppsDependencies): AppsService => {
+export const createAppsService = ({ catalog, config, platform, storage, timers }: AppsDependencies): AppsService => {
   const store = createStore<AppsSnapshot>(
     Object.freeze({
       all: Object.freeze([]),
@@ -59,6 +88,9 @@ export const createAppsService = ({ catalog, config, platform, storage }: AppsDe
   let disposed = false;
   const discoveryListeners = new Set<() => void>();
   let pending: (() => void) | undefined;
+  let markerResults: Map<string, MarkerResult> | undefined;
+  let markerResultsChanged = false;
+  let markerTimer: number | undefined;
 
   const publish = (
     all: readonly InstalledApp[],
@@ -102,6 +134,94 @@ export const createAppsService = ({ catalog, config, platform, storage }: AppsDe
     (config.STORE_PACKAGE.test(app.packageId || "") ||
       !!catalog.preloadedStoreId(app.id) ||
       !!catalog.isSideloaded?.(app.id));
+  const isHiddenApp = (app: AppRecord) => config.HIDDEN_APPS.test(app.id) || config.HIDDEN_APPS.test(app.name || "");
+  const isMarkerCandidate = (app: AppRecord) =>
+    !!app.name && !isRealApp(app) && !isHiddenApp(app) && isTizenForgeCandidate(app);
+
+  const loadMarkerResults = () => {
+    if (!markerResults) {
+      try {
+        markerResults = parseMarkerResults(storage.getItem(MARKER_CACHE_KEY));
+      } catch {
+        // Without saved results, each candidate is read once more.
+        markerResults = new Map();
+      }
+    }
+    return markerResults;
+  };
+  const saveMarkerResults = (results: ReadonlyMap<string, MarkerResult>) => {
+    if (!markerResultsChanged || !platform.cacheInventory) {
+      return;
+    }
+    markerResultsChanged = false;
+    try {
+      storage.setItem(
+        MARKER_CACHE_KEY,
+        JSON.stringify([...results].map(([id, { marked, revision }]) => [id, revision, marked])),
+      );
+    } catch {
+      // A full or unavailable cache only costs the same reads after a restart.
+    }
+  };
+
+  const publishInventory = (inventory: readonly AppRecord[]) => {
+    const results = loadMarkerResults();
+    // An updated app keeps its last result until its metadata is read again, so its card stays in place.
+    const isUserApp = (app: AppRecord) => isRealApp(app) || (isMarkerCandidate(app) && !!results.get(app.id)?.marked);
+    const realIds = inventory
+      .filter((app) => (isUserApp(app) || app.id === config.HBBTV_APP_ID) && !/service|DclHome001/i.test(app.id))
+      .reduce<string[]>((ids, app) => ids.concat(watcherIds(app)), [])
+      .filter((id, index, ids) => ids.indexOf(id) === index);
+    const all = inventory
+      .filter((app) => isUserApp(app) && app.name && !isHiddenApp(app))
+      .map((app) => ({ id: app.id, name: app.name || "", icon: app.iconPath || "" }))
+      .sort((left, right) => left.name.localeCompare(right.name));
+    publish(all, inventory, realIds, true);
+    try {
+      if (platform.cacheInventory) {
+        storage.setItem(CACHE_KEY, JSON.stringify(store.getSnapshot().all));
+      }
+    } catch {
+      // A full or unavailable cache does not fail package discovery.
+    }
+  };
+
+  // Each metadata read blocks the UI thread, so one timer task reads one app and input can run between them.
+  const scanMarkers = (inventory: readonly AppRecord[]) => {
+    timers.clearTimeout(markerTimer);
+    const results = loadMarkerResults();
+    const candidates = inventory.filter(isMarkerCandidate);
+    const candidateIds = new Set(candidates.map(({ id }) => id));
+    const removedIds = [...results.keys()].filter((id) => !candidateIds.has(id));
+    removedIds.forEach((id) => results.delete(id));
+    const unread = candidates.filter((app) => results.get(app.id)?.revision !== appRevision(app));
+    markerResultsChanged = markerResultsChanged || removedIds.length > 0;
+    let appsChanged = false;
+    const readNext = (index: number) => {
+      const app = unread[index];
+      if (!app) {
+        saveMarkerResults(results);
+        if (appsChanged) {
+          publishInventory(inventory);
+        }
+        return;
+      }
+      const metadata = platform.readMetadata(app.id);
+      // A failed read stays out of the results, so the next discovery tries it again.
+      if (metadata) {
+        const marked = hasTizenForgeMarker(app, metadata);
+        appsChanged = appsChanged || marked !== !!results.get(app.id)?.marked;
+        markerResultsChanged = true;
+        results.set(app.id, { marked, revision: appRevision(app) });
+      }
+      markerTimer = timers.setTimeout(() => readNext(index + 1), 0);
+    };
+    if (unread.length) {
+      markerTimer = timers.setTimeout(() => readNext(0), 0);
+    } else {
+      saveMarkerResults(results);
+    }
+  };
   const service: AppsService = {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
@@ -168,28 +288,13 @@ export const createAppsService = ({ catalog, config, platform, storage }: AppsDe
           done?.(false);
           return;
         }
-        const realIds = inventory
-          .filter((app) => (isRealApp(app) || app.id === config.HBBTV_APP_ID) && !/service|DclHome001/i.test(app.id))
-          .reduce<string[]>((ids, app) => ids.concat(watcherIds(app)), [])
-          .filter((id, index, ids) => ids.indexOf(id) === index);
-        const all = inventory
-          .filter(
-            (app) =>
-              isRealApp(app) && app.name && !config.HIDDEN_APPS.test(app.id) && !config.HIDDEN_APPS.test(app.name),
-          )
-          .map((app) => ({ id: app.id, name: app.name || "", icon: app.iconPath || "" }))
-          .sort((left, right) => left.name.localeCompare(right.name));
-        publish(all, inventory, realIds, true);
+        publishInventory(inventory);
         // Returning from another app can carry new playback data without an inventory change.
         if (!disposed) {
           [...discoveryListeners].forEach((listener) => listener());
         }
-        try {
-          if (platform.cacheInventory) {
-            storage.setItem(CACHE_KEY, JSON.stringify(store.getSnapshot().all));
-          }
-        } catch {
-          // A full or unavailable cache does not fail package discovery.
+        if (!disposed) {
+          scanMarkers(inventory);
         }
         done?.(!disposed);
       };
@@ -235,6 +340,7 @@ export const createAppsService = ({ catalog, config, platform, storage }: AppsDe
         disposed = true;
         pending?.();
         pending = undefined;
+        timers.clearTimeout(markerTimer);
         discoveryListeners.clear();
         platform.dispose();
       }

@@ -19,8 +19,42 @@ const config = {
 const first = { id: "youtube", name: "YouTube", packageId: "abcdefghij", iconPath: "youtube.png" };
 const second = { id: "video", name: "Video", packageId: "klmnopqrst", iconPath: "video.png" };
 
+const MARKER = "http://tizenforge.github.io/metadata/apk.package";
+const wrapped = {
+  id: "org.example.player",
+  packageId: "org.example.player",
+  name: "Player",
+  version: "1",
+  installDate: new Date(1_000),
+  show: true,
+};
+const native = { id: "org.example.native", packageId: "org.example.native", name: "Native", version: "1", show: true };
+const marker = (id) => [{ key: MARKER, value: id }];
+
 function harness(options = {}) {
-  const data = new Map(Object.entries(options.cache === undefined ? {} : { "aerotizen.apps.v1": options.cache }));
+  const data =
+    options.data || new Map(Object.entries(options.cache === undefined ? {} : { "aerotizen.apps.v1": options.cache }));
+  const metadata = options.metadata || {};
+  const reads = [];
+  const tasks = new Map();
+  let nextTask = 1;
+  const timers = {
+    setTimeout: (callback) => {
+      tasks.set(nextTask, callback);
+      return nextTask++;
+    },
+    clearTimeout: (id) => tasks.delete(id),
+  };
+  const runTask = () => {
+    const [id, callback] = tasks.entries().next().value;
+    tasks.delete(id);
+    callback();
+  };
+  const runTasks = () => {
+    while (tasks.size) {
+      runTask();
+    }
+  };
   const requests = [];
   const launches = [];
   const calls = { dispose: 0, store: 0, fireplace: [] };
@@ -33,6 +67,10 @@ function harness(options = {}) {
         request.cancelled = true;
       };
     },
+    readMetadata(id) {
+      reads.push(id);
+      return id in metadata ? metadata[id] : [];
+    },
     launch: (app, refresh) => launches.push({ app, refresh }),
     openStore: () => calls.store++,
     playFireplace: (apps) => calls.fireplace.push(apps),
@@ -43,8 +81,15 @@ function harness(options = {}) {
     platform: options.preview ? createPreviewPlatforms(() => true).apps(platform) : platform,
     catalog: options.catalog || { preloadedStoreId: (id) => (id === "preloaded" ? "12345" : null) },
     storage: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) },
+    timers,
   });
-  return { service, requests, launches, data, calls };
+  const discover = (records) => {
+    service.load();
+    requests.at(-1).done(records);
+    runTasks();
+    return service.getSnapshot();
+  };
+  return { service, requests, launches, data, calls, metadata, reads, tasks, runTask, discover };
 }
 
 test("cached labels are validated without marking discovery ready or losing unknown saved favourites", () => {
@@ -152,6 +197,122 @@ test("verified native sideloaded apps appear and launch by their app ID without 
   h.requests[1].done([{ ...app, show: false }, unrelated]);
   assert.deepEqual(h.service.getSnapshot().all, []);
   assert.deepEqual(h.service.getSnapshot().realIds, []);
+});
+
+test("TizenForge apps join the grid and watcher IDs after startup, with one metadata read per task", () => {
+  const h = harness({ metadata: { [wrapped.id]: marker(wrapped.id) } });
+  const ignored = [
+    { ...wrapped, id: "org.example.hidden", packageId: "org.example.hidden", show: false },
+    { ...wrapped, id: "org.example.service", packageId: "org.example.service" },
+    { ...wrapped, id: "org.example.suite.app", packageId: "org.example.suite" },
+  ];
+  const replies = [];
+  h.service.load((success) => replies.push(success));
+  h.requests[0].done([first, native, wrapped, ...ignored]);
+  assert.deepEqual(replies, [true], "discovery does not wait for metadata");
+  assert.deepEqual(h.reads, []);
+  assert.deepEqual(h.service.getSnapshot().realIds, [first.id]);
+
+  h.runTask();
+  assert.deepEqual(h.reads, [native.id]);
+  h.runTask();
+  h.runTask();
+  assert.deepEqual(h.reads, [native.id, wrapped.id], "known, hidden and system apps are not read");
+  assert.equal(h.tasks.size, 0);
+  const snapshot = h.service.getSnapshot();
+  assert.deepEqual(
+    snapshot.all.map((app) => app.id),
+    [wrapped.id, first.id],
+  );
+  assert.deepEqual(snapshot.realIds, [first.id, wrapped.id]);
+  assert.deepEqual(replies, [true]);
+});
+
+test("marker matches and non-matches are reused by later discoveries and after a restart", () => {
+  const h = harness({ metadata: { [wrapped.id]: marker(wrapped.id) } });
+  const snapshot = h.discover([native, wrapped]);
+  assert.equal(h.discover([native, wrapped]), snapshot);
+  assert.equal(h.reads.length, 2);
+
+  const restarted = harness({ data: h.data });
+  restarted.service.load();
+  restarted.requests[0].done([native, wrapped]);
+  assert.deepEqual(restarted.service.getSnapshot().realIds, [wrapped.id], "the first discovery already has the app");
+  assert.equal(restarted.tasks.size, 0);
+
+  for (const saved of ["{", "{}", JSON.stringify([null, [wrapped.id, 1, true]])]) {
+    const invalid = harness({ data: new Map([["aerotizen.appMarkers.v1", saved]]), metadata: h.metadata });
+    assert.deepEqual(invalid.discover([wrapped]).realIds, [wrapped.id]);
+    assert.equal(invalid.reads.length, 1);
+  }
+});
+
+test("updated, reinstalled and removed apps have their metadata read again", () => {
+  const h = harness({ metadata: { [wrapped.id]: marker(wrapped.id) } });
+  h.discover([native, wrapped]);
+  h.reads.length = 0;
+
+  const updated = { ...wrapped, version: "2" };
+  h.service.load();
+  h.requests.at(-1).done([native, updated]);
+  assert.deepEqual(h.service.getSnapshot().realIds, [wrapped.id], "the card stays while the update is checked");
+  h.discover([native, updated]);
+  assert.deepEqual(h.reads, [wrapped.id]);
+
+  const reinstalled = { ...updated, installDate: new Date(2_000) };
+  h.metadata[wrapped.id] = [];
+  assert.deepEqual(h.discover([native, reinstalled]).realIds, []);
+  assert.deepEqual(h.reads, [wrapped.id, wrapped.id]);
+
+  h.discover([wrapped]);
+  h.reads.length = 0;
+  h.metadata[native.id] = marker(native.id);
+  assert.deepEqual(h.discover([native, wrapped]).realIds, [native.id], "removal forgets the earlier non-match");
+  assert.deepEqual(h.reads, [native.id]);
+});
+
+test("a failed metadata read is retried by the next discovery", () => {
+  const h = harness({ metadata: { [wrapped.id]: null } });
+  assert.deepEqual(h.discover([native, wrapped]).realIds, []);
+  h.metadata[wrapped.id] = marker(wrapped.id);
+  assert.deepEqual(h.discover([native, wrapped]).realIds, [wrapped.id]);
+  assert.deepEqual(h.reads, [native.id, wrapped.id, wrapped.id]);
+});
+
+test("a newer discovery continues an unfinished metadata scan and disposal stops it", () => {
+  const h = harness({ metadata: { [wrapped.id]: marker(wrapped.id) } });
+  h.service.load();
+  h.requests[0].done([wrapped, native]);
+  h.runTask();
+  h.service.load();
+  h.requests[1].done([wrapped, native]);
+  assert.equal(h.tasks.size, 1);
+  assert.deepEqual(h.service.getSnapshot().realIds, [wrapped.id], "finished reads are kept");
+  h.discover([wrapped]);
+  assert.deepEqual(h.reads, [wrapped.id]);
+  assert.equal(harness({ data: h.data }).discover([wrapped]).realIds[0], wrapped.id, "kept reads are also saved");
+  h.service.load();
+  h.requests.at(-1).done([wrapped, native]);
+  assert.equal(h.tasks.size, 1);
+  h.service.dispose();
+  assert.equal(h.tasks.size, 0);
+  assert.deepEqual(h.reads, [wrapped.id]);
+});
+
+test("the TV adapter separates empty metadata from a failed read", () => {
+  let read = () => [];
+  const platform = createAppsPlatform({
+    AeroTizen: { config, tizen: { application: { getAppMetaData: (id) => read(id) } } },
+  });
+  assert.deepEqual(platform.readMetadata(wrapped.id), []);
+  read = (id) => [null, { key: MARKER }, ...marker(id)];
+  assert.deepEqual(platform.readMetadata(wrapped.id), marker(wrapped.id));
+  read = () => undefined;
+  assert.equal(platform.readMetadata(wrapped.id), null);
+  read = () => {
+    throw new Error("Permission denied");
+  };
+  assert.equal(platform.readMetadata(wrapped.id), null);
 });
 
 test("unchanged discovery does not publish or replace arrays; one changed app retains the other card", () => {
