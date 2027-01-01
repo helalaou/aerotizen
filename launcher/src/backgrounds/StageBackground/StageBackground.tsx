@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
+
+import { CinemaCovered } from "../BackgroundLayer/BackgroundLayer";
 
 import styles from "./StageBackground.module.css";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "./stageGeometry";
@@ -14,6 +16,7 @@ interface Props {
 }
 
 export const StageBackground = ({ speed, reportWebGL }: Props) => {
+  const covered = useContext(CinemaCovered);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [tile, setTile] = useState<string | null>(null);
   const animation = useRef<StageAnimation | undefined>(undefined);
@@ -46,8 +49,8 @@ export const StageBackground = ({ speed, reportWebGL }: Props) => {
     };
   }, [reportWebGL]);
   useLayoutEffect(() => {
-    animation.current?.setSpeed(speed);
-  }, [speed, reportWebGL]);
+    animation.current?.setSpeed(covered ? 0 : speed);
+  }, [covered, speed, reportWebGL]);
   return (
     <div class={styles.stage} data-stage-background>
       <canvas class={styles.canvas} data-renderer="webgl" ref={canvas} width={STAGE_WIDTH} height={STAGE_HEIGHT} />
