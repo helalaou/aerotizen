@@ -27,6 +27,9 @@ const openSolid = async (page, theme) => {
   await expect(page).toHaveTitle("aerotizen");
   await expect(page.locator("#grid > [data-id]")).toHaveCount(2);
   await page.locator("#gear").click();
+  // Visit Apps so its section description is available for the typography comparison.
+  await openCategory(page, "apps");
+  await page.keyboard.press("Escape");
   await openCategory(page, "wallpaper");
   await expect(page.locator('[data-key="wallpaper-categories:solid"]')).toHaveAttribute("aria-pressed", "true");
   return errors;
@@ -62,7 +65,9 @@ test(`${theme}: remote-only picker previews, cancels, applies and restores focus
       drawerTitle: paint(document.querySelector("[data-settings-title]"), typography),
       pickerDescription: paint(node.querySelector("[data-settings-heading-description]"), typography),
       sectionDescription: paint(
-        document.querySelector('[data-settings-heading="section"] [data-settings-heading-description]'),
+        document.querySelector(
+          '[data-section-pane="apps"] [data-settings-heading="section"] [data-settings-heading-description]',
+        ),
         typography,
       ),
     };

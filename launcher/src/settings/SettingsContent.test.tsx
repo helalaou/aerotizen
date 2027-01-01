@@ -60,6 +60,8 @@ const openSettings = (request?: () => Promise<unknown>) => {
     },
     timers: window,
   });
+  // The Status page formats clock examples each time it renders.
+  const drawClockPage = vi.spyOn(clock, "formatTime");
   const unwatchBluetooth = vi.fn();
   const headphones = { address: "02:00:00:00:00:01", connected: true, kind: "audio", name: "Headphones", paired: true };
   const inputs = createStore<{ sources: { editName: string; port: string; type: string }[] }>({ sources: [] });
@@ -123,7 +125,7 @@ const openSettings = (request?: () => Promise<unknown>) => {
       passed.push(setting);
     }
   };
-  return { clock, inputs, open, press, settings, unwatchBluetooth, walkDown };
+  return { drawClockPage, inputs, open, press, settings, unwatchBluetooth, walkDown };
 };
 
 test("Tab and Shift+Tab wrap within the active settings pane and sidebar", async () => {
@@ -149,13 +151,11 @@ test("Tab and Shift+Tab wrap within the active settings pane and sidebar", async
   expect(focusedKey()).toBe("automatic-return");
 });
 
-test("moving through the sections draws no page again, even after a setting has changed", async () => {
-  const { clock, press, settings } = openSettings();
+test("opening Settings and moving through the sidebar defer Status until it is opened", async () => {
+  const { drawClockPage, press, settings } = openSettings();
   await openCategory("appearance");
   await act(() => settings.update({ performanceMode: true }));
   press(KEY.BACK);
-  // The clock page asks for its examples each time it is drawn.
-  const drawClockPage = vi.spyOn(clock, "formatTime");
   const sections = ["section:apps", "section:wallpaper", "section:status", "section:weather"];
   const passed = sections.map(() => {
     press(KEY.DOWN);
@@ -163,11 +163,13 @@ test("moving through the sections draws no page again, even after a setting has 
   });
   expect(passed).toEqual(sections);
   expect(drawClockPage).not.toHaveBeenCalled();
+  press(KEY.UP);
+  press(KEY.RIGHT);
+  expect(drawClockPage).toHaveBeenCalled();
 });
 
 test("a change draws only the page on the screen, and the others show it when they are opened", async () => {
-  const { clock, open, press, settings } = openSettings();
-  const drawClockPage = vi.spyOn(clock, "formatTime");
+  const { drawClockPage, open, press, settings } = openSettings();
   const networkShown = () => document.querySelector("[data-key=network-visibility]")?.getAttribute("aria-checked");
   await act(() => settings.update({ showNetwork: false }));
   expect(drawClockPage).not.toHaveBeenCalled();
