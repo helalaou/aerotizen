@@ -18,7 +18,6 @@ const setup = (installer: LauncherInstaller | null, tizenVersion: string | null 
   environment.current = {
     drawer: createStore<SettingsDrawerState>({ category: "about", expanded: true }),
     navigation: createNavigation(() => undefined),
-    services: { readHomeControl: () => Promise.resolve({ status: "unavailable" }) },
     updates: createLauncherUpdates("3.8.0", installer, tizenVersion),
   };
   renderWithEnglish(<AboutSettings active />);

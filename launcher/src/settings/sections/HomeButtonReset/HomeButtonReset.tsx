@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 
 import type { HomeControlReply, HomeRoutingReceipt } from "../../../contracts/homeControl";
 import type { MessageKey } from "../../../shared/i18n/catalogues";
@@ -33,29 +33,11 @@ const fromComputer = (receipt: HomeRoutingReceipt) =>
   receipt.mode !== "blocked" || receipt.transaction !== null || receipt.baseline_sha256 !== null;
 
 // Shown only while the background service reports a mode other than the watcher.
-export const HomeButtonReset = ({ active }: { active: boolean }) => {
+export const HomeButtonReset = ({ receipt: initialReceipt }: { receipt: HomeRoutingReceipt }) => {
   const { t } = useTranslation();
   const { services } = useSettingsEnvironment();
-  const [state, setState] = useState<State | null>(null);
+  const [state, setState] = useState<State>({ phase: "ready", receipt: initialReceipt });
   const running = useRef(false);
-  useEffect(() => {
-    if (!active) {
-      setState(null);
-      return;
-    }
-    let current = true;
-    void services.readHomeControl().then((reply) => {
-      if (current && reply.status === "ok" && reply.homeControl && reply.homeControl.mode !== "watcher") {
-        setState({ phase: "ready", receipt: reply.homeControl });
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [active, services]);
-  if (!state) {
-    return null;
-  }
   const finish = (reply: HomeControlReply, receipt: HomeRoutingReceipt) => {
     if (reply.status === "ok" && reply.homeControl?.mode === "watcher") {
       setState({ phase: "done", receipt: reply.homeControl });

@@ -17,6 +17,7 @@ export interface SettingsLayout extends SettingsInventorySnapshot {
   hdmiExceptionsEnabled: boolean;
   homeLayout: HomeLayoutId;
   locationLabel?: string;
+  nativeHome: boolean;
   timeEnabled: boolean;
   weatherEnabled: boolean;
 }
@@ -40,6 +41,7 @@ export const useSettingsNavigation = (
     dateEnabled,
     hdmiExceptionsEnabled,
     homeLayout,
+    nativeHome,
   }: SettingsLayout,
 ) => {
   const { language } = useTranslation();
@@ -92,6 +94,7 @@ export const useSettingsNavigation = (
     dateEnabled,
     hdmiExceptionsEnabled,
     homeLayout,
+    nativeHome,
     language,
     navigation,
     settings,

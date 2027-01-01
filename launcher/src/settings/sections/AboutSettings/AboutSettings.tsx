@@ -1,6 +1,7 @@
 import { Cable, Clock, Download, History, Image, Languages, LayoutGrid, Palette, RefreshCw, Tv } from "lucide-preact";
 import { useEffect } from "preact/hooks";
 
+import type { HomeRoutingReceipt } from "../../../contracts/homeControl";
 import type { LauncherComputerPart, LauncherInstallStatus, LauncherUpdateCheck } from "../../../contracts/updates";
 import { Wordmark } from "../../../shared/components/Wordmark/Wordmark";
 import { useStore } from "../../../shared/hooks/useStore";
@@ -49,7 +50,12 @@ const COMPUTER_CHANGE_MESSAGES: Readonly<Record<LauncherComputerPart, MessageKey
 };
 const TV_INSTALL_STATUSES: readonly LauncherInstallStatus[] = ["ready", "installing"];
 
-export const AboutSettings = ({ active }: { active: boolean }) => {
+interface Props {
+  active: boolean;
+  homeControl?: HomeRoutingReceipt;
+}
+
+export const AboutSettings = ({ active, homeControl }: Props) => {
   const { updates, drawer } = useSettingsEnvironment();
   const { t } = useTranslation();
   const { check, computerChanges, install, installedVersion, latestVersion, releaseNotes, unread } = useStore(updates);
@@ -70,7 +76,7 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
   }, [active, drawer, state, unread, updates]);
   return (
     <>
-      <HomeButtonReset active={active} />
+      {homeControl && homeControl.mode !== "watcher" && <HomeButtonReset receipt={homeControl} />}
       <header class={styles.header}>
         <div>
           <Wordmark class={styles.wordmark} />
