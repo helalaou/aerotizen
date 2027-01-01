@@ -106,11 +106,14 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
     });
   }, [env, rtl]);
 
-  const speedText = (direction: "download" | "upload", megabits: number | null) => {
+  const speedValue = (direction: "download" | "upload", megabits: number | null) => {
+    if (measuring === direction) {
+      return <Icon icon={LoaderCircle} class={styles.spinner} label={t("connection.measuring")} />;
+    }
     if (megabits !== null) {
       return t("connection.mbps", { speed: formatSpeed(megabits, language) });
     }
-    return t(measuring === direction ? "connection.measuring" : "settings.tv.notAvailable");
+    return t("settings.tv.notAvailable");
   };
   return (
     <>
@@ -155,11 +158,11 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
             <>
               <dt class={styles.term}>{t("connection.speed")}</dt>
               <dd class={styles.value} data-connection-speed="download">
-                <bdi>{speedText("download", downloadMbps)}</bdi>
+                <bdi>{speedValue("download", downloadMbps)}</bdi>
               </dd>
               <dt class={styles.term}>{t("connection.uploadSpeed")}</dt>
               <dd class={styles.value} data-connection-speed="upload">
-                <bdi>{measuring === "download" ? WAITING : speedText("upload", uploadMbps)}</bdi>
+                <bdi>{measuring === "download" ? WAITING : speedValue("upload", uploadMbps)}</bdi>
               </dd>
             </>
           )}

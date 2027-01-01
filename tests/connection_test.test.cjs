@@ -95,7 +95,7 @@ test("the first server to answer proves the internet works and runs the download
   assert.ok(h.downloads().every(({ url }) => url.startsWith(origin)));
 });
 
-test("the speed leaves out the slow start and settles when the measurement ends", () => {
+test("the download excludes warm-up and publishes only the final speed", () => {
   const h = harness();
   h.service.start();
   h.pings()[0].done(true);
@@ -106,7 +106,7 @@ test("the speed leaves out the slow start and settles when the measurement ends"
   h.tick(1_000);
   assert.deepEqual(
     { ...h.service.getSnapshot() },
-    { downloadMbps: 8, internet: "online", measuring: "download", uploadMbps: null },
+    { downloadMbps: null, internet: "online", measuring: "download", uploadMbps: null },
   );
   download.progress(3_001_000);
   h.tick(4_000);
@@ -153,8 +153,11 @@ test("the upload follows on the same server and ends the measurement", () => {
   h.tick(5_000);
   const [upload] = h.uploads();
   assert.equal(new URL(upload.url).origin, new URL(h.downloads()[0].url).origin);
+  upload.progress(100_000);
+  h.tick(500);
+  assert.equal(h.service.getSnapshot().uploadMbps, null);
   upload.progress(500_000);
-  h.tick(4_000);
+  h.tick(3_500);
   assert.deepEqual(
     { ...h.service.getSnapshot() },
     { downloadMbps: 1.6, internet: "online", measuring: null, uploadMbps: 1 },

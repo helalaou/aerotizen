@@ -54,15 +54,24 @@ test.each([
   expect(screen.getByText(verdict)).toBeDefined();
 });
 
-test("the verdict follows the download, without waiting for the upload", async () => {
+test("the spinner follows the active measurement and each completed speed stays visible", async () => {
   const h = harness(WIFI, { ...ONLINE, measuring: "download" });
-  expect(screen.getByText("Measuring…")).toBeDefined();
-  await act(() => h.test.set({ ...ONLINE, measuring: "download", downloadMbps: 40 }));
-  expect(screen.getByText("40 Mbps")).toBeDefined();
+  const spinner = () => screen.queryByRole("img", { name: "Measuring…" });
+  const download = h.container.querySelector('[data-connection-speed="download"]');
+  const upload = h.container.querySelector('[data-connection-speed="upload"]');
+  expect(spinner()?.closest("dd")).toBe(download);
+  expect(screen.getByText("–")).toBeDefined();
   expect(screen.queryByText("Fast enough for 4K.")).toBeNull();
-  await act(() => h.test.set({ ...ONLINE, measuring: "upload", downloadMbps: 40, uploadMbps: 7.5 }));
-  expect(screen.getByText("7.5 Mbps")).toBeDefined();
+
+  await act(() => h.test.set({ ...ONLINE, measuring: "upload", downloadMbps: 40 }));
+  expect(screen.getByText("40 Mbps")).toBeDefined();
   expect(screen.getByText("Fast enough for 4K.")).toBeDefined();
+  expect(spinner()?.closest("dd")).toBe(upload);
+
+  await act(() => h.test.set({ ...ONLINE, downloadMbps: 40, uploadMbps: 7.5 }));
+  expect(spinner()).toBeNull();
+  expect(screen.getByText("40 Mbps")).toBeDefined();
+  expect(screen.getByText("7.5 Mbps")).toBeDefined();
 });
 
 test("the signal shows for Wi-Fi only", async () => {

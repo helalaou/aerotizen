@@ -83,6 +83,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+.spinner {
+  display: inline-block;
+  vertical-align: middle;
+  animation: spin var(--motion-duration-spinner) linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 .verdict {
   /* Keeps the box still when the verdict arrives. */
   min-height: 1.35em;
