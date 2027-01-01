@@ -701,7 +701,7 @@ def cmd_home(args):
                 print("Use --yes only when ready to change Home on the TV.")
             return
         provider = None
-        if not writing and getattr(args, "root", False):
+        if getattr(args, "root", False):
             executable = args.root_tool or shutil.which("samsung-tv-root")
             sdb = args.sdb or os.environ.get("SDB") or shutil.which("sdb")
             if not executable or not sdb:
@@ -720,6 +720,7 @@ def cmd_home(args):
                     args.home_command,
                     backup=args.backup,
                     state_dir=STATE_DIR,
+                    provider=provider,
                 )
             else:
                 status = home.read_status(session, provider, info)
@@ -940,19 +941,18 @@ def main():
     command.set_defaults(fn=cmd_home_diagnose)
     for name in ("status", "backup", "apply", "restore"):
         command = commands.add_parser(name)
-        if name in ("status", "backup"):
-            root_options = command
-            if name == "status":
-                root_options = command.add_mutually_exclusive_group()
-                root_options.add_argument(
-                    "--paired", action="store_true", help="read current settings using the paired TV helper"
-                )
+        root_options = command
+        if name == "status":
+            root_options = command.add_mutually_exclusive_group()
             root_options.add_argument(
-                "--root", action="store_true", help="use temporary root instead of the default SDK user"
+                "--paired", action="store_true", help="read current settings using the paired TV helper"
             )
-            command.add_argument("--root-tool", type=Path, help="verified samsung-tv-root v0.0.12 executable")
-            command.add_argument("--sdb", type=Path, help="Samsung SDB executable for --root")
-        elif name in ("apply", "restore"):
+        root_options.add_argument(
+            "--root", action="store_true", help="use temporary root instead of the default SDK user"
+        )
+        command.add_argument("--root-tool", type=Path, help="verified samsung-tv-root v0.0.12 executable")
+        command.add_argument("--sdb", type=Path, help="Samsung SDB executable for --root")
+        if name in ("apply", "restore"):
             command.add_argument(
                 "--yes", action="store_true", help="allow Home writes; default is an offline preview"
             )

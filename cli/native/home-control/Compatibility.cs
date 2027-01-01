@@ -15,8 +15,8 @@ namespace AeroTizen.Home
 
         internal static void RequireRuntime(int pointerSize, Architecture architecture, uint uid, IDictionary<string, string> os)
         {
-            if (pointerSize != 4 || architecture != Architecture.Arm || uid != 901)
-                throw new Exception("Native Home requires a 32-bit ARM Tizen runtime and SDK UID 901; root is not used.");
+            if (pointerSize != 4 || architecture != Architecture.Arm || (uid != 901 && uid != 0))
+                throw new Exception("Native Home requires a 32-bit ARM Tizen runtime and SDK UID 901 or temporary root.");
             string id, build, version;
             if (!os.TryGetValue("ID", out id) || id != "tizen" ||
                 !os.TryGetValue("BUILD_ID", out build) || string.IsNullOrWhiteSpace(build) ||

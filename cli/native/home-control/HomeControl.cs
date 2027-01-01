@@ -178,8 +178,8 @@ internal static class HomeControl
         try
         {
             uid = NativePlatform.getuid();
-            if (args.Length != 1 || IntPtr.Size != 4 || uid != 901)
-                throw new Exception("Expected one request file and 32-bit SDK UID 901; root is not used.");
+            if (args.Length != 1 || IntPtr.Size != 4 || (uid != 901 && uid != 0))
+                throw new Exception("Expected one request file and 32-bit SDK UID 901 or temporary root.");
             var request = trace.Run("read_request", () => ReadRequest(args[0]));
             action = request.Action;
             using (var guard = trace.Run("writer_lock", () => new FileStream("/home/owner/share/tmp/sdk_tools/.aerotizen-home-control.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)))

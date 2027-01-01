@@ -610,7 +610,7 @@ static class Program
         });
         Test("64-bit process refuses before writes", () => { Refused(new Fake { PointerSize = 8 }, Request()); });
         Test("non-ARM process refuses before writes", () => { Refused(new Fake { ProcessArchitecture = Architecture.X86 }, Request()); });
-        Test("root cannot substitute for SDK UID 901", () => { Refused(new Fake { Uid = 0 }, Request()); });
+        Test("temporary root is accepted like SDK UID 901", () => { Check(Policy.Execute(new Fake { Uid = 0 }, Request()).Success); });
         Test("non-Tizen runtime refuses before writes", () => {
             var fake = new Fake(); fake.Os["ID"] = "linux"; Refused(fake, Request());
         });

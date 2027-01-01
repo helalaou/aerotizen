@@ -1,4 +1,4 @@
-"""Guarded, explicit SDK-only Home assignment and exact baseline restore."""
+"""Guarded Home assignment and exact baseline restore over the SDK user or temporary root."""
 
 import base64
 import hashlib
@@ -19,6 +19,10 @@ from aerotizen.sdb import SdbError
 PAYLOAD_PATH = Path(__file__).parent / "helpers/home-control.json"
 HELPER_FILES = ("AeroTizenHomeControl.dll", "AeroTizenHomeControl.runtimeconfig.json")
 PREFIX = "AEROTIZEN_HOME_CONTROL="
+ROOT_EXIT_PREFIX = "AEROTIZEN_HOME_CONTROL_EXIT="
+ROOT_CLEANUP_MARKER = "AEROTIZEN_HOME_CONTROL_CLEANED"
+ROOT_COMMAND_LIMIT = 65536
+ROOT_CHUNK_CHARS = 49152
 MAX_RECEIPT_BYTES = 2 * 1024 * 1024
 MAX_RECOVERY_CHAIN = 128
 MAX_RECOVERY_RECEIPTS = 1024
@@ -96,7 +100,7 @@ def _write_receipt(path, document, *, create=False):
         temporary.unlink(missing_ok=True)
 
 
-def parse_result(output, action, exit_code):
+def parse_result(output, action, exit_code, *, expected_uid=901):
     records = [line[len(PREFIX) :] for line in output.splitlines() if line.startswith(PREFIX)]
     try:
         if len(records) != 1:
@@ -107,7 +111,7 @@ def parse_result(output, action, exit_code):
             type(document["schema_version"]) is not int
             or document["schema_version"] != 1
             or type(document["uid"]) is not int
-            or document["uid"] != 901
+            or document["uid"] != expected_uid
             or document["action"] != action
             or type(result["Success"]) is not bool
             or type(result["RolledBack"]) is not bool
@@ -122,6 +126,71 @@ def parse_result(output, action, exit_code):
         raise home.HomeError(
             "Native Home control result was not confirmed; inspect status before retrying."
         ) from exc
+
+
+def _control_commands(files, request_bytes):
+    """Stage and run the control helper inside one verified root session.
+
+    The control payload is larger than the single double-encoded command the read
+    path uses, so it is written in backslash-free base64 chunks across ordered
+    commands that share one staged directory. Only the run command absorbs a
+    non-zero helper exit, so staging corruption still fails the root session.
+    """
+    directory = f"/tmp/aerotizen-home-control-{secrets.token_hex(12)}"
+    dll, runtimeconfig = HELPER_FILES
+    staged = (("dll.b64", dll), ("rc.b64", runtimeconfig), ("request.b64", "request.json"))
+    payload = {dll: files[dll], runtimeconfig: files[runtimeconfig], "request.json": request_bytes}
+    commands = [f"mkdir -m 700 {directory}"]
+    for encoded_name, target in staged:
+        encoded = base64.b64encode(payload[target]).decode()
+        for offset in range(0, len(encoded), ROOT_CHUNK_CHARS):
+            redirect = ">" if offset == 0 else ">>"
+            chunk = encoded[offset : offset + ROOT_CHUNK_CHARS]
+            commands.append(f"printf %s '{chunk}' {redirect} {directory}/{encoded_name}")
+    decode = []
+    for encoded_name, target in staged:
+        digest = hashlib.sha256(payload[target]).hexdigest()
+        decode.append(f"base64 -d {directory}/{encoded_name} > {directory}/{target}")
+        decode.append(f"echo '{digest}  {directory}/{target}' | sha256sum -c - >/dev/null")
+    commands.append(" && ".join(decode))
+    run_index = len(commands)
+    commands.append(
+        f"/usr/bin/dotnet {directory}/{dll} {directory}/request.json; "
+        f'status=$?; echo "{ROOT_EXIT_PREFIX}$status"; exit 0'
+    )
+    staged_names = (dll, runtimeconfig, "request.json", "dll.b64", "rc.b64", "request.b64")
+    removals = " ".join(f"{directory}/{name}" for name in staged_names)
+    commands.append(f"rm -f {removals} && rmdir {directory} && echo {ROOT_CLEANUP_MARKER}")
+    for command in commands:
+        if len(command.encode()) > ROOT_COMMAND_LIMIT:
+            raise home.HomeError("A Home control staging command exceeds the root transport size limit.")
+    return tuple(commands), run_index
+
+
+def _root_transport(session, provider, files, request_bytes):
+    commands, run_index = _control_commands(files, request_bytes)
+    evidence = session.root(provider, commands)
+    results = evidence["commands"]
+    run = results[run_index]
+    cleaned = sum(line == ROOT_CLEANUP_MARKER for result in results for line in result["stdout"].splitlines())
+    exits = [
+        line[len(ROOT_EXIT_PREFIX) :]
+        for line in run["stdout"].splitlines()
+        if line.startswith(ROOT_EXIT_PREFIX)
+    ]
+    if cleaned != 1 or len(exits) != 1 or not re.fullmatch(r"[0-9]{1,3}", exits[0]):
+        raise home.HomeError(
+            "Native Home control over temporary root was not confirmed; inspect status before retrying."
+        )
+    return {
+        "access": "temporary_root",
+        "stdout": run["stdout"],
+        "exit_code": int(exits[0]),
+        "authenticated": evidence["authenticated"],
+        "system_files_unchanged": evidence["system_files_unchanged"],
+        "upstream_staging_cleaned": evidence["staging_cleaned"],
+        "staging_cleaned": True,
+    }
 
 
 def _receipt_request(path, token, raw, digest):
@@ -223,20 +292,34 @@ def _boot_restore_transaction(status, backup, raw, digest):
 
 
 def _check_compatibility(status):
-    """Require a successful SDK query and complete typed settings, on any model."""
+    """Require a successful SDK or temporary-root query and complete typed settings, on any model."""
     if status["device"].get("cpu_arch") not in ("arm", "armv7", "armv7l"):
         raise home.HomeError("Native Home needs a 32-bit ARM Tizen runtime; no write was attempted.")
     evidence = status.get("evidence", {})
-    if (
-        evidence.get("access") != "sdk_uid_901"
-        or type(evidence.get("uid")) is not int
-        or evidence["uid"] != 901
-        or any(
-            evidence.get(key) is not True
-            for key in ("authenticated", "sdk_staging_cleaned", "query_staging_cleaned")
+    access = evidence.get("access")
+    if access == "sdk_uid_901":
+        expected_uid = 901
+        required = ("authenticated", "sdk_staging_cleaned", "query_staging_cleaned")
+    elif access == "temporary_root":
+        expected_uid = 0
+        required = (
+            "authenticated",
+            "query_staging_cleaned",
+            "upstream_staging_cleaned",
+            "system_files_unchanged",
         )
+    else:
+        raise home.HomeError(
+            "A verified SDK UID 901 or temporary-root Home query is required; no write was attempted."
+        )
+    if (
+        type(evidence.get("uid")) is not int
+        or evidence["uid"] != expected_uid
+        or any(evidence.get(key) is not True for key in required)
     ):
-        raise home.HomeError("A verified SDK UID 901 Home query is required; no write was attempted.")
+        raise home.HomeError(
+            "A verified SDK UID 901 or temporary-root Home query is required; no write was attempted."
+        )
     try:
         current = status["home"]
         if current["operation"] != home.OPERATION or set(current["settings"]) != set(home.SETTINGS):
@@ -297,10 +380,10 @@ def _start_launcher(session):
             raise home.HomeError("The TV could not start aerotizen. " + START_RECOVERY) from exc
 
 
-def _wait_for_control_service(session, info, original):
+def _wait_for_control_service(session, info, original, provider):
     deadline = time.monotonic() + SERVICE_START_TIMEOUT
     while time.monotonic() < deadline:
-        status = home.read_status(session, None, info)
+        status = home.read_status(session, provider, info)
         if not _check_preflight(status, original):
             raise home.HomeError("aerotizen installation changed during startup; no write was attempted.")
         if status["watcher"].get("reachable") is True:
@@ -316,11 +399,11 @@ def _wait_for_control_service(session, info, original):
     )
 
 
-def change(session, info, action, *, backup=None, state_dir=None):
+def change(session, info, action, *, backup=None, state_dir=None, provider=None):
     if action not in ("apply", "restore"):
         raise home.HomeError("Unknown Home action.")
     files = load_helper()
-    status = home.read_status(session, None, info)
+    status = home.read_status(session, provider, info)
     identity = status["device"]["identity_sha256"]
     backup = (
         Path(backup).expanduser().absolute()
@@ -342,7 +425,7 @@ def change(session, info, action, *, backup=None, state_dir=None):
                 "aerotizen is installed but its control service is unavailable; start it and retry."
             )
         _start_launcher(session)
-        status = _wait_for_control_service(session, info, original)
+        status = _wait_for_control_service(session, info, original, provider)
         if hashlib.sha256(backup.read_bytes()).hexdigest() != digest:
             raise home.HomeError("The backup changed during startup; no write was attempted.")
     if installed and action == "apply":
@@ -395,11 +478,17 @@ def change(session, info, action, *, backup=None, state_dir=None):
     _write_receipt(receipt_path, receipt, create=True)  # Durable recovery data precedes the writer.
     host_stage = "writer_response"
     try:
-        files["request.json"] = json.dumps(request).encode()
-        native = sdk.run(session, files, HELPER_FILES[0], ("request.json",))
+        request_bytes = json.dumps(request).encode()
+        if provider is None:
+            files["request.json"] = request_bytes
+            native = sdk.run(session, files, HELPER_FILES[0], ("request.json",))
+            expected_uid = 901
+        else:
+            native = _root_transport(session, provider, files, request_bytes)
+            expected_uid = 0
         receipt["transport"] = native
         _write_receipt(receipt_path, receipt)
-        result = parse_result(native["stdout"], action, native["exit_code"])
+        result = parse_result(native["stdout"], action, native["exit_code"], expected_uid=expected_uid)
         host_stage = "native_result"
         receipt["native_result"] = result
         diagnostics.event("home.native_result", result=result)
@@ -426,7 +515,7 @@ def change(session, info, action, *, backup=None, state_dir=None):
                 (result.get("Error") or "Home control failed.") + details + f" Receipt: {receipt_path}"
             )
         host_stage = "final_verification"
-        final = home.read_status(session, None, info)
+        final = home.read_status(session, provider, info)
         expected = original["home"]["default_app"] if action == "restore" else home.releases.APP_ID
         expected_settings = {key: dict(value) for key, value in original["home"]["settings"].items()}
         startup_settings_restored = result.get("StartupSettingsRestored", False)

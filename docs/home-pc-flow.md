@@ -1,6 +1,9 @@
 # Home button and startup
 
-Both Home options run on the TV after setup and work without root.
+Both Home options run on the TV after setup and need no root afterward. Setup
+normally writes through the SDK transport, which needs no root either. Some TVs
+reject that write path; there, apply and restore can use a temporary-root
+transport instead (see [Apply with temporary root](#apply-with-temporary-root)).
 
 | Option                         | What happens when you press Home                                                                                |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
@@ -109,6 +112,32 @@ result in the CLI.
 
 For the old `--boot` workflow, see the [CLI 2.6.0 instructions](https://github.com/helalaou/aerotizen/blob/cli-v2.6.0/README.md#choose-how-home-works).
 
+### Apply with temporary root
+
+The default transport writes Home as Samsung's SDK user and needs no root. Some
+TVs reject that SDK write path. On those, pass `--root` to apply or restore to
+write through a temporary-root session instead, provided `samsung-tv-root` can
+acquire root on that model and firmware:
+
+```sh
+aerotizen --tv TV_IP home apply --yes --root --root-tool PATH --sdb PATH
+aerotizen --tv TV_IP home restore --yes --root --root-tool PATH --sdb PATH
+```
+
+`--root` reuses the verified `samsung-tv-root` v0.0.12 and the transient-root
+handoff already used by [`home status --root`](home-read-only.md): its executable
+and payloads must come from a verified upstream archive, with Samsung SDB and
+OpenSSL on the host. Use `--root-tool PATH` and `--sdb PATH`, or put the
+executables on `PATH`; `SDB` can select Samsung's executable. There is no
+automatic escalation; without `--root`, apply and restore only use the SDK transport.
+
+Temporary root changes neither what apply writes nor how it is guarded. The same
+baseline, device, firmware and control-service checks run, the same `transactions/`
+journal and rollback apply, and the writer still verifies each setting it changes.
+The CLI acquires root for the write and releases it afterward. It installs no boot
+hook and leaves the persistent `org.aerotizen.roothelper` untouched. See
+[device sessions and temporary root](device-session.md) for the handoff.
+
 ### Verify on the TV
 
 Disconnect TV or One Connect power for 60 seconds, then restart. Check which app
@@ -187,8 +216,9 @@ no app-private backup upload or download command in this flow.
 
 ## Compatibility and testing on another TV
 
-Apply and restore check for an SDK UID 901 connection, a 32-bit ARM Tizen runtime,
-complete Home and startup values, and the required native functions. Apply also
+Apply and restore check for an SDK UID 901 connection, or a verified temporary-root
+session when you pass `--root`, a 32-bit ARM Tizen runtime, complete Home and startup
+values, and the required native functions. Apply also
 checks the launcher and its control service. A failed compatibility check stops
 before any Home writes or watcher handoff. The backup must match the TV, firmware,
 OS and architecture. The CLI saves the write request and baseline under

@@ -282,7 +282,9 @@ def test_other_models_roundtrip_their_own_original_values(
         "arm64",
         "x86",
         "missing_arch",
-        "root",
+        "root_wrong_uid",
+        "root_unclean",
+        "root_unchanged",
         "wrong_uid",
         "unauthenticated",
         "unclean_query",
@@ -298,8 +300,18 @@ def test_incompatible_state_never_journals_or_invokes_writer(monkeypatch, tmp_pa
     if failure in ("arm64", "x86", "missing_arch"):
         status["device"]["cpu_arch"] = None if failure == "missing_arch" else failure
     saved = home.save_backup(status, state_dir=tmp_path)
-    if failure == "root":
-        status["evidence"].update(access="temporary_root", uid=0)
+    if failure == "root_wrong_uid":
+        status["evidence"].update(
+            access="temporary_root", uid=5001, upstream_staging_cleaned=True, system_files_unchanged=True
+        )
+    elif failure == "root_unclean":
+        status["evidence"].update(
+            access="temporary_root", uid=0, upstream_staging_cleaned=False, system_files_unchanged=True
+        )
+    elif failure == "root_unchanged":
+        status["evidence"].update(
+            access="temporary_root", uid=0, upstream_staging_cleaned=True, system_files_unchanged=False
+        )
     elif failure == "wrong_uid":
         status["evidence"]["uid"] = 5001
     elif failure == "unauthenticated":
@@ -323,6 +335,70 @@ def test_incompatible_state_never_journals_or_invokes_writer(monkeypatch, tmp_pa
     with pytest.raises(home.HomeError):
         home_control.change(object(), {}, action, backup=saved["path"], state_dir=tmp_path)
     assert not list(tmp_path.rglob("transactions/*.json"))
+
+
+class _FakeRootSession:
+    """A session.root stand-in that returns one crafted root-command transcript."""
+
+    def __init__(self, *, exit_status="0", emit_cleanup=True):
+        self.exit_status = exit_status
+        self.emit_cleanup = emit_cleanup
+        self.commands = None
+
+    def root(self, provider, commands):
+        self.commands = commands
+        results = [
+            {"command": command, "exit_code": 0, "timed_out": False, "stdout": "", "stderr": ""}
+            for command in commands
+        ]
+        run_index = len(commands) - 2
+        results[run_index]["stdout"] = (
+            f"{home_control.PREFIX}placeholder\n{home_control.ROOT_EXIT_PREFIX}{self.exit_status}"
+        )
+        if self.emit_cleanup:
+            results[-1]["stdout"] = home_control.ROOT_CLEANUP_MARKER
+        return {
+            "commands": results,
+            "authenticated": True,
+            "system_files_unchanged": True,
+            "staging_cleaned": True,
+        }
+
+
+def test_control_commands_stage_without_backslashes_within_size_limit():
+    files = home_control.load_helper()
+    request = json.dumps({"schema_version": 1, "action": "apply"}).encode()
+    commands, run_index = home_control._control_commands(files, request)
+    assert commands[0].startswith("mkdir -m 700 /tmp/aerotizen-home-control-")
+    assert all("\\" not in command for command in commands)
+    assert all(len(command.encode()) <= home_control.ROOT_COMMAND_LIMIT for command in commands)
+    assert "/usr/bin/dotnet" in commands[run_index]
+    assert home_control.ROOT_EXIT_PREFIX in commands[run_index]
+    assert commands[-1].endswith(home_control.ROOT_CLEANUP_MARKER)
+
+
+def test_root_transport_maps_evidence_and_preserves_helper_exit():
+    files = home_control.load_helper()
+    request = json.dumps({"schema_version": 1, "action": "apply"}).encode()
+    session = _FakeRootSession(exit_status="1")
+    native = home_control._root_transport(session, object(), files, request)
+    assert native["access"] == "temporary_root"
+    assert native["exit_code"] == 1
+    assert native["authenticated"] is True
+    assert native["system_files_unchanged"] is True
+    assert native["upstream_staging_cleaned"] is True
+    assert native["staging_cleaned"] is True
+    assert session.commands[0].startswith("mkdir -m 700 ")
+
+
+@pytest.mark.parametrize(
+    "session",
+    [_FakeRootSession(emit_cleanup=False), _FakeRootSession(exit_status="oops")],
+)
+def test_root_transport_refuses_unconfirmed_session(session):
+    files = home_control.load_helper()
+    with pytest.raises(home.HomeError):
+        home_control._root_transport(session, object(), files, b"{}")
 
 
 def test_failed_native_apply_retains_rollback_result_and_original(monkeypatch, tmp_path, status):
