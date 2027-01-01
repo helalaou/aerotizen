@@ -1,4 +1,5 @@
 import ar from "./ar.json";
+import cs from "./cs.json";
 import de from "./de.json";
 import deCH from "./de-CH.json";
 import en from "./en.json";
@@ -25,6 +26,7 @@ import zhCN from "./zh-CN.json";
 export type MessageKey = keyof typeof en;
 
 const arabic = { name: "العربية", messages: ar, direction: "rtl" as const };
+const czech = { name: "Čeština", messages: cs };
 const german = { name: "Deutsch", messages: de };
 const swissStandardGerman = { name: "Deutsch (Schweiz)", messages: deCH };
 const english = { name: "English (US)", messages: en };
@@ -52,6 +54,7 @@ export const catalogues: Readonly<
   Record<string, { name: string; messages: Partial<Record<MessageKey, string>>; direction?: "rtl" }>
 > = {
   ar: arabic,
+  cs: czech,
   de: german,
   "de-CH": swissStandardGerman,
   en: english,
