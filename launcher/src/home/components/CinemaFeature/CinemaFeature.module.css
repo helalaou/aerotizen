@@ -54,7 +54,14 @@
 }
 
 .details {
+  --title-line-height: 1.04;
+
   position: absolute;
+  display: grid;
+  /* Centre two title lines and reserve the bar even when playback has not started. */
+  grid-template-rows: calc(2em * var(--title-line-height)) auto 6px;
+  grid-row-gap: 12px;
+  font-size: 58px;
   width: 840px;
   -webkit-margin-start: var(--home-side-padding);
   transform: translateY(-50%);
@@ -63,14 +70,15 @@
 }
 
 .title {
+  align-self: end;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
   overflow-wrap: break-word;
-  font-size: 58px;
+  font-size: inherit;
   font-weight: var(--home-section-heading-weight, 500);
-  line-height: 1.04;
+  line-height: var(--title-line-height);
 
   [dir="rtl"] & {
     text-align: right;
@@ -81,7 +89,6 @@
   display: flex;
   align-items: baseline;
   width: var(--cinema-programme-width, 400px);
-  margin-top: 12px;
   font-size: 26px;
   line-height: 1.25;
 }
@@ -104,8 +111,6 @@
 
 .progress {
   width: var(--cinema-programme-width, 400px);
-  height: 6px;
-  margin-top: 12px;
   border-radius: 3px;
   overflow: hidden;
   background: var(--continue-progress-track);
