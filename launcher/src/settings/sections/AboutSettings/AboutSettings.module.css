@@ -19,8 +19,9 @@
 }
 
 .check {
-  flex: none;
-  max-width: 50%;
+  display: grid;
+  justify-items: end;
+  width: 50%;
 
   .actionLabel {
     white-space: nowrap;
@@ -168,5 +169,7 @@
 .checkStatus {
   --settings-hint-margin: 8px 0 0;
 
+  /* Reserve one line for the result before the check starts. */
+  min-height: 1.3em;
   text-align: end;
 }

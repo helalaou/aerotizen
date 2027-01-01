@@ -79,7 +79,6 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
         <div class={styles.check} data-settings-field-controls>
           <ChoiceOption
             id="about:check-updates"
-            fill
             inline
             busy={check === "checking"}
             disabled={check === "checking"}
@@ -90,7 +89,7 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
               {t("settings.about.checkForUpdates")}
             </span>
           </ChoiceOption>
-          <SettingsHint class={styles.checkStatus} role="status" data-update-check={check} hidden={!checkMessage}>
+          <SettingsHint class={styles.checkStatus} role="status" data-update-check={check} aria-hidden={!checkMessage}>
             {checkMessage && t(checkMessage)}
           </SettingsHint>
         </div>
