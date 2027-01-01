@@ -6,14 +6,14 @@
   --motion-duration-enter: 0.2s;
   --motion-duration-header-focus: 0.18s;
   --motion-duration-continue-focus: 0.17s;
-  --motion-duration-scroll: 0.22s;
+  --motion-duration-scroll: 0.11s;
   --motion-duration-viewport: 0.32s;
   --motion-duration-page: 0.24s;
   --motion-duration-backdrop: 0.13s;
   --motion-duration-menu: 0.14s;
   --motion-duration-reorder: 1s;
   --motion-duration-spinner: 1s;
-  --motion-scroll-behavior: smooth;
+  --motion-screen-scroll-ms: 200;
 }
 
 :root[data-performance-mode="true"] {
@@ -30,7 +30,7 @@
   --motion-duration-menu: 0s;
   --motion-duration-reorder: 0s;
   --motion-duration-spinner: 0s;
-  --motion-scroll-behavior: auto;
+  --motion-screen-scroll-ms: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -48,6 +48,6 @@
     --motion-duration-menu: 0s;
     --motion-duration-reorder: 0s;
     --motion-duration-spinner: 0s;
-    --motion-scroll-behavior: auto;
+    --motion-screen-scroll-ms: 0;
   }
 }

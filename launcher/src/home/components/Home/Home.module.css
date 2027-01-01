@@ -16,7 +16,6 @@
     .viewport {
       mask-image: none;
       overflow-y: auto;
-      scroll-behavior: var(--motion-scroll-behavior);
     }
 
     .viewport::-webkit-scrollbar {

@@ -10,6 +10,7 @@ import { revealHorizontalItem } from "./horizontalScroll";
 import type { Direction } from "./layoutNavigation";
 import { createMoveHistory, nearestLayoutKey } from "./layoutNavigation";
 import { createProgrammeMemory } from "./programmeMemory";
+import { createScreenScroll } from "./screenScroll";
 
 const SHORTCUT_KEYS = ["gear", "samsung-home-shortcut"] as const;
 const TAB_KEYS = ["home-tab", "apps-tab"] as const;
@@ -154,6 +155,7 @@ export const createHomeController = (
   let enterDown = false;
   let started = false;
   let navigated = false;
+  const screenScroll = createScreenScroll();
   const programmeMemory = createProgrammeMemory();
   const cancelPress = () => {
     if (timer !== undefined) {
@@ -233,6 +235,7 @@ export const createHomeController = (
   };
   const focus = (withinRow = false) => {
     if (document.hidden || runtime.settingsUi?.isOpen()) {
+      screenScroll.cancel();
       update({ active: false });
       return;
     }
@@ -285,11 +288,12 @@ export const createHomeController = (
         const offset = anchor
           ? viewport.scrollTop + anchor.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom
           : 0;
-        viewport.scrollTop = Math.max(0, Math.round(offset));
+        screenScroll.move({ viewport, target: Math.max(0, Math.round(offset)) });
       }
       update({ appsEndOffset: 0, scroll: 0 });
       return;
     }
+    screenScroll.cancel();
     // Home's header and first row always use the top position. Avoid style/layout reads for each horizontal move.
     if (pending.page === "home" && (list[0].includes(selected) || list[1]?.includes(selected))) {
       update({ appsEndOffset: 0, scroll: 0 });
@@ -567,6 +571,7 @@ export const createHomeController = (
     refreshApps: focus,
     focus,
     blur() {
+      screenScroll.cancel();
       cancelPress();
       update({ active: false, connectionOpen: false, menu: null });
     },
