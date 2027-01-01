@@ -26,7 +26,7 @@ const SCREEN_MARGIN_PX = 24;
 const TAB_KEY_CODE = 9;
 const WAITING = "–";
 const INTERNET_STATES = {
-  checking: { icon: LoaderCircle, labelKey: "connection.checking" },
+  checking: { icon: Network, labelKey: "connection.checking" },
   offline: { icon: CircleX, labelKey: "connection.offline" },
   online: { icon: CircleCheck, labelKey: "connection.online" },
   unknown: { icon: Network, labelKey: "connection.onNetwork" },
@@ -47,9 +47,11 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
     network.kind === "wifi" && network.strength !== null
       ? getSignalLabelKey(getNetworkPresentation(network).symbol)
       : undefined;
-  const { downloadMbps, measuring, uploadMbps } = result;
+  const { downloadMbps, uploadMbps } = result;
+  // Keep the download row busy while the test finds a server.
+  const pendingSpeed = internet === "checking" ? "download" : result.measuring;
   const retry = testing && result.serversUnavailable && internet !== "offline";
-  const showSpeed = testing && !retry && internet === "online";
+  const showSpeed = testing && !retry && (internet === "checking" || internet === "online");
   const titleKey = retry && internet === "unknown" ? "connection.unverified" : INTERNET_STATES[internet].labelKey;
 
   const startTest = () => {
@@ -106,11 +108,14 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
     });
   }, [env, rtl]);
 
-  const speedText = (direction: "download" | "upload", megabits: number | null) => {
+  const speedValue = (direction: "download" | "upload", megabits: number | null) => {
+    if (pendingSpeed === direction) {
+      return <Icon icon={LoaderCircle} class={styles.spinner} label={t("connection.measuring")} />;
+    }
     if (megabits !== null) {
       return t("connection.mbps", { speed: formatSpeed(megabits, language) });
     }
-    return t(measuring === direction ? "connection.measuring" : "settings.tv.notAvailable");
+    return t("settings.tv.notAvailable");
   };
   return (
     <>
@@ -155,18 +160,18 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
             <>
               <dt class={styles.term}>{t("connection.speed")}</dt>
               <dd class={styles.value} data-connection-speed="download">
-                <bdi>{speedText("download", downloadMbps)}</bdi>
+                <bdi>{speedValue("download", downloadMbps)}</bdi>
               </dd>
               <dt class={styles.term}>{t("connection.uploadSpeed")}</dt>
               <dd class={styles.value} data-connection-speed="upload">
-                <bdi>{measuring === "download" ? WAITING : speedText("upload", uploadMbps)}</bdi>
+                <bdi>{pendingSpeed === "download" ? WAITING : speedValue("upload", uploadMbps)}</bdi>
               </dd>
             </>
           )}
         </dl>
         {showSpeed && (
           <p class={styles.verdict} data-connection-verdict>
-            {measuring !== "download" && downloadMbps !== null && t(getSpeedVerdictKey(downloadMbps))}
+            {pendingSpeed !== "download" && downloadMbps !== null && t(getSpeedVerdictKey(downloadMbps))}
           </p>
         )}
         {(!testing || retry) && network.kind !== "offline" && (

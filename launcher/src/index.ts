@@ -161,6 +161,7 @@ const apps =
       getItem: (key) => localStorage.getItem(key),
       setItem: (key, value) => localStorage.setItem(key, value),
     },
+    timers: window,
   });
 runtime.apps = apps;
 const inputs =

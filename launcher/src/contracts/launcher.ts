@@ -19,6 +19,8 @@ export interface InstalledApp {
   readonly icon?: string;
   readonly id: string;
   readonly name: string;
+  // Confirmed to come from outside Samsung's store, so its name must not select a store app.
+  readonly sideloaded?: boolean;
   readonly storeId?: string;
 }
 export interface InputOption {

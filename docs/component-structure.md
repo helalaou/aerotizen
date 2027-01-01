@@ -248,6 +248,14 @@ array identities; a changed app retains the other app records. Views do not copy
 unchanged inventories: an appcontrol return can carry new playback data without a visibility
 event or an app-list change. This completion signal does not invalidate app snapshots.
 
+`shared/apps/tizenForge.ts` recognises Android apps that TizenForge wrapped, without a
+catalogue entry. After each discovery the app service reads the metadata of unrecognised
+candidates, one app per timer task, and publishes the apps it finds. It keeps matches and
+non-matches in `aerotizen.appMarkers.v1` until the app's version or install time changes or
+the app is removed. A failed read drops the result of an earlier version and is retried by
+the next discovery. Apps found this way carry `sideloaded`, so their names never select a
+Samsung store ID, store artwork or the YouTube launch path.
+
 Cached labels render before package discovery. A failed, malformed or superseded read
 does not clear the current inventory or change saved favourites. An unknown favourite
 retains its ID label until discovery succeeds. Defaults remain separate from an empty

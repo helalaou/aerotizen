@@ -18,18 +18,16 @@ const SERVER_TIMEOUT_MS = 8_000;
 const PARALLEL_TRANSFERS = 4;
 // The first second is slower than the line, because connections start slowly.
 const WARM_UP_MS = 1_000;
-const REFRESH_MS = 500;
+const SAMPLE_INTERVAL_MS = 500;
 // Small pieces keep a long transfer out of the TV's memory. The servers are donated, so a fast line stops early.
 const DOWNLOAD_PIECE_MEBIBYTES = 4;
 const DOWNLOAD = {
-  speed: "downloadMbps",
   page: `garbage.php?cors=true&ckSize=${DOWNLOAD_PIECE_MEBIBYTES}`,
   pieceBytes: DOWNLOAD_PIECE_MEBIBYTES * BYTES_PER_MEBIBYTE,
   durationMs: 5_000,
   maxBytes: 60 * BYTES_PER_MEBIBYTE,
 } as const;
 const UPLOAD = {
-  speed: "uploadMbps",
   page: "empty.php?cors=true",
   pieceBytes: BYTES_PER_MEBIBYTE,
   durationMs: 4_000,
@@ -91,9 +89,9 @@ export const createConnectionTest = ({
 
   const measure = (
     server: string,
-    { speed, page, pieceBytes, durationMs, maxBytes }: typeof DOWNLOAD | typeof UPLOAD,
+    { page, pieceBytes, durationMs, maxBytes }: typeof DOWNLOAD | typeof UPLOAD,
     body: ArrayBuffer | undefined,
-    next: () => void,
+    next: (mbps: number | null) => void,
   ) => {
     release();
     const current = run;
@@ -101,11 +99,9 @@ export const createConnectionTest = ({
     let baseline = start;
     let bytes = 0;
     let transfers = PARALLEL_TRANSFERS;
-    const publish = (megabits: number | null) => store.set({ ...store.getSnapshot(), [speed]: megabits });
     const finish = (megabits: number | null) => {
       release();
-      publish(megabits);
-      next();
+      next(megabits);
     };
     const currentSpeed = () => (bytes > 0 ? megabitsPerSecond(baseline, { at: now(), bytes }) : null);
     const transfer = (index: number) => {
@@ -146,25 +142,23 @@ export const createConnectionTest = ({
       }
       if (elapsed >= WARM_UP_MS && baseline === start) {
         baseline = { at: now(), bytes };
-        return;
       }
-      publish(currentSpeed());
-    }, REFRESH_MS);
+    }, SAMPLE_INTERVAL_MS);
     for (let index = 0; index < PARALLEL_TRANSFERS && current === run; index++) {
       transfer(index);
     }
   };
 
-  const measureUpload = (server: string) => {
-    store.set({ ...store.getSnapshot(), measuring: "upload" });
-    measure(server, UPLOAD, new ArrayBuffer(UPLOAD.pieceBytes), () =>
-      store.set({ ...store.getSnapshot(), measuring: null }),
+  const measureUpload = (server: string, downloadMbps: number | null) => {
+    store.set({ ...store.getSnapshot(), downloadMbps, measuring: "upload" });
+    measure(server, UPLOAD, new ArrayBuffer(UPLOAD.pieceBytes), (uploadMbps) =>
+      store.set({ ...store.getSnapshot(), uploadMbps, measuring: null }),
     );
   };
 
   const measureDownload = (server: string) => {
     store.set({ ...CHECKING, internet: "online", measuring: "download" });
-    measure(server, DOWNLOAD, undefined, () => measureUpload(server));
+    measure(server, DOWNLOAD, undefined, (downloadMbps) => measureUpload(server, downloadMbps));
   };
 
   return {
