@@ -6,6 +6,7 @@
 
   padding: 18px 22px;
   border-radius: 14px;
+  box-shadow: var(--settings-slider-shadow, none);
   background: var(--surface-control);
   box-sizing: border-box;
   width: 100%;

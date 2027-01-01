@@ -141,7 +141,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: stretch;
-  padding: 7px;
+  padding: var(--header-tab-padding, 7px);
   height: 76px;
   min-height: 76px;
   border: 1px solid var(--header-tab-border);

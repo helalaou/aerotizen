@@ -16,7 +16,8 @@
   width: 24px;
   height: 24px;
   margin: 0 4px;
-  vertical-align: -5px;
+  vertical-align: middle;
+  transform: translateY(-0.1em);
   border-radius: 50%;
   background: var(--selection-surface);
   color: var(--selection-text);
