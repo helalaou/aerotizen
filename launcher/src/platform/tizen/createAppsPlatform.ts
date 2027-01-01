@@ -45,6 +45,8 @@ const isAppMetadata = (entry: unknown): entry is AppMetadata =>
   typeof entry.key === "string" &&
   typeof entry.value === "string";
 
+const isSamsungYouTube = (app: InstalledApp) => !app.sideloaded && /^youtube$/i.test(app.name.trim());
+
 export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
   const runtime = host.AeroTizen;
   const config = runtime.config;
@@ -204,8 +206,7 @@ export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
         }
         return;
       }
-      const isYouTube = /^youtube$/i.test(app.name.trim());
-      if (isYouTube && runtime.homewatch.suspendForExternal && !reportsYouTubeVisibility()) {
+      if (isSamsungYouTube(app) && runtime.homewatch.suspendForExternal && !reportsYouTubeVisibility()) {
         const youtubeFailed = (reason?: unknown, detail?: string, error?: unknown) => {
           if (disposed || cancelled(reason)) {
             return;
@@ -277,7 +278,7 @@ export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
       if (disposed) {
         return;
       }
-      const youtube = apps.find((app) => /^youtube$/i.test(app.name));
+      const youtube = apps.find(isSamsungYouTube);
       if (!application || !youtube) {
         openFireplace();
         return;

@@ -124,9 +124,10 @@ export const createAppsService = ({ catalog, config, platform, storage, timers }
   };
   // The watcher also gets each app's store ID, found by name when the installed package differs
   // from the catalogue's. Some TVs report an app as visible only under its store ID.
-  const watcherIds = (app: AppRecord) => {
+  // A sideloaded app can share a store app's name without being that app.
+  const watcherIds = (app: Pick<InstalledApp, "id" | "sideloaded"> & { readonly name?: string }) => {
     const id = catalog.preloadedStoreId(app.id) || app.id;
-    const storeId = catalog.storeId?.(app.id) || catalog.storeIdByName?.(app.name || "");
+    const storeId = catalog.storeId?.(app.id) || (app.sideloaded ? null : catalog.storeIdByName?.(app.name || ""));
     return storeId && storeId !== id ? [id, storeId] : [id];
   };
   const isRealApp = (app: AppRecord) =>
@@ -167,14 +168,23 @@ export const createAppsService = ({ catalog, config, platform, storage, timers }
   const publishInventory = (inventory: readonly AppRecord[]) => {
     const results = loadMarkerResults();
     // An updated app keeps its last result until its metadata is read again, so its card stays in place.
-    const isUserApp = (app: AppRecord) => isRealApp(app) || (isMarkerCandidate(app) && !!results.get(app.id)?.marked);
+    const isMarked = (app: AppRecord) => isMarkerCandidate(app) && !!results.get(app.id)?.marked;
+    const isUserApp = (app: AppRecord) => isRealApp(app) || isMarked(app);
     const realIds = inventory
       .filter((app) => (isUserApp(app) || app.id === config.HBBTV_APP_ID) && !/service|DclHome001/i.test(app.id))
-      .reduce<string[]>((ids, app) => ids.concat(watcherIds(app)), [])
+      .reduce<string[]>(
+        (ids, app) => ids.concat(watcherIds({ id: app.id, name: app.name, sideloaded: isMarked(app) })),
+        [],
+      )
       .filter((id, index, ids) => ids.indexOf(id) === index);
     const all = inventory
       .filter((app) => isUserApp(app) && app.name && !isHiddenApp(app))
-      .map((app) => ({ id: app.id, name: app.name || "", icon: app.iconPath || "" }))
+      .map((app) => ({
+        id: app.id,
+        name: app.name || "",
+        icon: app.iconPath || "",
+        ...(isMarked(app) ? { sideloaded: true } : {}),
+      }))
       .sort((left, right) => left.name.localeCompare(right.name));
     publish(all, inventory, realIds, true);
     try {
@@ -207,12 +217,16 @@ export const createAppsService = ({ catalog, config, platform, storage, timers }
         return;
       }
       const metadata = platform.readMetadata(app.id);
-      // A failed read stays out of the results, so the next discovery tries it again.
+      const previous = results.get(app.id);
+      const marked = !!metadata && hasTizenForgeMarker(app, metadata);
+      appsChanged = appsChanged || marked !== !!previous?.marked;
       if (metadata) {
-        const marked = hasTizenForgeMarker(app, metadata);
-        appsChanged = appsChanged || marked !== !!results.get(app.id)?.marked;
         markerResultsChanged = true;
         results.set(app.id, { marked, revision: appRevision(app) });
+      } else if (previous) {
+        // The saved result is for another revision. Without a result, the next discovery tries again.
+        markerResultsChanged = true;
+        results.delete(app.id);
       }
       markerTimer = timers.setTimeout(() => readNext(index + 1), 0);
     };
@@ -242,7 +256,7 @@ export const createAppsService = ({ catalog, config, platform, storage, timers }
         }
         const cached = (value as unknown[])
           .filter(
-            (app): app is Required<Pick<InstalledApp, "id" | "name" | "icon">> =>
+            (app): app is Required<Pick<InstalledApp, "id" | "name" | "icon">> & Pick<InstalledApp, "sideloaded"> =>
               !!app &&
               typeof app === "object" &&
               typeof (app as InstalledApp).id === "string" &&
@@ -251,7 +265,12 @@ export const createAppsService = ({ catalog, config, platform, storage, timers }
               !!(app as InstalledApp).name &&
               typeof (app as InstalledApp).icon === "string",
           )
-          .map(({ id, name, icon }) => ({ id, name, icon }));
+          .map(({ id, name, icon, sideloaded }) => ({
+            id,
+            name,
+            icon,
+            ...(sideloaded === true ? { sideloaded } : {}),
+          }));
         const previous = store.getSnapshot();
         publish(cached, previous.inventory, previous.realIds, false);
       } catch {

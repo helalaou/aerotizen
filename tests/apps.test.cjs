@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { loadTypeScript } = require("./helpers/load_typescript.cjs");
 const { createAppsService } = loadTypeScript("launcher/src/services/createAppsService.ts");
 const { appCatalog } = loadTypeScript("launcher/src/shared/apps/appCatalog.ts");
+const { artworkSources } = loadTypeScript("launcher/src/shared/apps/appArtwork.ts");
 const { createAppsPlatform } = loadTypeScript("launcher/src/platform/tizen/createAppsPlatform.ts");
 const { createPreviewPlatforms } = loadTypeScript("launcher/src/dev/createPreviewPlatforms.ts");
 
@@ -277,6 +278,44 @@ test("a failed metadata read is retried by the next discovery", () => {
   h.metadata[wrapped.id] = marker(wrapped.id);
   assert.deepEqual(h.discover([native, wrapped]).realIds, [wrapped.id]);
   assert.deepEqual(h.reads, [native.id, wrapped.id, wrapped.id]);
+});
+
+test("an update whose metadata cannot be read loses its earlier match, also after a restart, until a read succeeds", () => {
+  const h = harness({ metadata: { [wrapped.id]: marker(wrapped.id) } });
+  h.discover([wrapped]);
+  const updated = { ...wrapped, version: "2" };
+  h.metadata[wrapped.id] = null;
+  const failed = h.discover([updated]);
+  assert.deepEqual([failed.all, failed.realIds], [[], []]);
+
+  const restarted = harness({ data: h.data, metadata: h.metadata });
+  restarted.service.load();
+  restarted.requests[0].done([updated]);
+  assert.deepEqual(restarted.service.getSnapshot().realIds, [], "the saved match is gone too");
+  h.metadata[wrapped.id] = marker(wrapped.id);
+  assert.deepEqual(restarted.discover([updated]).realIds, [wrapped.id]);
+});
+
+test("a TizenForge app does not take the store ID or artwork of a Samsung app with the same name", () => {
+  const storeIcons = "/opt/share/webappservice/apps_icon/";
+  const storeId = "3201606009684";
+  const samsung = { id: "renamed.spotify", packageId: "abcdefghij", name: "Spotify", iconPath: "samsung.png" };
+  const android = { ...wrapped, id: "com.spotify.tv.android", packageId: "com.spotify.tv.android", name: "Spotify" };
+  android.iconPath = "android.png";
+  const h = harness({ catalog: appCatalog, metadata: { [android.id]: marker(android.id) } });
+  const artwork = (service, id) => artworkSources(service.byId(id), { tv: true });
+
+  const snapshot = h.discover([samsung, android]);
+  assert.deepEqual(snapshot.realIds, [samsung.id, storeId, android.id]);
+  assert.deepEqual(h.service.watcherIds(android.id), [android.id]);
+  assert.deepEqual(h.service.watcherIds(samsung.id), [samsung.id, storeId]);
+  assert.deepEqual(artwork(h.service, android.id), ["android.png"]);
+  assert.equal(artwork(h.service, samsung.id)[0], storeIcons + "all/" + storeId + "/304x304.png");
+
+  const restarted = harness({ data: h.data, catalog: appCatalog });
+  restarted.service.restore();
+  assert.deepEqual(artwork(restarted.service, android.id), ["android.png"], "cached cards keep their own icon");
+  assert.deepEqual(restarted.service.watcherIds(android.id), [android.id]);
 });
 
 test("a newer discovery continues an unfinished metadata scan and disposal stops it", () => {
