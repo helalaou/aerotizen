@@ -3,7 +3,7 @@ import type { Store } from "../shared/state/createStore";
 
 import type { AppsConfig } from "./apps";
 import type { DateFormat, SettingsDefaults, TimeFormat } from "./preferences";
-import type { InputScope } from "./remoteInput";
+import type { InputScope, NativeKeyEvent } from "./remoteInput";
 
 export interface InputSource {
   readonly active?: boolean;
@@ -93,7 +93,7 @@ export interface AppPresentation {
 export interface NavigationHandlers {
   blur(): void;
   focus(): void;
-  keydown(code: number, event: Pick<KeyboardEvent, "preventDefault">): void;
+  keydown(code: number, event: NativeKeyEvent): void;
 }
 export interface RemoteKeyHandler {
   isActive(): boolean;

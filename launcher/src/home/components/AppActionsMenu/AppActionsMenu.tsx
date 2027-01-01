@@ -60,7 +60,7 @@ export const AppActionsMenu = ({ env }: { env: HomeEnvironment }) => {
             class={styles.option}
             role="menuitem"
             id={MENU_ITEM_ID_PREFIX + choice.action}
-            aria-selected={selected === i}
+            data-selected={selected === i ? "true" : undefined}
             onClick={() => env.choose(i)}
           >
             <span class={styles.icon} aria-hidden="true">

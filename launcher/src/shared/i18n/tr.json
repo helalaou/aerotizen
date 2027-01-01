@@ -8,6 +8,7 @@
   "home.allApps": "Tüm uygulamalar",
   "home.homeApps": "Ana ekran uygulamaları",
   "home.onHome": "Ana ekranda",
+  "home.checkmark": "onay",
   "home.allAppsHint": "{{check}} işaretli uygulamalar ana ekranda görünür. Birini eklemek veya kaldırmak için üzerinde {{holdStart}}OK tuşunu basılı tutun{{holdEnd}}.",
   "home.emptyApps": "Uygulama bulunamadı.",
   "home.backToTop": "Başa dön",

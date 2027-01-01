@@ -8,6 +8,7 @@
   "home.allApps": "Semua aplikasi",
   "home.homeApps": "Aplikasi Beranda",
   "home.onHome": "Di Beranda",
+  "home.checkmark": "tanda centang",
   "home.allAppsHint": "Aplikasi dengan {{check}} tampil di Beranda. Untuk menambah atau menghapusnya, {{holdStart}}tahan OK{{holdEnd}} pada aplikasi tersebut.",
   "home.emptyApps": "Tidak ada aplikasi ditemukan.",
   "home.backToTop": "Kembali ke atas",

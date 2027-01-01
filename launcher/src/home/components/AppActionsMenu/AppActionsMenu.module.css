@@ -78,7 +78,7 @@
     -webkit-margin-start: 12px;
   }
 
-  &[aria-selected="true"] {
+  &[data-selected="true"] {
     color: var(--menu-text);
   }
 }

@@ -159,7 +159,8 @@ test("pointer arrows make one adjustment and render the supplied range and unit"
   expect(h.onAdjust.mock.calls).toEqual([[1], [1], [-1]]);
   expect(h.slider.getAttribute("aria-valuemin")).toBe("0.25");
   expect(h.slider.getAttribute("aria-valuetext")).toBe("1×");
-  const track = h.slider.querySelector('[aria-hidden="true"] > span') as HTMLElement;
+  expect(h.slider.querySelector("button")).toBeNull();
+  const track = h.container.querySelector('[aria-hidden="true"] > span[style]') as HTMLElement;
   expect(parseFloat(track.style.left)).toBeCloseTo(((1 - 0.25) / (2 - 0.25)) * 100);
 });
 

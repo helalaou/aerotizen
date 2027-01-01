@@ -8,6 +8,7 @@
   "home.allApps": "모든 앱",
   "home.homeApps": "홈 앱",
   "home.onHome": "홈 표시중",
+  "home.checkmark": "체크",
   "home.allAppsHint": "{{check}} 표시가 있는 앱은 홈에 표시됩니다. 추가하거나 제거하려면 해당 앱에서 {{holdStart}}OK 버튼을 길게 누르세요{{holdEnd}}.",
   "home.emptyApps": "앱을 찾을 수 없습니다.",
   "home.backToTop": "맨 위로",

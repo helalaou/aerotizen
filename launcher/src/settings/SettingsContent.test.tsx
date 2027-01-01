@@ -126,6 +126,29 @@ const openSettings = (request?: () => Promise<unknown>) => {
   return { clock, inputs, open, press, settings, unwatchBluetooth, walkDown };
 };
 
+test("Tab and Shift+Tab wrap within the active settings pane and sidebar", async () => {
+  openSettings();
+  const tab = (shiftKey = false) => {
+    const options = { key: "Tab", keyCode: 9, shiftKey, bubbles: true, cancelable: true };
+    const down = new KeyboardEvent("keydown", options);
+    void act(() => {
+      document.dispatchEvent(down);
+      document.dispatchEvent(new KeyboardEvent("keyup", options));
+    });
+    expect(down.defaultPrevented).toBe(true);
+  };
+  tab(true);
+  expect(focusedKey()).toBe("escape");
+  tab();
+  expect(focusedKey()).toBe("section:appearance");
+  await openCategory("appearance");
+  await click("automatic-return");
+  tab();
+  expect(focusedKey()).toBe("settings-close");
+  tab(true);
+  expect(focusedKey()).toBe("automatic-return");
+});
+
 test("moving through the sections draws no page again, even after a setting has changed", async () => {
   const { clock, press, settings } = openSettings();
   await openCategory("appearance");

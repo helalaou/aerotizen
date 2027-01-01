@@ -8,6 +8,7 @@
   "home.allApps": "Все приложения",
   "home.homeApps": "Приложения на главной",
   "home.onHome": "На главном экране",
+  "home.checkmark": "галочкой",
   "home.allAppsHint": "Приложения с {{check}} — на главной. Чтобы добавить или убрать приложение, {{holdStart}}удерживайте на нём OK{{holdEnd}}.",
   "home.emptyApps": "Приложения не найдены.",
   "home.backToTop": "К началу списка",

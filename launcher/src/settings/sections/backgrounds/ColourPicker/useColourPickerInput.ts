@@ -19,7 +19,9 @@ export const useColourPickerInput = (kind: ColourPickerDraft["kind"]) => {
         return "native";
       }
       const { action } = event;
-      if (action === "back") {
+      if (event.nativeEvent.key === "Tab") {
+        flushSync(() => navigation.tab(Boolean(event.nativeEvent.shiftKey)));
+      } else if (action === "back") {
         actions.closeColourPicker(false);
       } else if (action === "confirm") {
         navigation.current()?.click();

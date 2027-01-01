@@ -8,6 +8,7 @@
   "home.allApps": "همه برنامه‌ها",
   "home.homeApps": "برنامه‌های صفحه اصلی",
   "home.onHome": "در صفحه اصلی",
+  "home.checkmark": "علامت تیک",
   "home.allAppsHint": "برنامه‌هایی که {{check}} دارند در صفحه اصلی نمایش داده می‌شوند. برای افزودن یا حذف هر برنامه، {{holdStart}}OK را روی آن نگه دارید{{holdEnd}}.",
   "home.emptyApps": "برنامه‌ای پیدا نشد.",
   "home.backToTop": "بازگشت به بالا",

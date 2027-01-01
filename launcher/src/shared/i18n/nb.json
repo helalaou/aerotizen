@@ -8,6 +8,7 @@
   "home.allApps": "Alle apper",
   "home.homeApps": "Apper på startskjermen",
   "home.onHome": "På startskjermen",
+  "home.checkmark": "en hake",
   "home.allAppsHint": "Apper med {{check}} vises på startskjermen. {{holdStart}}Hold inne OK{{holdEnd}} på en app for å legge den til eller fjerne den.",
   "home.emptyApps": "Fant ingen apper.",
   "home.backToTop": "Til toppen",

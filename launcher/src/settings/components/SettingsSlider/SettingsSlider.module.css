@@ -4,15 +4,29 @@
   --slider-arrow-size: 48px;
   --slider-label-size: 27px;
 
-  padding: 18px 22px;
-  border-radius: 14px;
+  display: grid;
+  border-radius: var(--control-radius);
   box-shadow: var(--settings-slider-shadow, none);
   background: var(--surface-control);
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+}
 
-  &[data-inline="true"] {
+/* The slider and pointer controls share one cell so navigation measures the full row. */
+.focusTarget {
+  grid-area: 1 / 1;
+  border-radius: inherit;
+}
+
+.contents {
+  z-index: var(--settings-control-focus-z-index, auto);
+  grid-area: 1 / 1;
+  padding: 18px 22px;
+  min-width: 0;
+  pointer-events: none;
+
+  [data-inline="true"] > & {
     display: flex;
     align-items: center;
     padding: 12px 18px;
@@ -49,6 +63,7 @@
 }
 
 .arrow {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -87,5 +102,7 @@
   --slider-arrow-size: 44px;
   --slider-label-size: 25px;
 
-  padding: 12px 18px;
+  & > .contents {
+    padding: 12px 18px;
+  }
 }

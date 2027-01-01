@@ -8,6 +8,7 @@
   "home.allApps": "Wszystkie aplikacje",
   "home.homeApps": "Aplikacje na ekranie głównym",
   "home.onHome": "Na ekranie głównym",
+  "home.checkmark": "znacznikiem wyboru",
   "home.allAppsHint": "Aplikacje oznaczone {{check}} są na ekranie głównym. Aby dodać lub usunąć aplikację, {{holdStart}}przytrzymaj OK{{holdEnd}} na niej.",
   "home.emptyApps": "Nie znaleziono aplikacji.",
   "home.backToTop": "Wróć na górę",

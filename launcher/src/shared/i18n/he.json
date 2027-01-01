@@ -8,6 +8,7 @@
   "home.allApps": "כל האפליקציות",
   "home.homeApps": "אפליקציות במסך הבית",
   "home.onHome": "במסך הבית",
+  "home.checkmark": "סימן וי",
   "home.allAppsHint": "אפליקציות עם {{check}} מופיעות במסך הבית. כדי להוסיף או להסיר אפליקציה, {{holdStart}}לחצו עליה לחיצה ארוכה על OK{{holdEnd}}.",
   "home.emptyApps": "לא נמצאו אפליקציות.",
   "home.backToTop": "חזרה למעלה",

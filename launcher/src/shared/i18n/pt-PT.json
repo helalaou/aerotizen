@@ -8,6 +8,7 @@
   "home.allApps": "Todas as apps",
   "home.homeApps": "Apps do Início",
   "home.onHome": "No Início",
+  "home.checkmark": "uma marca de verificação",
   "home.allAppsHint": "As apps com {{check}} aparecem no Início. Para adicionar ou remover uma, {{holdStart}}mantenha OK premido{{holdEnd}} sobre ela.",
   "home.emptyApps": "Nenhuma app encontrada.",
   "home.backToTop": "Voltar ao topo",

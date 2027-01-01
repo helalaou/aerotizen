@@ -8,6 +8,7 @@
   "home.allApps": "كل التطبيقات",
   "home.homeApps": "تطبيقات الرئيسية",
   "home.onHome": "على الشاشة الرئيسية",
+  "home.checkmark": "علامة صح",
   "home.allAppsHint": "التطبيقات التي عليها {{check}} تظهر في الرئيسية. لإضافة تطبيق أو إزالته، {{holdStart}}اضغط مطولًا على OK{{holdEnd}} فوقه.",
   "home.emptyApps": "لم يتم العثور على تطبيقات.",
   "home.backToTop": "العودة إلى الأعلى",

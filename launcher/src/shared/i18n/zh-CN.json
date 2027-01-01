@@ -8,6 +8,7 @@
   "home.allApps": "所有应用",
   "home.homeApps": "主页应用",
   "home.onHome": "已添加到主页",
+  "home.checkmark": "对勾",
   "home.allAppsHint": "带有 {{check}} 的应用会显示在主页上。要添加或移除应用，请在该应用上{{holdStart}}长按 OK 键{{holdEnd}}。",
   "home.emptyApps": "未找到应用。",
   "home.backToTop": "返回顶部",

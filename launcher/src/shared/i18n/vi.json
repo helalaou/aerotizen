@@ -8,6 +8,7 @@
   "home.allApps": "Tất cả ứng dụng",
   "home.homeApps": "Ứng dụng trên Trang chủ",
   "home.onHome": "Trên Trang chủ",
+  "home.checkmark": "dấu tích",
   "home.allAppsHint": "Ứng dụng có {{check}} hiện trên Trang chủ. Để thêm hoặc gỡ một ứng dụng, hãy {{holdStart}}giữ OK{{holdEnd}} trên ứng dụng đó.",
   "home.emptyApps": "Không tìm thấy ứng dụng nào.",
   "home.backToTop": "Về đầu trang",

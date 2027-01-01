@@ -8,6 +8,7 @@
   "home.allApps": "सभी ऐप",
   "home.homeApps": "होम के ऐप",
   "home.onHome": "होम पर",
+  "home.checkmark": "सही का निशान",
   "home.allAppsHint": "{{check}} वाले ऐप होम पर दिखते हैं। किसी ऐप को जोड़ने या हटाने के लिए उस पर {{holdStart}}OK दबाए रखें{{holdEnd}}।",
   "home.emptyApps": "कोई ऐप नहीं मिला।",
   "home.backToTop": "वापस ऊपर",

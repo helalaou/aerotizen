@@ -1,11 +1,15 @@
 .hint {
   /* Leaves room for a focused card in the last row to grow. */
-  margin: 32px 0 0;
+  margin: 32px auto 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 20px;
+  border-radius: var(--control-radius);
+  background: var(--menu-surface);
   font-size: 20px;
   line-height: 1.35;
   text-align: center;
-  white-space: nowrap;
-  color: var(--muted);
+  color: var(--menu-text);
 }
 
 /* A smaller copy of the check badge shown on apps that are on Home. */

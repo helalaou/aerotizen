@@ -21,7 +21,7 @@
   }
 
   &[data-disconnected="true"] {
-    opacity: 0.42;
+    opacity: 0.6;
 
     &[data-focused="true"] {
       opacity: 0.8;
