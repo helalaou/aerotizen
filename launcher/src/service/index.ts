@@ -1,12 +1,15 @@
 import type { ClientRequest, IncomingMessage, Server, ServerResponse } from "http";
 
 import type { DiagnosticHealth, DiagnosticRecord, DiagnosticStorage } from "../contracts/diagnostics";
+import { HOME_RESET_FILENAME, HOME_RESET_PATH } from "../contracts/homeControl";
 import type contextFactory from "../diagnostics/context";
 import type { DiagnosticsStorageHost } from "../diagnostics/service/openDiagnosticsStore";
 import type storageFactory from "../diagnostics/storage";
 
+import answerHomeReset from "./answerHomeReset";
 import type artFactory from "./createArtMode";
 import type { ArtModeStatus } from "./createArtMode";
+import type callerCheckFactory from "./createCallerCheck";
 import type modeFactory from "./createHomeMode";
 import type { HomePreference } from "./createHomeMode";
 import { createHomeOverlayDetector } from "./createHomeOverlayDetector";
@@ -110,6 +113,7 @@ declare const require: {
   (name: "os"): typeof import("os");
   (name: "url"): typeof import("url");
   (name: "./artmode"): typeof artFactory;
+  (name: "./caller-check"): typeof callerCheckFactory;
   (name: "./home-mode"): typeof modeFactory;
   (name: "./home-store"): typeof storeFactory;
   (name: "./ip-control"): typeof ipControlFactory;
@@ -118,6 +122,7 @@ declare const require: {
   (name: "./diagnostics-store"): typeof storageFactory;
 };
 
+const idList = (value: unknown) => (typeof value === "string" ? value : "").split(",").filter(Boolean);
 const object = (value: unknown): ApiReply | null =>
   value !== null && typeof value === "object" ? (value as ApiReply) : null;
 const errorMessage = (value: unknown) => {
@@ -219,6 +224,9 @@ const POWER_POLL_INTERVAL_MS = 2000; // how often to look for standby while auto
 const SUSPEND_GAP_MS = 15000; // polls this far apart mean the TV suspended the service in standby
 const WAKE_OPEN_WINDOW_MS = 60000; // after the TV wakes, aerotizen may open once within this time
 const WATCHER_POLL_INTERVAL_MS = 300;
+const OVERLAY_SAMPLE_INTERVAL_MS = 200;
+const OVERLAY_ARMED_MS = 8000; // keep sampling this long after the app was last confirmed on screen
+const OVERLAY_PRESS_VALID_MS = 6000; // two slow status replies can pass before a press is handled
 const GUARD_HISTORY_LIMIT = 100;
 const MAX_MODE_REQUEST_CHARACTERS = 4096;
 const MAX_EVENT_BATCH_CHARACTERS = 16384;
@@ -242,6 +250,7 @@ const HTTP_STATUS = {
   conflict: 409,
   tooLarge: 413,
   unsupportedMedia: 415,
+  unavailable: 503,
 } as const;
 
 // Services on Tizen 5.5 run on Node 4, which lacks Object.values. Samsung's own toURI() calls it, so no storage opens.
@@ -263,10 +272,13 @@ let pending: LaunchCandidate | null = null;
 let bootUntil = 0;
 let bootDone = false;
 let bootHeld = false; // the boot fallback waits for the watched app to leave the screen
+let otherIds: string[] = []; // store IDs of the watched app, read until one of its IDs is visible
+let watchedAppId: string | null = null; // the app ID, while the app is followed by a store ID
 // Kept after the retry to suppress repeated launches until the launcher is seen.
 let bootRecovery: { readonly retryAt: number; finished: boolean } | null = null;
 let bootIdentity: BootIdentity | null = null;
 let sessionStore: HomePreference | null = null;
+let resetRequests: HomePreference | null = null;
 let savedSession: WatchSession | null = null; // read from storage, not applied yet
 let sessionText = "";
 let handedOff = false; // the launcher has spoken to this instance, so it knows better than the saved session
@@ -310,20 +322,51 @@ let ownsPort = false;
 function watcherEnabled() {
   return !stopped && ownsPort && homeMode.read().mode === "watcher";
 }
-const homeOverlay = createHomeOverlayDetector(() => require("fs"));
+const overlayDetector = createHomeOverlayDetector(() => require("fs"));
 let homeOverlayAvailable: boolean | null = null;
+let overlayInterval: ServiceTimer | undefined;
+let overlayArmedUntil = 0;
+let overlayPressedAt = 0;
+const homeOverlay = {
+  reset() {
+    overlayDetector.reset();
+    clearInterval(overlayInterval);
+    overlayInterval = undefined;
+    overlayArmedUntil = 0;
+    overlayPressedAt = 0;
+  },
+};
 
-function detectHomeOverlay(now: number) {
-  if (!state.watchHomeOverlay || !state.automaticReturn || !nonFrameTv()) {
-    return false;
+// The Samsung bar holds the extra memory for about a second, but one app status reply can take
+// longer than that. Sample on a separate timer and keep the press until the next status check.
+function sampleHomeOverlay() {
+  const now = Date.now();
+  if (now > overlayArmedUntil) {
+    homeOverlay.reset();
+    return;
   }
-  const signal = homeOverlay.sample(now);
+  const signal = overlayDetector.sample(now);
   const available = signal !== "unavailable";
   if (homeOverlayAvailable !== available) {
     homeOverlayAvailable = available;
     record("overlay", available ? "Home overlay signals available" : "Home overlay signals unavailable");
   }
-  return signal === "home";
+  if (signal === "home") {
+    overlayPressedAt = now;
+  }
+}
+
+function detectHomeOverlay() {
+  if (!state.watchHomeOverlay || !state.automaticReturn || !nonFrameTv()) {
+    return false;
+  }
+  const now = Date.now();
+  overlayArmedUntil = now + OVERLAY_ARMED_MS;
+  overlayInterval ??= setInterval(sampleHomeOverlay, OVERLAY_SAMPLE_INTERVAL_MS);
+  sampleHomeOverlay();
+  const pressed = overlayPressedAt > 0 && now - overlayPressedAt <= OVERLAY_PRESS_VALID_MS;
+  overlayPressedAt = 0;
+  return pressed;
 }
 
 function record(kind: string, detail: string) {
@@ -354,6 +397,8 @@ function invalidate(reason: string) {
 }
 // Call whenever state.watched changes: what we learned about the previous app doesn't carry over.
 function resetWatchedTiming() {
+  otherIds = [];
+  watchedAppId = null;
   homeOverlay.reset();
   homeOverlayAvailable = null;
   state.watchHomeOverlay = false;
@@ -545,6 +590,81 @@ function appStatus(id: string, cb: (value: AppStatus | null, unavailable: boolea
   return get(SAMSUNG_APPLICATIONS_PATH + encodeURIComponent(id), function (value, unavailable) {
     cb(isAppStatus(value) ? value : null, unavailable);
   });
+}
+// Some TVs report an app as visible only under one of its store IDs. Reading those too notices
+// the app at once, also when Home is pressed right after it opens. The app ID always comes first:
+// a store ID counts only while the app ID is known not to be visible. Returns a function that
+// cancels the open requests without calling back.
+function watchedStatus(id: string, cb: (value: AppStatus | null, visibleId: string) => void): () => void {
+  const aborts: (() => void)[] = [];
+  const candidates = !state.seen && Date.now() - state.watchAt < WATCH_COVER_GRACE_MS ? otherIds : [];
+  const appId = watchedAppId;
+  let left = candidates.length;
+  let own: AppStatus | null = null;
+  let ownHidden = false;
+  let other: { readonly id: string; readonly status: AppStatus } | null = null;
+  let finished = false;
+  function stop() {
+    finished = true;
+    aborts.forEach(function (abort) {
+      abort();
+    });
+  }
+  function finish(status: AppStatus | null, visibleId: string) {
+    if (!finished) {
+      stop();
+      cb(status, visibleId);
+    }
+  }
+  function settle() {
+    if (!ownHidden) {
+      return;
+    }
+    if (other) {
+      finish(other.status, other.id);
+    } else if (!left) {
+      finish(own, id);
+    }
+  }
+  aborts.push(
+    appStatus(id, function (value, unavailable) {
+      if (value?.visible || (!value && !unavailable)) {
+        finish(value, id);
+        return;
+      }
+      own = value;
+      ownHidden = true;
+      if (!appId || !value) {
+        settle();
+        return;
+      }
+      // The store ID is hidden, but the app can still be on screen under its app ID.
+      aborts.push(
+        appStatus(appId, function (app, appUnavailable) {
+          if (app?.visible) {
+            finish(app, appId);
+          } else {
+            finish(app || appUnavailable ? value : null, id);
+          }
+        }),
+      );
+    }),
+  );
+  candidates.forEach(function (candidate) {
+    if (finished) {
+      return;
+    }
+    aborts.push(
+      appStatus(candidate, function (value) {
+        left -= 1;
+        if (value?.visible && !other) {
+          other = { id: candidate, status: value };
+        }
+        settle();
+      }),
+    );
+  });
+  return stop;
 }
 // Requests go out MAX_PARALLEL_STATUS_REQUESTS at a time, each with its own timeout, so a scan
 // gets one request timeout per batch. Direct status checks keep the shorter SCAN_WATCHDOG_MS.
@@ -982,8 +1102,9 @@ function tick() {
   if (!watcherEnabled() || state.leaving || busy || pending || (Date.now() < bootUntil && !state.watched)) {
     return;
   }
-  // Follow an opened app even before the TV type is known, so Home pressed meanwhile is noticed.
-  if (!permitted() && !(state.guard.capability === "unknown" && state.watched)) {
+  // Follow an opened app even before the TV type or Art status is known, so Home pressed meanwhile is noticed.
+  const undecided = state.guard.capability === "unknown" || (isFrame() && state.guard.artMode === "unknown");
+  if (!permitted() && !(undecided && state.watched)) {
     return;
   }
   busy = true;
@@ -1029,9 +1150,6 @@ function tick() {
   }
   appStatus(SELF, function (me) {
     if (!valid() || !me) {
-      if (valid()) {
-        homeOverlay.reset();
-      }
       done();
       return;
     }
@@ -1069,27 +1187,30 @@ function tick() {
     }
     state.selfVisible = false;
     const settling = now - state.hiddenSince < hiddenGrace() || now - state.watchAt < APP_GRACE_MS;
-    // Frame waits out the grace period even for a watched app; other TVs check it at once.
-    if (settling && isFrame()) {
-      done();
-      return;
-    }
     if (state.watched) {
       const id = state.watched;
-      appStatus(id, function (watched) {
+      // Each request has its own timeout. Several slow ones in a row can take longer than the watchdog.
+      clearTimeout(watchdog);
+      cancelScan = watchedStatus(id, function (watched, visibleId) {
         if (!valid() || state.watched !== id || !watched) {
-          if (valid() && state.watched === id) {
-            homeOverlay.reset();
-          }
+          done();
+          return;
+        }
+        if (settling && isFrame() && !watched.visible) {
+          // Frame gives Art Mode time to report before a hidden app can mean Home; other TVs act at once.
           done();
           return;
         }
         if (watched.visible) {
+          if (visibleId !== id) {
+            watchedAppId = visibleId === watchedAppId ? null : id;
+            state.watched = visibleId;
+          }
           state.seen = true;
           wakeUntil = 0;
           state.watchedHiddenSince = 0;
           saveSession();
-          if (!settling && detectHomeOverlay(now)) {
+          if (!settling && detectHomeOverlay()) {
             launchSelf("Home overlay detected");
           }
         } else if (state.seen) {
@@ -1274,6 +1395,19 @@ function updateMode() {
   resumeSession();
   discoverCapability();
 }
+let callerCheck: ReturnType<typeof callerCheckFactory> | null = null;
+// Persistent Home changes come only from the CLI's Home helper. The check is kept in one
+// module so a TV that reports socket owners differently needs a change in one place.
+function homeHelperCaller(req: IncomingMessage) {
+  try {
+    if (!callerCheck) {
+      callerCheck = require("./caller-check")();
+    }
+    return callerCheck(req.socket ? req.socket.remotePort : undefined);
+  } catch (e) {
+    return { allowed: false, reason: "socket_owner_unavailable", unverified: true } as const;
+  }
+}
 function controlHome(req: IncomingMessage, res: ServerResponse) {
   function reply(code: number, value: unknown) {
     res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -1286,6 +1420,18 @@ function controlHome(req: IncomingMessage, res: ServerResponse) {
   }
   if (headers.origin || headers["x-aerotizen-home"] !== LOCAL_CONTROL_MARKER) {
     reply(HTTP_STATUS.forbidden, { error: "Local native control required" });
+    return;
+  }
+  const caller = homeHelperCaller(req);
+  if (!caller.allowed) {
+    diagnostics.record("home_control.refused", {
+      reason: caller.reason,
+      mode: homeMode.read().mode,
+      uid: "uid" in caller ? caller.uid : undefined,
+    });
+    reply(caller.unverified ? HTTP_STATUS.unavailable : HTTP_STATUS.forbidden, {
+      error: "Home changes are accepted only from the AeroTizen helper",
+    });
     return;
   }
   if (headers["content-type"] !== "application/json") {
@@ -1398,6 +1544,18 @@ function diagnosticRequest(req: IncomingMessage, res: ServerResponse, pathname: 
   });
 }
 let disposeIpControl: (() => void) | undefined;
+// Settings' reset button: the launcher UI returns Home to the watcher.
+function resetHome(expected: unknown) {
+  const from = homeMode.read().mode;
+  try {
+    const value = homeMode.reset(expected);
+    diagnostics.record("home_control.reset", { mode: from, status: "ok" });
+    return value;
+  } catch (e) {
+    diagnostics.record("home_control.reset", { mode: from, status: "failed", message: errorMessage(e) });
+    throw e;
+  }
+}
 export const onStart = () => {
   if (started) {
     return;
@@ -1442,8 +1600,19 @@ export const onStart = () => {
       controlHome(req, res);
       return;
     }
+    if (pathname === HOME_RESET_PATH) {
+      const reply = answerHomeReset(resetRequests, { read: () => homeMode.read(), reset: resetHome });
+      res.writeHead(HTTP_STATUS.ok, {
+        "Access-Control-Allow-Origin": "*",
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      res.end(JSON.stringify(reply));
+      return;
+    }
     if (
-      (pathname === "/watch" && query.id !== undefined && typeof query.id !== "string") ||
+      (pathname === "/watch" &&
+        [query.id, query.other_ids].some((value) => value !== undefined && typeof value !== "string")) ||
       (pathname === "/apps" && query.ids !== undefined && typeof query.ids !== "string")
     ) {
       res.writeHead(HTTP_STATUS.badRequest, {
@@ -1485,13 +1654,14 @@ export const onStart = () => {
       state.seen = false;
       state.leaving = false;
       resetWatchedTiming();
+      otherIds = idList(query.other_ids);
       // Use the launcher's platform hint only when the service cannot read its own SDK version.
       state.watchHomeOverlay =
         state.automaticReturn && (legacyPlatform ?? query[HOME_OVERLAY_QUERY_NAME] === HOME_OVERLAY_QUERY_VALUE);
       state.watchAt = Date.now();
     } else if (pathname === "/apps") {
       invalidate("app inventory changed");
-      state.apps = (typeof query.ids === "string" ? query.ids : "").split(",").filter(Boolean);
+      state.apps = idList(query.ids);
       state.snapAt = 0; // re-read what is running before Home can be pressed
     } else if (pathname === "/leave") {
       invalidate("Samsung Home escape");
@@ -1537,6 +1707,7 @@ export const onStart = () => {
     homeMode = createHomeMode(storage, updateMode, failed);
     homeReady = true;
     sessionStore = open ? open(WATCH_SESSION_FILENAME) : null;
+    resetRequests = open ? open(HOME_RESET_FILENAME) : null;
     readSession();
     updateMode();
     saveSession();
@@ -1551,6 +1722,7 @@ export const onExit = () => {
   invalidate("service exit");
   scanNumber += 1;
   clearInterval(interval);
+  homeOverlay.reset();
   clearTimeout(capabilityRetry);
   clearTimeout(bootFallback);
   clearTimeout(bootTimer);

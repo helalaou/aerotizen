@@ -41,6 +41,13 @@
       will-change: auto;
     }
   }
+
+  /* Keep the mask's percentage height definite on Chromium 69 while flex-grow still fills the viewport. */
+  &[data-scroll-mode="offset"] {
+    .viewport {
+      height: 0;
+    }
+  }
 }
 
 .viewport {

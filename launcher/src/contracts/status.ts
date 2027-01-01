@@ -30,6 +30,8 @@ export interface WeatherPhotoSource {
 export interface WeatherSnapshot {
   // Settings can show the resolved city even when the Home widget or city label is hidden.
   readonly city: string;
+  // The city with its region and country, or "" when only the name is known.
+  readonly cityLabel: string;
   readonly code: number | null;
   readonly high: number | null;
   readonly low: number | null;
@@ -70,6 +72,36 @@ export interface NetworkService extends Store<NetworkSnapshot> {
   dispose(): void;
   refresh(): void;
   start(): void;
+}
+
+export interface ConnectionTestRequest {
+  // Sent to the server when present; progress then counts the bytes sent.
+  readonly body?: ArrayBuffer;
+  done(succeeded: boolean): void;
+  progress?(movedBytes: number): void;
+  readonly timeoutMs: number;
+  readonly url: string;
+}
+
+export interface ConnectionTestPlatform {
+  // What the TV already knows, without sending anything; null when it cannot say.
+  readInternet(): boolean | null;
+  request(request: ConnectionTestRequest): () => void;
+}
+
+export interface ConnectionTestSnapshot {
+  readonly downloadMbps: number | null;
+  readonly internet: "checking" | "online" | "offline" | "unknown";
+  readonly measuring: "download" | "upload" | null;
+  readonly serversUnavailable?: true;
+  readonly uploadMbps: number | null;
+}
+
+export interface ConnectionTest extends Store<ConnectionTestSnapshot> {
+  // Shows the TV's own answer; only start() sends requests.
+  readTv(): void;
+  start(): void;
+  stop(): void;
 }
 
 export interface StatusStores {

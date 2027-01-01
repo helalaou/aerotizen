@@ -3,6 +3,7 @@ import type { RefObject } from "preact";
 import type { BackgroundGraphics, BackgroundPreview } from "../contracts/backgrounds";
 import type { BluetoothService } from "../contracts/bluetooth";
 import type { DeviceInfo } from "../contracts/deviceInfo";
+import type { HomeControlReply, HomeRoutingReceipt } from "../contracts/homeControl";
 import type { LearnIpControlResult } from "../contracts/ipControl";
 import type {
   AppPresentation,
@@ -60,6 +61,8 @@ export interface SettingsServices {
   openStore(): void;
   previewBackground(preview: BackgroundPreview | null): void;
   readDeviceInfo(done: (info: DeviceInfo) => void): () => void;
+  readHomeControl(): Promise<HomeControlReply>;
+  resetHomeControl(expected: HomeRoutingReceipt): Promise<HomeControlReply>;
   searchLocations(query: string, done: (results: WeatherLocation[] | null) => void): () => void;
   useSamsungHome(): void;
   weather: Store<WeatherSnapshot>;
@@ -97,6 +100,7 @@ export interface SettingsActions {
   setNumerals(numerals: "latn" | "arab"): void;
   setPerformanceMode(enabled: boolean): void;
   setSpeed(direction: number): void;
+  setSpeedTestAutomatic(automatic: boolean): void;
   setTempUnit(unit: TemperatureUnit): void;
   setTheme(theme: Theme): void;
   setTimeFormat(format: TimeFormat | "none"): void;

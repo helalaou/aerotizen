@@ -26,6 +26,7 @@ screens need the same behavior, rather than because they have a similar shape.
 | `shared/components/AppArtworkContent`                                | Shared full-size artwork and compact package-icon/name layout                   | Image request lifetime and app identity lookup                               |
 | `shared/components/AppCard`                                          | Shared app frame, artwork lifetime, selection badge and layout variants         | Each screen supplies its navigation control and activation                   |
 | `shared/components/StoreCard`                                        | Shared store frame, focus ring, icon, labels and size variants                  | Translation state; each screen supplies its navigation control and command   |
+| `ConnectionBox`                                                      | Internet status, signal and speeds shown under the network icon                 | `connectionTest` and network snapshots; checks only while open               |
 | `AppActionsMenu`, `ReorderControls`                                  | App actions and move/drop controls                                              | Home action commands; menu selection, focus and input are local              |
 | `status/Clock`                                                       | One time/date view with compact, vertical, horizontal, minimal and bold layouts | Shared time snapshot and formatter; no timer                                 |
 | `WeatherStatus`, `NetworkStatus`                                     | Render status data                                                              | Shared snapshots; no requests or DOM scraping                                |
@@ -320,7 +321,9 @@ The background runtime builds from `launcher/src/service/` into ES5 CommonJS in
 and `onExit` exports. `createArtMode` owns the lazy loopback WebSocket transport,
 correlated status queries, bounded buffers and cancellation. `createHomeMode`
 owns routing receipts and transitions; `openHomeStore` keeps atomic rename and
-file/directory fsync before acknowledging a handoff. Node types are confined to
+file/directory fsync before acknowledging a handoff. `createCallerCheck` limits
+Home mode changes to the aerotizen helper. `answerHomeReset` returns Home to the watcher
+only for a request that Settings left in the private folder. Node types are confined to
 the service TypeScript project, and the package keeps its existing entry paths.
 
 The Art Mode, watcher and Home storage cases run against current typed source. After
@@ -382,8 +385,9 @@ retain their rendered content while their scroller offset changes.
 
 `services/createWeatherService.ts` owns immutable weather snapshots, the saved forecast cache,
 location search and one 20-minute refresh timer. Home reads the service directly; weather photos
-subscribe to the same owner. Settings changes update visibility, location and temperature units
-without manual UI callbacks. The service subscribes to the shared clock for cache expiry and
+subscribe to the same owner. Settings changes update visibility, location, language and temperature
+units without manual UI callbacks. City names come from Open-Meteo in the launcher's language, looked
+up once per city; the original name stays when there is no translation. The service subscribes to the shared clock for cache expiry and
 system time changes; views add no timers or requests.
 
 `platform/tizen/createWeatherPlatform.ts` owns the cancellable XMLHttpRequest transport and its
@@ -434,6 +438,17 @@ online/offline events. It preserves Samsung signal-level and standard Tizen fall
 including unavailable readings. Native watch IDs are released through the
 [SystemInfo API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/systeminfo-api.html).
 Cancelled discovery cannot start a later Wi-Fi query or publish a stale reading.
+
+`services/createConnectionTest.ts` works only while the connection box is open. By default
+it shows the TV's own answer from `isConnectedToInternet`, which needs the Samsung
+`network.public` privilege in `config.xml`, and sends nothing. A TV that cannot answer
+shows only its network connection.
+
+The speed test runs from its button, or right away with `speedTestAutomatic`. It asks several public LibreSpeed servers at once: the first answer means the TV is
+online, and that server is used for the download. If all probes fail, the service checks the TV's
+internet status again. Unless the TV is offline, the box offers a retry and explains
+that the speed test is unavailable. The download, then the upload, run in small pieces. They stop after five seconds or
+60 MiB, and four seconds or 30 MiB.
 
 ## Device information ownership
 

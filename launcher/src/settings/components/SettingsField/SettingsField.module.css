@@ -17,6 +17,16 @@
   overflow-wrap: break-word;
 }
 
+.groupsNext {
+  padding-bottom: 0;
+  border-bottom: 0;
+
+  & + .field > .heading {
+    -webkit-padding-start: 20px;
+    -webkit-border-start: 2px solid var(--settings-divider);
+  }
+}
+
 .topAligned {
   align-items: start;
 }

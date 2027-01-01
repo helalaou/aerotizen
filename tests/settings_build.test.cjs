@@ -67,6 +67,11 @@ test("compiled launcher uses the production page, local scripts and the Preact l
   const componentStyles = read(output, "js/launcher-ui.css");
   assert.match(componentStyles, /var\(--choice-selected-surface\)/);
   assert.match(componentStyles, /data-focused/);
+  assert.match(
+    componentStyles,
+    /\[data-scroll-mode=["']?offset["']?\][^{}]*\{[^{}]*\bheight:\s*0(?:px)?\b/,
+    "offset scroll mode gives the Home viewport a definite height for Chromium 69 masks",
+  );
   assert.doesNotMatch(componentStyles, /#editor|:global\(/);
   assert.equal(existsSync(path.join(output, "src")), false, "TypeScript source is not a TV runtime asset");
   assert.doesNotMatch(read(output, "js/launcher-ui.js"), /@vite\/client|@prefresh|preact\/debug/);
@@ -120,6 +125,7 @@ test("compilation preserves runtime scripts, CSS, service and app identity", () 
   }
   assert.deepEqual(readdirSync(path.join(output, "service")).sort(), [
     "artmode.js",
+    "caller-check.js",
     "diagnostics-context.js",
     "diagnostics-store.js",
     "diagnostics.js",

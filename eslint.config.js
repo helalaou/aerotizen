@@ -255,7 +255,7 @@ module.exports = [
             "^http$",
             "^os$",
             "^url$",
-            "^\\./(artmode|home-mode|home-store|diagnostics|diagnostics-context|diagnostics-store)$",
+            "^\\./(artmode|caller-check|home-mode|home-store|diagnostics|diagnostics-context|diagnostics-store)$",
           ],
         },
       ],

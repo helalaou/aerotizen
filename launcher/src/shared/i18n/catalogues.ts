@@ -13,6 +13,7 @@ import hi from "./hi.json";
 import id from "./id.json";
 import it from "./it.json";
 import ko from "./ko.json";
+import nb from "./nb.json";
 import pl from "./pl.json";
 import ptBR from "./pt-BR.json";
 import ptPT from "./pt-PT.json";
@@ -38,6 +39,7 @@ const hindi = { name: "हिन्दी", messages: hi };
 const indonesian = { name: "Bahasa Indonesia", messages: id };
 const italian = { name: "Italiano", messages: it };
 const korean = { name: "한국어", messages: ko };
+const norwegianBokmal = { name: "Norsk bokmål", messages: nb };
 const polish = { name: "Polski", messages: pl };
 const brazilianPortuguese = { name: "Português (Brasil)", messages: ptBR };
 const europeanPortuguese = { name: "Português (Portugal)", messages: ptPT };
@@ -64,6 +66,7 @@ export const catalogues: Readonly<
   id: indonesian,
   it: italian,
   ko: korean,
+  nb: norwegianBokmal,
   pl: polish,
   "pt-BR": brazilianPortuguese,
   "pt-PT": europeanPortuguese,
@@ -74,74 +77,66 @@ export const catalogues: Readonly<
 };
 export const fallbackLanguage = "en";
 
-// English regions that spell the British way, with no catalogue of their own.
-const britishSpellingRegions = ["en-au", "en-nz", "en-ie", "en-in", "en-za"];
+const fallbackLocales = {
+  // Older systems still report Hebrew under its former code.
+  he: ["iw"],
+  // Some Samsung TVs report nn-NO for Bokmål menus.
+  nb: ["no", "nn"],
+  // English regions that spell the British way, with no catalogue of their own.
+  "en-GB": ["en-au", "en-nz", "en-ie", "en-in", "en-za"],
 
-// CLDR parent locales for es-419 in common/supplemental/supplementalData.xml.
-const latinAmericanSpanishLocales = [
-  "es-ar",
-  "es-bo",
-  "es-br",
-  "es-bz",
-  "es-cl",
-  "es-co",
-  "es-cr",
-  "es-cu",
-  "es-do",
-  "es-ec",
-  "es-gt",
-  "es-hn",
-  "es-jp",
-  "es-mx",
-  "es-ni",
-  "es-pa",
-  "es-pe",
-  "es-pr",
-  "es-py",
-  "es-sv",
-  "es-us",
-  "es-uy",
-  "es-ve",
-];
+  // CLDR parent locales for es-419 in common/supplemental/supplementalData.xml.
+  "es-419": [
+    "es-ar",
+    "es-bo",
+    "es-br",
+    "es-bz",
+    "es-cl",
+    "es-co",
+    "es-cr",
+    "es-cu",
+    "es-do",
+    "es-ec",
+    "es-gt",
+    "es-hn",
+    "es-jp",
+    "es-mx",
+    "es-ni",
+    "es-pa",
+    "es-pe",
+    "es-pr",
+    "es-py",
+    "es-sv",
+    "es-us",
+    "es-uy",
+    "es-ve",
+  ],
 
-// CLDR parent locales for pt-PT in the same file.
-const europeanPortugueseLocales = [
-  "pt-ao",
-  "pt-ch",
-  "pt-cv",
-  "pt-fr",
-  "pt-gq",
-  "pt-gw",
-  "pt-lu",
-  "pt-mo",
-  "pt-mz",
-  "pt-st",
-  "pt-tl",
-];
+  // CLDR parent locales for pt-PT in the same file.
+  "pt-PT": ["pt-ao", "pt-ch", "pt-cv", "pt-fr", "pt-gq", "pt-gw", "pt-lu", "pt-mo", "pt-mz", "pt-st", "pt-tl"],
+};
+
+const languageByTag = new Map<string, string>();
+for (const [language, locales] of Object.entries(fallbackLocales)) {
+  for (const tag of locales) {
+    languageByTag.set(tag, language);
+  }
+}
+// Register exact matches last so a new catalogue supersedes its previous fallback.
+for (const language of Object.keys(catalogues)) {
+  languageByTag.set(language.toLowerCase(), language);
+}
 
 export const resolveLanguage = (preference: unknown, systemLanguages: readonly string[]) => {
   const requested =
     typeof preference === "string" && preference !== "auto" ? [preference, ...systemLanguages] : systemLanguages;
-  const supported = Object.keys(catalogues);
   for (const locale of requested) {
     const normalizedLocale = locale.replace(/_/g, "-").toLowerCase();
     const parts = normalizedLocale.replace(/^es-latn-/, "es-").split("-");
     while (parts.length > 0) {
-      const tag = parts.join("-");
-      // Older systems still report Hebrew under its former code, "iw".
-      const current = tag === "iw" ? "he" : tag;
-      const match = supported.find((language) => language.toLowerCase() === current);
+      const match = languageByTag.get(parts.join("-"));
       if (match) {
         return match;
-      }
-      if (britishSpellingRegions.includes(tag)) {
-        return "en-GB";
-      }
-      if (latinAmericanSpanishLocales.includes(tag)) {
-        return "es-419";
-      }
-      if (europeanPortugueseLocales.includes(tag)) {
-        return "pt-PT";
       }
       parts.pop();
     }

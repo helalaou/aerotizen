@@ -1,5 +1,6 @@
 import type { NetworkSnapshot } from "../../contracts/status";
 import { FIXED_NAMES } from "../../shared/fixedNames";
+import type { Translate } from "../../shared/i18n/createTranslations";
 
 const NETWORK_STATES = {
   ethernet: { symbol: "ethernet", labelKey: "network.ethernet" },
@@ -25,4 +26,9 @@ export const getNetworkPresentation = ({ kind, strength }: NetworkSnapshot) => {
     return NETWORK_STATES.wifiMedium;
   }
   return NETWORK_STATES.wifiLow;
+};
+
+export const getNetworkLabel = (reading: NetworkSnapshot, t: Translate) => {
+  const presentation = getNetworkPresentation(reading);
+  return "labelKey" in presentation ? t(presentation.labelKey) : presentation.label;
 };

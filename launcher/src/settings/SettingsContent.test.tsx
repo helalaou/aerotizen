@@ -84,6 +84,7 @@ const openSettings = () => {
   const updates: LauncherUpdateNotice = {
     ...createStore({
       check: "idle",
+      computerChanges: [],
       install: "unsupported",
       installedVersion: "1.0.0",
       latestVersion: null,
@@ -156,6 +157,15 @@ test("a change draws only the page on the screen, and the others show it when th
   expect(drawClockPage).not.toHaveBeenCalled();
   open();
   expect(networkShown()).toBe("true");
+});
+
+test("the automatic speed test shows only while the network indicator is on", async () => {
+  const { settings } = openSettings();
+  await openCategory("status");
+  const speedTest = () => document.querySelector("[data-key=speed-test-automatic]")?.closest("[data-settings-field]");
+  expect(speedTest()?.hasAttribute("hidden")).toBe(false);
+  await act(() => settings.update({ showNetwork: false }));
+  expect(speedTest()?.hasAttribute("hidden")).toBe(true);
 });
 
 test("Down follows the rows that the chosen launcher layout shows", () => {

@@ -14,6 +14,7 @@ import { mountBackgrounds } from "./backgrounds/mountBackgrounds";
 import type { AppsService } from "./contracts/apps";
 import type { BluetoothService } from "./contracts/bluetooth";
 import type { ContinueWatchingService } from "./contracts/continueWatching";
+import type { HomeControlPlatform } from "./contracts/homeControl";
 import type { HomeWatcherService } from "./contracts/homeWatcher";
 import type { InputsService } from "./contracts/inputs";
 import type { ClockService } from "./contracts/launcher";
@@ -29,8 +30,10 @@ import { AIO_APP_ID, createAioContinueWatchingProvider } from "./platform/tizen/
 import { createAppsPlatform } from "./platform/tizen/createAppsPlatform";
 import { createBluetoothPlatform } from "./platform/tizen/createBluetoothPlatform";
 import { createClockPlatform } from "./platform/tizen/createClockPlatform";
+import { createConnectionTestPlatform } from "./platform/tizen/createConnectionTestPlatform";
 import { createContinueWatchingPlatform } from "./platform/tizen/createContinueWatchingPlatform";
 import { createDeviceInfoPlatform } from "./platform/tizen/createDeviceInfoPlatform";
+import { createHomeControlPlatform } from "./platform/tizen/createHomeControlPlatform";
 import { createHomeWatcherPlatform } from "./platform/tizen/createHomeWatcherPlatform";
 import { createInputsPlatform } from "./platform/tizen/createInputsPlatform";
 import { createLauncherInstallPlatform } from "./platform/tizen/createLauncherInstallPlatform";
@@ -40,11 +43,13 @@ import { createSamsungContinueWatchingProvider } from "./platform/tizen/createSa
 import { createStremioContinueWatchingProvider } from "./platform/tizen/createStremioContinueWatchingProvider";
 import { createWeatherPlatform } from "./platform/tizen/createWeatherPlatform";
 import { defaultTemperatureUnit } from "./platform/tizen/defaultTemperatureUnit";
+import { getSystemLocales } from "./platform/tizen/getSystemLocales";
 import { readTizenVersion } from "./platform/tizen/readTizenVersion";
 import { createCinemetaArtworkLookup } from "./services/continueWatching/createCinemetaArtworkLookup";
 import { createAppsService } from "./services/createAppsService";
 import { createBluetoothService } from "./services/createBluetoothService";
 import { createClockService } from "./services/createClockService";
+import { createConnectionTest } from "./services/createConnectionTest";
 import { createContinueWatchingService } from "./services/createContinueWatchingService";
 import { createHomeWatcherService } from "./services/createHomeWatcherService";
 import { createInputsService } from "./services/createInputsService";
@@ -56,6 +61,7 @@ import { createLauncherInstaller } from "./services/launcherInstall/createLaunch
 import { mountSettings } from "./settings/index";
 import { appCatalog } from "./shared/apps/appCatalog";
 import { createRecordStorage } from "./shared/createRecordStorage";
+import { resolveLanguage } from "./shared/i18n/catalogues";
 import { confirmFinishedUpdate, readFinishedUpdate } from "./shared/storedLauncher";
 
 const createPlatform = <Platform>(create: () => Platform, override?: (platform: Platform) => Platform) => {
@@ -107,6 +113,7 @@ const homewatch =
     now: () => Date.now(),
     platform: createHomeWatcherPlatform(window),
     timers: window,
+    watcherIds: (id) => runtime.apps?.watcherIds(id) ?? [],
   });
 runtime.homewatch = homewatch;
 const nativeNavigation =
@@ -138,8 +145,7 @@ const settings =
     speedRange: runtime.config.SPEED,
     locale: {
       timeFormat: clock.defaultTimeFormat,
-      tempUnit: () =>
-        defaultTemperatureUnit(navigator.languages?.length ? navigator.languages : [navigator.language], Intl),
+      tempUnit: () => defaultTemperatureUnit(getSystemLocales(navigator), Intl),
     },
   });
 runtime.settings = settings;
@@ -168,6 +174,11 @@ const inputs =
     toast: (message) => runtime.toast(message),
   });
 runtime.inputs = inputs;
+runtime.homeControl?.dispose();
+runtime.homeControl = createPlatform<HomeControlPlatform | undefined>(
+  () => createHomeControlPlatform(window),
+  runtime.platforms?.homeControl,
+);
 const network =
   hotData?.network ||
   createNetworkService({
@@ -176,6 +187,11 @@ const network =
     timers: window,
   });
 runtime.network = network;
+runtime.connectionTest = createConnectionTest({
+  platform: createConnectionTestPlatform(window),
+  now: () => performance.now(),
+  timers: window,
+});
 runtime.deviceInfo = createPlatform(() => createDeviceInfoPlatform(window), runtime.platforms?.deviceInfo);
 runtime.bluetooth =
   hotData?.bluetooth ||
@@ -189,6 +205,7 @@ const weather =
     platform: createWeatherPlatform(window),
     settings,
     clock,
+    language: () => resolveLanguage(settings.getSnapshot().language, getSystemLocales(navigator)),
     storage: {
       getItem: (key) => localStorage.getItem(key),
       setItem: (key, value) => localStorage.setItem(key, value),

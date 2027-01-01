@@ -1,5 +1,6 @@
 const { loadTypeScript } = require("./load_typescript.cjs");
 const { createSettingsService } = loadTypeScript("launcher/src/services/createSettingsService.ts");
+const { getSystemLocales } = loadTypeScript("launcher/src/platform/tizen/getSystemLocales.ts");
 const { defaultTemperatureUnit } = loadTypeScript("launcher/src/platform/tizen/defaultTemperatureUnit.ts");
 
 exports.createTestSettings = (defaults = {}, options = {}) => {
@@ -25,7 +26,7 @@ exports.installSettings = (context, defaults) => {
     speedRange: runtime.config.SPEED,
     locale: {
       timeFormat: () => runtime.clock.defaultTimeFormat(),
-      tempUnit: () => defaultTemperatureUnit(host.navigator?.languages || [host.navigator?.language], host.Intl),
+      tempUnit: () => defaultTemperatureUnit(getSystemLocales(host.navigator), host.Intl),
     },
   });
   runtime.settings = settings;

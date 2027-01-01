@@ -3,7 +3,7 @@ import { getHomeLayout, usesHomeAppRail } from "../../shared/homeLayout";
 import { createInputScope } from "../../shared/input/createInputScope";
 import { focusControl } from "../../shared/navigation/focusControl";
 import { createStore } from "../../shared/state/createStore";
-import { ADD_APPS_KEY } from "../homeControls";
+import { ADD_APPS_KEY, NETWORK_KEY } from "../homeControls";
 import type { HomeEnvironment, HomeMenuChoice, HomeState, Page } from "../types";
 
 import { revealHorizontalItem } from "./horizontalScroll";
@@ -11,8 +11,8 @@ import type { Direction } from "./layoutNavigation";
 import { createMoveHistory, nearestLayoutKey } from "./layoutNavigation";
 import { createProgrammeMemory } from "./programmeMemory";
 
-const HEADER_KEYS = ["gear", "samsung-home-shortcut", "home-tab", "apps-tab"] as const;
-const CLOCK_FIRST_HEADER_KEYS = ["home-tab", "apps-tab", "gear", "samsung-home-shortcut"] as const;
+const SHORTCUT_KEYS = ["gear", "samsung-home-shortcut"] as const;
+const TAB_KEYS = ["home-tab", "apps-tab"] as const;
 // Reserve 16px for the focus outline beyond the 112px top and 80px bottom fades.
 const TOP_SCROLL_CLEARANCE = 128;
 const BOTTOM_SCROLL_CLEARANCE = 96;
@@ -140,6 +140,7 @@ export const createHomeController = (
   const state = createStore<HomeState>({
     page: "home",
     appsEndOffset: 0,
+    connectionOpen: false,
     scroll: 0,
     continueOffset: 0,
     selected: "",
@@ -206,8 +207,9 @@ export const createHomeController = (
     const appRows = Array.from({ length: Math.ceil(all.length / rowLength) }, (_, index) =>
       all.slice(index * rowLength, (index + 1) * rowLength),
     );
+    const shortcuts = preferences.showNetwork ? [...SHORTCUT_KEYS, NETWORK_KEY] : SHORTCUT_KEYS;
     const clockFirst = preferences.clockPosition === "start";
-    const allRows: (readonly string[])[] = [clockFirst ? CLOCK_FIRST_HEADER_KEYS : HEADER_KEYS];
+    const allRows: (readonly string[])[] = [clockFirst ? [...TAB_KEYS, ...shortcuts] : [...shortcuts, ...TAB_KEYS]];
     if (page === "apps") {
       allRows.push(...appRows);
       if (appKeys.length) {
@@ -337,7 +339,7 @@ export const createHomeController = (
     runtime.hideToast();
   };
   const dismiss = () => {
-    update({ menu: null });
+    update({ connectionOpen: false, menu: null });
     focus();
   };
   const showPage = (page: Page) => {
@@ -357,6 +359,9 @@ export const createHomeController = (
       } else {
         runtime.homewatch.useSamsungHome();
       }
+    } else if (key === NETWORK_KEY) {
+      endMove();
+      update({ connectionOpen: true });
     } else if (key === "home-tab" || key === "apps-tab") {
       showPage(key === "home-tab" ? "home" : "apps");
     } else if (key === "back-to-top") {
@@ -563,7 +568,7 @@ export const createHomeController = (
     focus,
     blur() {
       cancelPress();
-      update({ active: false, menu: null });
+      update({ active: false, connectionOpen: false, menu: null });
     },
     keydown,
     keyup,

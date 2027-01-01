@@ -41,6 +41,7 @@ const DETAIL_KEYS = [
   "build_id",
   "commit",
   "dirty",
+  "uid",
 ] as const;
 const has = (list: readonly unknown[], value: unknown) => list.indexOf(value) >= 0;
 const errorCode = (value: unknown) => {

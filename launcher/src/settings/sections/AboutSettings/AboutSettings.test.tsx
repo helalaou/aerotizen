@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/preact";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import type { LauncherInstaller } from "../../../contracts/updates";
+import type { LauncherInstaller, LauncherInstallResult } from "../../../contracts/updates";
 import { createLauncherUpdates } from "../../../services/createLauncherUpdates";
 import { createNavigation } from "../../../shared/navigation/createNavigation";
 import { createStore } from "../../../shared/state/createStore";
@@ -18,11 +18,12 @@ const setup = (installer: LauncherInstaller | null, tizenVersion: string | null 
   environment.current = {
     drawer: createStore<SettingsDrawerState>({ category: "about", expanded: true }),
     navigation: createNavigation(() => undefined),
+    services: { readHomeControl: () => Promise.resolve({ status: "unavailable" }) },
     updates: createLauncherUpdates("3.8.0", installer, tizenVersion),
   };
   renderWithEnglish(<AboutSettings active />);
 };
-const createInstaller = (result: Promise<"needsComputer" | "restarting">, failedVersion: string | null = null) => ({
+const createInstaller = (result: Promise<LauncherInstallResult>, failedVersion: string | null = null) => ({
   failedVersion,
   install: vi.fn(() => result),
 });
@@ -60,7 +61,7 @@ test("a newer TV that can't install updates doesn't blame its Tizen version", ()
 });
 
 test("Update now installs the latest version once and stays busy until the launcher restarts", async () => {
-  const installer = createInstaller(Promise.resolve("restarting"));
+  const installer = createInstaller(Promise.resolve({ status: "restarting" }));
   setup(installer);
   expect(screen.queryByText(COMMAND)).toBeNull();
   await pressUpdate();
@@ -70,7 +71,7 @@ test("Update now installs the latest version once and stays busy until the launc
 });
 
 test("an update that needs a computer turns the button off and shows the command", async () => {
-  const installer = createInstaller(Promise.resolve("needsComputer"));
+  const installer = createInstaller(Promise.resolve({ status: "needsComputer", changes: [] }));
   setup(installer);
   await pressUpdate();
   await pressUpdate();
@@ -78,6 +79,20 @@ test("an update that needs a computer turns the button off and shows the command
   expect(updateButton()!.getAttribute("aria-disabled")).toBe("true");
   expect(screen.getByText(/Please update from your computer/)).toBeTruthy();
   expect(screen.getByText(COMMAND)).toBeTruthy();
+});
+
+test.each([
+  [["permissions"], [/needs new permissions/], [/background service/, /includes changes/]],
+  [["service"], [/background service/], [/needs new permissions/, /includes changes/]],
+  [["permissions", "service"], [/needs new permissions/, /background service/], [/includes changes/]],
+] as const)("an update that changes %j says so and shows the command", async (changes, shown, hidden) => {
+  setup(createInstaller(Promise.resolve({ status: "needsComputer", changes })));
+  await pressUpdate();
+  const message = screen.getByRole("status", { name: "" }).textContent;
+  shown.forEach((text) => expect(message).toMatch(text));
+  hidden.forEach((text) => expect(message).not.toMatch(text));
+  expect(screen.getByText(COMMAND)).toBeTruthy();
+  expect(updateButton()!.getAttribute("aria-disabled")).toBe("true");
 });
 
 test("a failed update can be tried again", async () => {
@@ -90,6 +105,6 @@ test("a failed update can be tried again", async () => {
 });
 
 test("About says when the available update didn't start on this TV", () => {
-  setup(createInstaller(Promise.resolve("restarting"), "3.9.0"));
+  setup(createInstaller(Promise.resolve({ status: "restarting" }), "3.9.0"));
   expect(screen.getByText(/went back to an earlier version/)).toBeTruthy();
 });

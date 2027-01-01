@@ -7,6 +7,7 @@ import { WeatherStatus } from "./WeatherStatus";
 
 const cloudy = {
   city: "London",
+  cityLabel: "",
   code: 3,
   condition: "Cloudy",
   high: null,

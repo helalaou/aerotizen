@@ -1,6 +1,8 @@
 import type { ClockPlatform } from "../../contracts/launcher";
 import type { SettingsValues } from "../../contracts/preferences";
 
+import { getSystemLocales } from "./getSystemLocales";
+
 interface ClockHost {
   document: Pick<Document, "documentElement">;
   Intl: Pick<typeof Intl, "DateTimeFormat">;
@@ -29,8 +31,7 @@ export const createClockPlatform = (
   getDatePattern: () => systemPattern(() => host.tizen?.time?.getDateFormat?.(true)),
   getTimePattern: () => systemPattern(() => host.tizen?.time?.getTimeFormat?.()),
   getLocales() {
-    const { language, languages } = host.navigator;
-    const system = languages ? [...languages] : [language].filter(Boolean);
+    const system = getSystemLocales(host.navigator);
     const chosen = host.document.documentElement.lang;
     const { language: setting, numerals } = preferences();
     // Arabic needs the digits setting, also when it comes from the TV.
