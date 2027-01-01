@@ -62,6 +62,7 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
             dateEnabled: isDateVisible(settings),
             hdmiExceptionsEnabled: settings.hideDisconnectedHdmi,
             homeLayout: settings.homeLayout,
+            textSize: settings.textSize,
           }}
           panes={{
             appearance: <AppearanceSettings settings={settings} actions={actions} />,

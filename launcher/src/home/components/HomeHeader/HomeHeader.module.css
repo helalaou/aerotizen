@@ -5,7 +5,9 @@
   --header-padding-bottom: 0px;
   --header-align: center;
   --header-shortcuts-offset: 0px;
-  --header-tabs-clearance: 24px;
+  --header-tabs-clearance: calc(34px - 10px * var(--text-scale));
+  /* Larger text raises the tabs a little, so they stay clear of the apps and the Settings panel. */
+  --header-tabs-middle: calc(72px - 10px * var(--text-scale));
   display: flex;
   align-items: var(--header-align);
   height: var(--header-height);
@@ -21,7 +23,10 @@
     --header-padding-top: 26px;
     --header-padding-bottom: 40px;
     --header-align: flex-start;
-    --header-shortcuts-offset: 13px;
+    /* The icons keep the same distance from the middle of the tabs at every text size. */
+    --header-shortcuts-offset: calc(
+      var(--header-tabs-middle) + 9px - var(--header-padding-top) - 32px * var(--text-scale)
+    );
   }
 
   &[data-clock-position="start"] {
@@ -89,9 +94,9 @@
 .shortcut {
   position: relative;
   z-index: 1;
-  width: 64px;
-  height: 64px;
-  flex: 0 0 64px;
+  width: calc(64px * var(--text-scale));
+  height: calc(64px * var(--text-scale));
+  flex: 0 0 calc(64px * var(--text-scale));
   border: var(--header-gear-border) solid transparent;
   border-radius: 50%;
   display: flex;
@@ -112,8 +117,8 @@
   }
 
   > svg {
-    width: 40px;
-    height: 40px;
+    width: calc(40px * var(--text-scale));
+    height: calc(40px * var(--text-scale));
   }
 }
 
@@ -134,16 +139,19 @@
 }
 
 .tabs {
+  --tabs-height: calc(36px + 40px * var(--text-scale));
+
   position: relative;
   z-index: 0;
   align-self: flex-start;
-  margin: calc(24px - var(--header-padding-top)) var(--header-tabs-clearance) 0;
+  margin: calc(var(--header-tabs-middle) - var(--tabs-height) / 2 - var(--header-padding-top))
+    var(--header-tabs-clearance) 0;
   display: flex;
   flex: 0 0 auto;
   align-items: stretch;
   padding: 7px;
-  height: 76px;
-  min-height: 76px;
+  height: var(--tabs-height);
+  min-height: var(--tabs-height);
   border: 1px solid var(--header-tab-border);
   border-radius: var(--header-tab-radius, 28px);
   background: var(--header-tab-surface);
@@ -158,10 +166,10 @@
   align-items: center;
   justify-content: center;
   min-width: 155px;
-  height: 60px;
-  padding: 0 25px;
+  /* Larger labels take some of the padding, which leaves the date and weather more room. */
+  padding: 0 calc(55px - 30px * var(--text-scale));
   font-family: var(--font-script, none), var(--font-ui, "SamsungOne", "Roboto", Arial, sans-serif);
-  font-size: 25px;
+  font-size: calc(25px * var(--text-scale));
   font-weight: var(--header-tab-weight, 500);
   border: 1px solid transparent;
   border-radius: var(--header-tab-plate-radius, 20px);

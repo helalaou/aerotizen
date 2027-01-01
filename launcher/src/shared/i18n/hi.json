@@ -233,6 +233,8 @@
   "appearance.medium": "मध्यम",
   "appearance.large": "बड़ा",
   "appearance.veryLarge": "बहुत बड़ा",
+  "appearance.textSize": "टेक्स्ट का आकार",
+  "appearance.textSizeHint": "सेटिंग और होम में सबसे ऊपर के आइकॉन और टैब पर लागू होता है।",
   "clock.compact": "कॉम्पैक्ट",
   "clock.vertical": "बड़ी, खड़ी",
   "clock.horizontal": "आड़ी",

@@ -5,6 +5,7 @@ export type TimeFormat = "12" | "24";
 export type TemperatureUnit = "C" | "F";
 export type DateFormat = "compact" | "short" | "long" | "numeric-short" | "numeric" | "iso" | "none";
 export type Theme = "classic" | "glass" | "pop" | "frost" | "gloss" | "amethyst" | "mint" | "halo" | "retro";
+export type TextSize = "medium" | "large" | "veryLarge";
 // "tv" follows the TV clock. "weather" follows the weather location's time zone.
 export type TimeZoneSource = "tv" | "weather";
 export interface CustomGradient {
@@ -56,6 +57,7 @@ export interface SettingsValues {
   speed: number;
   speedTestAutomatic: boolean;
   tempUnit: TemperatureUnit;
+  textSize: TextSize;
   theme: Theme;
   timeFormat: TimeFormat;
   timeZone: TimeZoneSource;
