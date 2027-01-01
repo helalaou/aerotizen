@@ -1,8 +1,9 @@
 import { expect, test, vi } from "vitest";
 
-import { createLauncherInstallPlatform } from "./createLauncherInstallPlatform";
+import { createLauncherInstallPlatform as createPlatform } from "./createLauncherInstallPlatform";
 
-type InstallHost = Parameters<typeof createLauncherInstallPlatform>[0];
+type InstallHost = Parameters<typeof createPlatform>[0];
+const createLauncherInstallPlatform = (host: InstallHost, key: string) => createPlatform(host, key, async () => {});
 
 const PAGE = "file:///opt/usr/apps/DclHome001/res/wgt/index.html";
 const SIGNATURE = { name: "ECDSA", hash: "SHA-256" };

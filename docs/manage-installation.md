@@ -17,9 +17,13 @@ Tizen 6.5 (before 2022) still [update from a computer](#from-your-computer).
 
 If the new version doesn't start, the TV goes back to the one installed from your computer.
 
-Some updates still need the computer. The TV can't add permissions or replace the background
-service, which brings you back to aerotizen when you press Home. When an update changes one of
-them, the TV leaves everything as it is, says what changed and shows the command to run.
+If you installed 4.0, update once from a computer to get the new service loader.
+After that, compatible updates start the new background service and launcher together.
+You do not need to restart the TV.
+
+New permissions and changes to the installed loader or package settings still need a computer.
+If the service cannot start the update, the TV keeps the working version. Follow the command
+in **About** to update from a computer.
 
 ### From your computer
 

@@ -1465,6 +1465,10 @@ function controlHome(req: IncomingMessage, res: ServerResponse) {
     }
     finished = true;
     try {
+      if (stopped) {
+        reply(HTTP_STATUS.unavailable, { error: "Watcher changed during request" });
+        return;
+      }
       reply(HTTP_STATUS.ok, homeMode.change(JSON.parse(body)));
     } catch (e) {
       reply(HTTP_STATUS.conflict, { error: errorMessage(e), homeControl: homeMode.read() });
@@ -1556,11 +1560,11 @@ function resetHome(expected: unknown) {
     throw e;
   }
 }
-export const onStart = () => {
-  if (started) {
-    return;
-  }
+function begin() {
+  stopped = false;
   started = true;
+  state.guard.capability = "unknown";
+  state.guard.artMode = "unknown";
   legacyPlatform = readLegacyHomePlatform();
   diagnostics.record("service.start");
   try {
@@ -1574,118 +1578,179 @@ export const onStart = () => {
     });
   }
   setTimeout(function () {
-    diagnosticContext.start();
+    if (!stopped) {
+      diagnosticContext.start();
+    }
   }, 0);
   try {
     require("./diagnostics-store")(typeof tizen !== "undefined" ? tizen : null, function (storage) {
-      if (storage) {
+      if (!stopped && storage) {
         diagnostics.attach(storage);
       }
     });
   } catch (e) {
     /* optional log storage */
   }
-  server = http.createServer(function (req, res) {
-    const url = require("url").parse(req.url || "", true);
-    const query = url.query;
-    const pathname = url.pathname || "";
-    if (pathname === DIAGNOSTIC_PATHS.logs || pathname === DIAGNOSTIC_PATHS.events) {
-      diagnosticRequest(req, res, pathname);
-      return;
-    }
-    if (["/home", "/leave", "/watch"].indexOf(pathname) >= 0) {
-      diagnostics.record("service.request", { action: pathname.slice(1) });
-    }
-    if (pathname === HOME_CONTROL_PATH) {
-      controlHome(req, res);
-      return;
-    }
-    if (pathname === HOME_RESET_PATH) {
-      const reply = answerHomeReset(resetRequests, { read: () => homeMode.read(), reset: resetHome });
-      res.writeHead(HTTP_STATUS.ok, {
-        "Access-Control-Allow-Origin": "*",
-        "Content-Type": "application/json",
-        "Cache-Control": "no-store",
-      });
-      res.end(JSON.stringify(reply));
-      return;
-    }
-    if (
-      (pathname === "/watch" &&
-        [query.id, query.other_ids].some((value) => value !== undefined && typeof value !== "string")) ||
-      (pathname === "/apps" && query.ids !== undefined && typeof query.ids !== "string")
-    ) {
-      res.writeHead(HTTP_STATUS.badRequest, {
-        "Access-Control-Allow-Origin": "*",
-        "Content-Type": "application/json",
-        "Cache-Control": "no-store",
-      });
-      res.end(JSON.stringify({ error: "Invalid app identifiers" }));
-      return;
-    }
-    if (
-      pathname === "/startup" &&
-      typeof query.data === "string" &&
-      query.data.length <= MAX_STARTUP_TRACE_CHARACTERS
-    ) {
-      try {
-        const trace = object(JSON.parse(query.data));
-        if (
-          trace &&
-          typeof trace.script_at === "number" &&
-          Array.isArray(trace.marks) &&
-          trace.marks.length <= MAX_STARTUP_MARKS
-        ) {
-          state.startup = trace;
-        }
-      } catch (e) {
-        /* Ignore malformed diagnostics. */
-      }
-    }
-    if (pathname === "/watch" || pathname === "/home") {
-      state.automaticReturn = query.return !== AUTOMATIC_RETURN_OFF;
-      slept = false;
-      wakeUntil = 0;
-    }
-    if (pathname === "/watch" && watcherEnabled()) {
-      invalidate("app launch requested");
-      bootRecovery = null;
-      state.watched = typeof query.id === "string" ? query.id || null : null;
-      state.seen = false;
-      state.leaving = false;
-      resetWatchedTiming();
-      otherIds = idList(query.other_ids);
-      // Use the launcher's platform hint only when the service cannot read its own SDK version.
-      state.watchHomeOverlay =
-        state.automaticReturn && (legacyPlatform ?? query[HOME_OVERLAY_QUERY_NAME] === HOME_OVERLAY_QUERY_VALUE);
-      state.watchAt = Date.now();
-    } else if (pathname === "/apps") {
-      invalidate("app inventory changed");
-      state.apps = idList(query.ids);
-      state.snapAt = 0; // re-read what is running before Home can be pressed
-    } else if (pathname === "/leave") {
-      invalidate("Samsung Home escape");
-      state.leaving = true;
-      resetTracking();
-    } else if (pathname === "/home") {
-      invalidate("launcher returned");
-      state.leaving = false;
-      resetTracking();
-    }
-    if (pathname === "/watch" || pathname === "/home" || pathname === "/leave") {
-      handedOff = true;
-    }
-    if (handedOff || pathname === "/apps") {
-      saveSession();
-    }
-    const response = Object.assign({}, state, { art: art.getState(), homeControl: homeMode.read(), homeReady });
+}
+
+function handleRequest(req: IncomingMessage, res: ServerResponse) {
+  const url = require("url").parse(req.url || "", true);
+  const query = url.query;
+  const pathname = url.pathname || "";
+  if (pathname === DIAGNOSTIC_PATHS.logs || pathname === DIAGNOSTIC_PATHS.events) {
+    diagnosticRequest(req, res, pathname);
+    return;
+  }
+  if (["/home", "/leave", "/watch"].indexOf(pathname) >= 0) {
+    diagnostics.record("service.request", { action: pathname.slice(1) });
+  }
+  if (pathname === HOME_CONTROL_PATH) {
+    controlHome(req, res);
+    return;
+  }
+  if (pathname === HOME_RESET_PATH) {
+    const reply = answerHomeReset(resetRequests, { read: () => homeMode.read(), reset: resetHome });
     res.writeHead(HTTP_STATUS.ok, {
       "Access-Control-Allow-Origin": "*",
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
     });
-    res.end(JSON.stringify(response));
+    res.end(JSON.stringify(reply));
+    return;
+  }
+  if (
+    (pathname === "/watch" &&
+      [query.id, query.other_ids].some((value) => value !== undefined && typeof value !== "string")) ||
+    (pathname === "/apps" && query.ids !== undefined && typeof query.ids !== "string")
+  ) {
+    res.writeHead(HTTP_STATUS.badRequest, {
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    });
+    res.end(JSON.stringify({ error: "Invalid app identifiers" }));
+    return;
+  }
+  if (pathname === "/startup" && typeof query.data === "string" && query.data.length <= MAX_STARTUP_TRACE_CHARACTERS) {
+    try {
+      const trace = object(JSON.parse(query.data));
+      if (
+        trace &&
+        typeof trace.script_at === "number" &&
+        Array.isArray(trace.marks) &&
+        trace.marks.length <= MAX_STARTUP_MARKS
+      ) {
+        state.startup = trace;
+      }
+    } catch (e) {
+      /* Ignore malformed diagnostics. */
+    }
+  }
+  if (pathname === "/watch" || pathname === "/home") {
+    state.automaticReturn = query.return !== AUTOMATIC_RETURN_OFF;
+    slept = false;
+    wakeUntil = 0;
+  }
+  if (pathname === "/watch" && watcherEnabled()) {
+    invalidate("app launch requested");
+    bootRecovery = null;
+    state.watched = typeof query.id === "string" ? query.id || null : null;
+    state.seen = false;
+    state.leaving = false;
+    resetWatchedTiming();
+    otherIds = idList(query.other_ids);
+    // Use the launcher's platform hint only when the service cannot read its own SDK version.
+    state.watchHomeOverlay =
+      state.automaticReturn && (legacyPlatform ?? query[HOME_OVERLAY_QUERY_NAME] === HOME_OVERLAY_QUERY_VALUE);
+    state.watchAt = Date.now();
+  } else if (pathname === "/apps") {
+    invalidate("app inventory changed");
+    state.apps = idList(query.ids);
+    state.snapAt = 0; // re-read what is running before Home can be pressed
+  } else if (pathname === "/leave") {
+    invalidate("Samsung Home escape");
+    state.leaving = true;
+    resetTracking();
+  } else if (pathname === "/home") {
+    invalidate("launcher returned");
+    state.leaving = false;
+    resetTracking();
+  }
+  if (pathname === "/watch" || pathname === "/home" || pathname === "/leave") {
+    handedOff = true;
+  }
+  if (handedOff || pathname === "/apps") {
+    saveSession();
+  }
+  const response = Object.assign({}, state, { art: art.getState(), homeControl: homeMode.read(), homeReady });
+  res.writeHead(HTTP_STATUS.ok, {
+    "Access-Control-Allow-Origin": "*",
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
   });
+  res.end(JSON.stringify(response));
+}
+
+// A hosted Watcher borrows the installed listener. Transfer the live session in memory,
+// including alternate app IDs that are absent from the durable restart record.
+interface LiveSession extends WatchSession {
+  readonly lastLaunch: number;
+  readonly otherIds: readonly string[];
+  readonly watchedAppId: string | null;
+}
+
+export const startHosted = (stores: Parameters<Parameters<typeof storeFactory>[1]>, session?: LiveSession) => {
+  const [storage, failed, open] = stores;
+  homeMode = createHomeMode(storage, updateMode, failed);
+
+  const initialHeartbeats = state.heartbeats;
+  begin();
+  ownsPort = true;
+  homeReady = true;
+  sessionStore = open ? open(WATCH_SESSION_FILENAME) : null;
+  resetRequests = open ? open(HOME_RESET_FILENAME) : null;
+  readSession();
+  if (session) {
+    handedOff = false;
+    savedSession = session;
+    state.apps = session.apps.slice();
+    state.lastLaunch = session.lastLaunch;
+  }
+  updateMode();
+  if (session && watcherEnabled()) {
+    otherIds = session.otherIds.slice();
+    watchedAppId = session.watchedAppId;
+  }
+  saveSession();
+  return {
+    handleRequest,
+    // Native Home does not poll. Watcher mode must complete a tick before confirmation.
+    ready: () =>
+      homeReady &&
+      ownsPort &&
+      (homeMode.read().mode === "native" || (watcherEnabled() && state.heartbeats > initialHeartbeats)),
+    snapshot: (): LiveSession => ({
+      apps: state.apps.slice(),
+      automaticReturn: state.automaticReturn,
+      leaving: state.leaving,
+      seen: state.seen,
+      slept,
+      watched: state.watched,
+      watchHomeOverlay: state.watchHomeOverlay,
+      otherIds: otherIds.slice(),
+      watchedAppId,
+      lastLaunch: state.lastLaunch,
+    }),
+    stop: onExit,
+  };
+};
+
+export const onStart = () => {
+  if (started) {
+    return;
+  }
+  begin();
+  server = http.createServer(handleRequest);
   server.on("listening", function () {
     ownsPort = true;
     readSession();
@@ -1715,10 +1780,12 @@ export const onStart = () => {
 };
 export const onRequest = () => {};
 export const onExit = () => {
+  stopped = true;
+  ownsPort = false;
   disposeIpControl?.();
+  disposeIpControl = undefined;
   diagnostics.record("service.exit");
   diagnostics.flushStorage();
-  stopped = true;
   invalidate("service exit");
   scanNumber += 1;
   clearInterval(interval);

@@ -1,6 +1,8 @@
 import type { LauncherInstallPlatform } from "../../contracts/launcherInstall";
+import { LOOPBACK_HOST, WATCHER_PORT } from "../../service/protocol";
 import type { RecordHost } from "../../shared/createRecordStorage";
 import { createRecordStorage } from "../../shared/createRecordStorage";
+import { SERVICE_UPDATE_PATH } from "../../shared/serviceUpdate";
 import type { InstalledApp } from "../../shared/storedLauncher";
 import { readInstallTime, readStoredLauncher, saveStoredLauncher } from "../../shared/storedLauncher";
 
@@ -8,6 +10,7 @@ import { createSignatureCheck } from "./createSignatureCheck";
 import type { UpdateFilesystem } from "./createUpdateStorage";
 import { createUpdateStorage } from "./createUpdateStorage";
 
+const ACTIVATION_TIMEOUT_MS = 10000;
 const HTTP_OK = 200;
 const DOWNLOAD_TIMEOUT_MS = 60000;
 const INSTALLED_PAGE_PATH = "wgt-package/index.html";
@@ -48,11 +51,11 @@ const download = (host: InstallHost, url: string) =>
   });
 
 // A page that loads in the background tells the Watcher that the launcher is back, and it could then cover the open app.
-const openWhenVisible = ({ document, location }: InstallHost, page: string) => {
+const whenVisible = ({ document }: InstallHost, ready: () => void) => {
   const open = () => {
     if (!document.hidden) {
       document.removeEventListener("visibilitychange", open);
-      location.replace(page);
+      ready();
     }
   };
   document.addEventListener("visibilitychange", open);
@@ -63,6 +66,7 @@ const openWhenVisible = ({ document, location }: InstallHost, page: string) => {
 export const createLauncherInstallPlatform = (
   host: InstallHost,
   releaseKey: string,
+  waitForService: () => Promise<void>,
 ): LauncherInstallPlatform | null => {
   const { DecompressionStream } = host;
   const filesystem = host.tizen?.filesystem;
@@ -72,6 +76,29 @@ export const createLauncherInstallPlatform = (
   }
   const page = host.location.href.split(/[?#]/)[0];
   return {
+    activateService: (version) =>
+      new Promise<void>((resolve, reject) => {
+        const request = new host.XMLHttpRequest();
+        const fail = () => reject(new Error("The Watcher did not activate the requested version"));
+        request.open("POST", "http://" + LOOPBACK_HOST + ":" + WATCHER_PORT + SERVICE_UPDATE_PATH);
+        request.timeout = ACTIVATION_TIMEOUT_MS;
+        request.onload = () => {
+          try {
+            if (
+              request.status === HTTP_OK &&
+              (JSON.parse(request.responseText) as { version?: unknown }).version === version
+            ) {
+              resolve();
+              return;
+            }
+          } catch {
+            /* An older service cannot confirm activation. */
+          }
+          fail();
+        };
+        request.onerror = request.ontimeout = request.onabort = fail;
+        request.send();
+      }),
     decompress: (gzip) => new host.Response(gzip.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),
     digest: (data) => subtle.digest("SHA-256", data),
     download: (url) => download(host, url),
@@ -79,7 +106,9 @@ export const createLauncherInstallPlatform = (
     installedAt: () => readInstallTime(host.tizen),
     isInstalledPage: () =>
       page === INSTALLED_PAGE_AT_ROOT || page === new URL(filesystem.toURI(INSTALLED_PAGE_PATH)).href,
-    openPage: (target) => openWhenVisible(host, target),
+    openPage: (target) => whenVisible(host, () => host.location.replace(target)),
+    waitForService,
+    whenVisible: () => new Promise<void>((resolve) => whenVisible(host, resolve)),
     page,
     readStored: () => readStoredLauncher(createRecordStorage(host)),
     saveStored: (launcher) => saveStoredLauncher(createRecordStorage(host), launcher),

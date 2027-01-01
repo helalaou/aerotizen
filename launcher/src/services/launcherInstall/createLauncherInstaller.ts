@@ -1,12 +1,12 @@
 import type { LauncherInstallPlatform } from "../../contracts/launcherInstall";
 import type { LauncherComputerPart, LauncherInstaller } from "../../contracts/updates";
+import { RELEASE_MANIFEST as MANIFEST, RELEASE_SIGNATURE as SIGNATURE } from "../../shared/serviceUpdate";
+import type { StoredLauncher } from "../../shared/storedLauncher";
 import { isNewerVersion, isVersion } from "../../shared/versions";
 
 import { readPackage } from "./readPackage";
 
 const RELEASES = "https://github.com/helalaou/aerotizen/releases/download/launcher-v";
-const MANIFEST = "launcher-release.json";
-const SIGNATURE = MANIFEST + ".sig";
 const MANIFEST_SCHEMA = 1;
 const COMPUTER_PARTS: readonly LauncherComputerPart[] = ["permissions", "service"];
 const START_PAGE = "index.html";
@@ -27,7 +27,7 @@ const readManifest = (data: ArrayBuffer, version: string) => {
     throw new Error("The release manifest is invalid");
   }
   const partVersions = (minInstalled ?? {}) as Partial<Record<LauncherComputerPart, unknown>>;
-  return { minInstalledVersion, partVersions, sha256 };
+  return { minInstalledVersion, partVersions, sha256, service: !!manifest.service_files };
 };
 
 export const createLauncherInstaller = (
@@ -35,20 +35,43 @@ export const createLauncherInstaller = (
   runningVersion: string,
 ): LauncherInstaller => {
   const storedAtStartup = platform.readStored();
+  let starting: Promise<void> | undefined;
   // Without a record, a stored copy may still be in use: the TV can fail to read the record.
-  if (storedAtStartup) {
+  if (storedAtStartup?.service) {
+    // The TV can start the two processes in either order. A service failure at boot
+    // must also send an already running stored page back to the installed pair.
+    const storedPage = platform.page === storedAtStartup.page;
+    const expected = storedAtStartup.failed ? null : storedAtStartup.version;
+    starting = platform
+      .waitForService()
+      .then(() => platform.activateService(expected))
+      .then(
+        () => {
+          if (platform.readStored()?.version === storedAtStartup.version) {
+            platform.files.removeOthers(expected);
+          }
+        },
+        () => {
+          const latest = platform.readStored();
+          if (storedPage && latest?.version === storedAtStartup.version && latest.failed) {
+            platform.openPage(storedAtStartup.installedPage);
+          }
+        },
+      );
+  } else if (storedAtStartup) {
     platform.files.removeOthers(storedAtStartup.failed ? null : storedAtStartup.version);
   }
 
   return {
     failedVersion: storedAtStartup?.failed ? storedAtStartup.version : null,
     async install(version) {
+      await starting;
       const stored = platform.readStored();
       const runsStored = stored !== null && platform.page === stored.page;
       if (!runsStored && !platform.isInstalledPage()) {
         throw new Error("Could not identify the installed launcher");
       }
-      // The installed page opens the stored copy, and still owns the permissions and the Watcher.
+      // The installed page opens the stored copy, and still owns the permissions and the service loader.
       const installedVersion = runsStored ? stored.installedVersion : runningVersion;
       const installedPage = runsStored ? stored.installedPage : platform.page;
       const installedAt = platform.installedAt();
@@ -79,8 +102,16 @@ export const createLauncherInstaller = (
       if (!files.some(({ name }) => name === START_PAGE)) {
         throw new Error("The package has no start page");
       }
-      const { folder, uri } = await platform.files.save(version, files);
-      platform.saveStored({
+      const payload = manifest.service
+        ? [
+            ...files,
+            { name: MANIFEST, data: new Uint8Array(manifestData) },
+            { name: SIGNATURE, data: new Uint8Array(signature) },
+          ]
+        : files;
+      const { folder, uri } = await platform.files.save(version, payload);
+      const next: StoredLauncher = {
+        ...(manifest.service ? { service: true } : {}),
         version,
         page: uri + "/" + START_PAGE,
         pageFile: folder + "/" + START_PAGE,
@@ -90,7 +121,26 @@ export const createLauncherInstaller = (
         failed: false,
         unconfirmedStarts: 0,
         updatedFrom: runningVersion,
-      });
+      };
+      if (manifest.service) {
+        try {
+          await platform.waitForService();
+        } catch {
+          return { status: "needsComputer", changes: ["service"] };
+        }
+        await platform.whenVisible();
+      }
+      platform.saveStored(next);
+      if (manifest.service) {
+        try {
+          await platform.activateService(version);
+        } catch {
+          // A lost acknowledgement can mean the new Watcher is already running.
+          platform.saveStored(runsStored ? stored : { ...next, failed: true });
+          await platform.activateService(runsStored && stored.service ? stored.version : null);
+          return { status: "needsComputer", changes: ["service"] };
+        }
+      }
       platform.openPage(installedPage);
       return { status: "restarting" };
     },

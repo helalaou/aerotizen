@@ -42,8 +42,8 @@ compiled frontend code and browser APIs, with an ES2018 syntax ceiling. Keep gen
 background service modules and build metadata ES5-compatible. Preserve current saved settings and service interfaces. Keep
 broader global-service migrations separate from unrelated changes.
 
-A launcher updated from the TV runs with the Watcher and permissions last installed from a
-computer. The release build finds changes to them and makes the TV ask for a computer;
+A TV update can replace the Watcher through the installed service loader. Changes to the
+loader, package configuration or required permissions can still need a computer. For details,
 see [Updates installed on the TV](../docs/releases.md#updates-installed-on-the-tv).
 
 Do not add settings migrations for old storage keys, fields or values. Use defaults

@@ -20,6 +20,7 @@ const TV_BROWSER_TARGET = "chrome" + TV_CHROMIUM_MAJOR;
 const TV_LOGICAL_MARGIN = /^-webkit-margin-(start|end)$/;
 
 const SERVICE_ENTRIES = {
+  bootstrap: "service/bootstrap.ts",
   diagnostics: "diagnostics/service.ts",
   "diagnostics-context": "diagnostics/context.ts",
   "diagnostics-store": "diagnostics/storage.ts",

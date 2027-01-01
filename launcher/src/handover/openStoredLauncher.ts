@@ -53,6 +53,10 @@ const watchStoredStart = (host: HandoverHost, stored: StoredLauncher): LauncherH
   return {
     confirmStart: () => {
       confirmed = true;
+      if (stored.service && readStoredLauncher(createRecordStorage(host))?.failed) {
+        host.location.replace(stored.installedPage);
+        return;
+      }
       saveIfPossible(host, { ...stored, unconfirmedStarts: 0 });
     },
   };

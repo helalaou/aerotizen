@@ -19,7 +19,12 @@ const missing = (error: unknown) =>
 // `open` gives other files in the same folder: a TV may answer only the last of several requests for it.
 const openHomeStore = (
   host: DiagnosticsStorageHost | null,
-  ready: (store: HomePreference | null, failed: boolean, open?: (filename: string) => HomePreference) => void,
+  ready: (
+    store: HomePreference | null,
+    failed: boolean,
+    open?: (filename: string) => HomePreference,
+    folder?: string,
+  ) => void,
   filename = ROUTING_FILENAME,
 ) => {
   if (!host?.filesystem?.resolve) {
@@ -94,7 +99,7 @@ const openHomeStore = (
               },
             };
           };
-          ready(open(filename), false, open);
+          ready(open(filename), false, open, folder);
         } catch {
           ready(null, true);
         }

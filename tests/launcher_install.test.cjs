@@ -90,6 +90,9 @@ const createTv = () => {
 };
 
 const createInstaller = ({
+  activateService = async () => {},
+  waitForService = async () => {},
+  whenVisible = async () => {},
   package: wgt = zip({ "index.html": "<title>3.9.0</title>", "js/launcher-ui.js": "start()" }),
   installedAt = INSTALLED_AT,
   manifest = {},
@@ -113,6 +116,9 @@ const createInstaller = ({
   const assets = { [MANIFEST]: manifestData, [SIGNATURE]: signature(manifestData), [PACKAGE]: wgt };
   const installer = createLauncherInstaller(
     {
+      activateService,
+      waitForService,
+      whenVisible,
       decompress: (gzip) => new Response(gzip.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),
       digest: (data) => crypto.subtle.digest("SHA-256", data),
       download: async (url) => {
@@ -165,6 +171,58 @@ test("an update is unpacked into its own folder and opened through the installed
     updatedFrom: "3.8.0",
   });
   assert.deepEqual(log.opened, [INSTALLED_PAGE]);
+});
+
+test("a signed service is staged before activation and the UI waits for acknowledgement", async () => {
+  const order = [];
+  const { installer, files, log } = createInstaller({
+    manifest: { service_files: { "service/index.js": "digest" } },
+    package: zip({ "index.html": "home", "service/index.js": "watcher" }),
+    waitForService: async () => order.push("ready"),
+    whenVisible: async () => order.push("visible"),
+    activateService: async (version) => {
+      const folder = "wgt-private/launcher/" + version + "/";
+      assert.equal(files.get(folder + "service/index.js"), "watcher");
+      assert.ok(files.has(folder + "launcher-release.json.sig"));
+      assert.equal(JSON.parse(files.get(folder + "launcher-release.json")).version, version);
+      assert.equal(log.saved.service, true);
+      assert.deepEqual(log.opened, []);
+      order.push(version);
+    },
+  });
+  assert.deepEqual(await installer.install("3.9.0"), RESTARTING);
+  assert.deepEqual(order, ["ready", "visible", "3.9.0"]);
+  assert.deepEqual(log.opened, [INSTALLED_PAGE]);
+});
+
+test("a lost service acknowledgement restores the last working pair before reporting failure", async () => {
+  const stored = { ...STORED, service: true };
+  const requests = [];
+  const { installer, log } = createInstaller({
+    stored,
+    page: stored.page,
+    manifest: { service_files: {} },
+    activateService: async (version) => {
+      requests.push(version);
+      if (version === "3.9.0") throw new Error("no reply");
+      assert.equal(log.saved, stored);
+    },
+  });
+  assert.deepEqual(await installer.install("3.9.0"), { status: "needsComputer", changes: ["service"] });
+  assert.deepEqual(requests, [stored.version, "3.9.0", stored.version]);
+  assert.deepEqual(log.opened, []);
+});
+
+test("an unavailable service leaves the active record alone", async () => {
+  const { installer, log } = createInstaller({
+    manifest: { service_files: {} },
+    waitForService: async () => {
+      throw new Error("offline");
+    },
+  });
+  assert.deepEqual(await installer.install("3.9.0"), { status: "needsComputer", changes: ["service"] });
+  assert.equal(log.saved, null);
+  assert.deepEqual(log.opened, []);
 });
 
 test("a stored launcher checks the version installed from a computer, not its own", async () => {

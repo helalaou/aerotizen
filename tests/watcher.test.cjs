@@ -897,6 +897,37 @@ test("the boot visibility retry leaves a visible app or standby alone", () => {
   }
 });
 
+test("a live replacement follows the open app and handles its return exactly once", () => {
+  function start(session) {
+    const h = harness({ capability: false });
+    const running = h.api.startHosted([null, false], session);
+    h.servers.push({ handler: running.handleRequest });
+    h.statuses.set(SELF, { running: true, visible: false });
+    h.statuses.set("AppA", { running: true, visible: true });
+    return { h, running };
+  }
+  const old = start();
+  old.h.control("/apps?ids=AppA,AppB");
+  old.h.control("/watch?id=AppA");
+  old.h.advance(5000);
+  const session = old.running.snapshot();
+  old.running.stop();
+  const next = start(session);
+  assert.equal(next.running.ready(), false);
+  next.h.advance(5000);
+  assert.equal(next.running.ready(), true);
+  assert.deepEqual(next.h.state().apps, ["AppA", "AppB"]);
+  assert.equal(next.h.state().watched, "AppA");
+  assert.equal(next.h.launches.length, 0);
+  for (const { h } of [old, next]) {
+    h.statuses.set("AppA", { running: true, visible: false });
+    h.advance(10000);
+  }
+  assert.equal(old.h.launches.length, 0);
+  assert.equal(next.h.launches.length, 1);
+  next.running.stop();
+});
+
 // The TV ends the service while an app is open, then starts a new instance of it.
 function restartWhileWatching(second = {}, before = {}) {
   const session = {};

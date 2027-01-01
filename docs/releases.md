@@ -232,9 +232,17 @@ the installed launcher runs again.
 The new version shows a notice with the previous and new version numbers until someone
 confirms it.
 
-The permissions in `config.xml` and the Watcher stay at the version installed from the
-computer. So that an update is never half installed, the TV refuses a release that changes
-them and says what changed. It downloads nothing and shows the command for the computer.
+The first release with `service/bootstrap.js` needs a computer installation. The installed
+loader owns the loopback listener. Once the launcher is visible, it saves the new record
+and asks the loader to switch. The loader checks the signed manifest and the SHA-256
+digests in `service_files` before loading the stored modules. It transfers the session,
+then checks for a Watcher heartbeat or Native Home readiness before the page changes.
+
+If activation fails, the updater restores the old record and asks the loader to use it again.
+A start marker left by an interrupted service start prevents a retry loop. The installed
+launcher and service are the fallback at boot. Keep the installed loader compatible with
+the stored Watcher's startup and session interfaces. A change to that contract needs a
+matching loader change.
 
 The release build finds these changes by comparing the package with the previous release.
 Nothing has to be set by hand. `min_installed` in `launcher-release.json` has the oldest
@@ -242,7 +250,7 @@ installed version that already has each part:
 
 - `permissions`: the privileges in `config.xml`. Removing one doesn't need a computer.
   `permissions` next to `min_installed` has the version for each privilege.
-- `service`: the Watcher's entry in `config.xml` and every file in `service/`.
+- `service`: the Watcher's entry in `config.xml` and `service/bootstrap.js`. Older packages without the loader compare every file in `service/`.
 - `app`: everything else in `config.xml` except the version, `icon.png`, and
   `js/launcher-handover.js`, which the installed package runs to open an update.
 

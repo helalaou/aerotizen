@@ -10,11 +10,13 @@ export interface StoredLauncher {
   // When a computer last installed the launcher. A later install replaces the stored copy.
   readonly installedAt: number;
   readonly installedPage: string;
-  // The version installed from a computer, which owns the app's permissions and the Watcher.
+  // The version installed from a computer, which owns the app's permissions and the service loader.
   readonly installedVersion: string;
   readonly page: string;
   // The same page as a path in the app's private storage.
   readonly pageFile: string;
+  // The signed release includes a Watcher for the installed loader.
+  readonly service?: boolean;
   // Starts since the copy last showed Home.
   readonly unconfirmedStarts: number;
   // The version that installed this one, until the user confirms the update.
@@ -49,7 +51,7 @@ const isStoredLauncher = (value: Partial<Record<keyof StoredLauncher, unknown>> 
 export const readInstallTime = (tizen: InstalledApp | null | undefined) =>
   Number(tizen?.application?.getAppInfo?.().installDate);
 
-export const readStoredLauncher = (storage: LauncherStorage): StoredLauncher | null => {
+export const readStoredLauncher = (storage: Pick<LauncherStorage, "getItem">): StoredLauncher | null => {
   try {
     const value = JSON.parse(storage.getItem(STORAGE_KEY) || "null") as Partial<StoredLauncher> | null;
     return isStoredLauncher(value) ? value : null;

@@ -112,6 +112,10 @@ def test_launcher_is_unsigned_deterministic_and_has_verified_manifest(launcher, 
         "app_id": "DclHome001.Home",
         "package_id": "DclHome001",
         "asset": "aerotizen-launcher-2.3.0.wgt",
+        "service_files": {
+            f"service/{p.name}": hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in (launcher / "dist/launcher/service").glob("*.js")
+        },
         "sha256": hashlib.sha256(first.read_bytes()).hexdigest(),
     }
     for line in (first.parent / "SHA256SUMS").read_text().splitlines():
@@ -218,6 +222,21 @@ def test_each_release_asks_for_a_computer_only_after_a_change_the_tv_cannot_inst
     # A permission that comes back counts from then on: 4.10.1 to 4.12.0 don't have it.
     set_config(launcher, "4.13.0", internet + bluetooth + service)
     assert release(9, "4.13.0") == ("4.13.0", "4.11.0", "4.13.0")
+
+
+def test_only_the_installed_loader_raises_the_service_minimum(launcher, tmp_path):
+    runtime = launcher / "dist/launcher/service"
+    build.build_launcher(launcher, tmp_path / "old")
+    loader = runtime / "bootstrap.js"
+    loader.write_text("installed loader")
+    set_config(launcher, "4.1.0")
+    assert release_minimums(launcher, tmp_path / "first", "4.1.0", tmp_path / "old")[1] == "4.1.0"
+    (runtime / "index.js").write_text("new watcher")
+    set_config(launcher, "4.2.0")
+    assert release_minimums(launcher, tmp_path / "next", "4.2.0", tmp_path / "first")[1] == "4.1.0"
+    loader.write_text("new loader")
+    set_config(launcher, "4.3.0")
+    assert release_minimums(launcher, tmp_path / "last", "4.3.0", tmp_path / "next")[1] == "4.3.0"
 
 
 def test_a_change_to_the_startup_script_needs_a_computer(launcher, tmp_path):

@@ -309,7 +309,11 @@ const dispose = () => {
 const launcherVersion = version.trim();
 const createInstaller = () => {
   try {
-    const platform = createLauncherInstallPlatform(window, releaseKey);
+    const platform = createLauncherInstallPlatform(
+      window,
+      releaseKey,
+      () => new Promise<void>((resolve, reject) => homewatch.start(resolve, reject)),
+    );
     return platform && createLauncherInstaller(platform, launcherVersion);
   } catch {
     // Home must open even if the TV can't read its update storage. Settings then shows the computer command.

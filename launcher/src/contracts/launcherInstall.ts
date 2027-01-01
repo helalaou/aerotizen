@@ -13,6 +13,7 @@ export interface UpdateStorage {
 
 // What the TV needs to install an update itself.
 export interface LauncherInstallPlatform {
+  activateService(version: string | null): Promise<void>;
   decompress(gzip: Blob): Promise<ArrayBuffer>;
   digest(data: ArrayBuffer): Promise<ArrayBuffer>;
   download(url: string): Promise<ArrayBuffer>;
@@ -26,4 +27,6 @@ export interface LauncherInstallPlatform {
   saveStored(launcher: StoredLauncher): void;
   // Whether the signature was made with aerotizen's release key.
   verify(data: ArrayBuffer, signature: ArrayBuffer): Promise<boolean>;
+  waitForService(): Promise<void>;
+  whenVisible(): Promise<void>;
 }

@@ -1,6 +1,7 @@
+import { LAUNCHER_RECORD } from "./serviceUpdate";
 import type { LauncherStorage } from "./storedLauncher";
 
-const RECORD_FILE = "wgt-private/launcher/record.json";
+const RECORD_FILE = "wgt-private/" + LAUNCHER_RECORD;
 
 interface RecordFile {
   close(): void;

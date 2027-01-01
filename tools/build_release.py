@@ -46,6 +46,9 @@ def version_key(value):
     return tuple(int(part) for part in check_version(value).split("."))
 
 
+SERVICE_BOOTSTRAP = "service/bootstrap.js"
+
+
 def installed_parts(read, names):
     """Return what a TV only replaces when the launcher is installed from a computer."""
     config = ET.fromstring(read("config.xml"))
@@ -60,7 +63,12 @@ def installed_parts(read, names):
         else:
             target = services if element.tag == f"{TIZEN}service" else settings
             target.append(ET.canonicalize(ET.tostring(element, encoding="unicode"), strip_text=True))
-    service_files = {name: read(name) for name in names if name.startswith("service/")}
+    # Older packages execute the Watcher directly. They cannot replace any of its files.
+    service_files = {
+        name: read(name)
+        for name in names
+        if name.startswith("service/") and (SERVICE_BOOTSTRAP not in names or name == SERVICE_BOOTSTRAP)
+    }
     return {
         "permissions": permissions,
         "service": (services, service_files),
@@ -186,6 +194,8 @@ def build_launcher(root, output, tag=None, previous=None):
         raise ValueError("Compiled launcher is missing the shared UI stylesheet link")
 
     names = [path.relative_to(launcher).as_posix() for path in files]
+    if b"service/bootstrap.js" in (launcher / "config.xml").read_bytes() and SERVICE_BOOTSTRAP not in names:
+        raise ValueError("Launcher is missing the installed service bootstrap")
     parts = installed_parts(lambda name: (launcher / name).read_bytes(), names)
     minimum_installed, permissions = minimum_installed_versions(version, parts, previous)
     output.mkdir(parents=True, exist_ok=True)
@@ -201,6 +211,11 @@ def build_launcher(root, output, tag=None, previous=None):
     manifest = output / "launcher-release.json"
     metadata = {
         "schema_version": 1,
+        "service_files": {
+            name: checksum(launcher / name)
+            for name in sorted(names)
+            if name.startswith("service/") or name == "js/build-info.js"
+        },
         "version": version,
         "min_cli_version": minimum,
         "min_installed_version": max(minimum_installed.values(), key=version_key),

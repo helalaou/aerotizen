@@ -92,6 +92,17 @@ test("a stored launcher that loads without showing Home hands back to the instal
   expect(startInstalled().replace).not.toHaveBeenCalled();
 });
 
+test("a late page confirmation cannot undo service rollback", () => {
+  const stored = { ...STORED, service: true };
+  saveStoredLauncher(localStorage, stored);
+  const { host, replace } = createHost(stored.page);
+  const handover = openStoredLauncher(host);
+  saveStoredLauncher(localStorage, { ...stored, failed: true });
+  handover.confirmStart();
+  expect(replace).toHaveBeenCalledExactlyOnceWith(INSTALLED_PAGE);
+  expect(readStoredLauncher(localStorage)?.failed).toBe(true);
+});
+
 test("a stored launcher that shows Home stays open and clears its unconfirmed starts", () => {
   saveStoredLauncher(localStorage, { ...STORED, unconfirmedStarts: 1 });
   const { finishLoading, host, replace } = createHost(STORED_PAGE);

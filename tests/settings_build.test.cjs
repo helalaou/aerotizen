@@ -125,6 +125,7 @@ test("compilation preserves runtime scripts, CSS, service and app identity", () 
   }
   assert.deepEqual(readdirSync(path.join(output, "service")).sort(), [
     "artmode.js",
+    "bootstrap.js",
     "caller-check.js",
     "diagnostics-context.js",
     "diagnostics-store.js",
@@ -277,7 +278,7 @@ test("the generated service keeps Tizen lifecycle exports and optional diagnosti
     },
   });
   const api = module.exports;
-  assert.deepEqual(Object.keys(api).sort(), ["onExit", "onRequest", "onStart"]);
+  assert.deepEqual(Object.keys(api).sort(), ["onExit", "onRequest", "onStart", "startHosted"]);
   assert.equal(requests.length, 0);
   api.onStart();
   api.onStart();
@@ -363,4 +364,165 @@ test("production includes the IP Control service and excludes the missing-input 
   assert.match(bundle, /AeroTizen\.IpControlProbeReply/);
   assert.doesNotMatch(bundle, /missingHdmiPort|notifyInput/);
   assert.match(read(output, "service/index.js"), /ip-control/);
+});
+
+test("the packaged service loader keeps one listener and restores the live session after a failed start", (t) => {
+  const fs = require("node:fs");
+  const crypto = require("node:crypto");
+  const folder = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "watcher-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const key = publicKey.export({ format: "pem", type: "spki" });
+  const source = read(output, "service/bootstrap.js").replace(
+    JSON.stringify(read(root, "tools/launcher-release-public-key.pem")),
+    JSON.stringify(key),
+  );
+  const record = path.join(folder, "launcher/record.json");
+  const stage = (version, ready) => {
+    const dir = path.join(folder, "launcher", version);
+    const files = {
+      "service/index.js": "exports.startHosted = function() {}; exports.onExit = function() {};",
+      "js/build-info.js": "metadata",
+    };
+    const hashes = {};
+    for (const [name, data] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, name), data);
+      hashes[name] = crypto.createHash("sha256").update(data).digest("hex");
+    }
+    const manifest = JSON.stringify({
+      schema_version: 1,
+      version,
+      min_installed_version: "4.0.0",
+      service_files: hashes,
+    });
+    fs.writeFileSync(path.join(dir, "launcher-release.json"), manifest);
+    fs.writeFileSync(
+      path.join(dir, "launcher-release.json.sig"),
+      crypto.sign("sha256", Buffer.from(manifest), { key: privateKey, dsaEncoding: "ieee-p1363" }),
+    );
+    fs.writeFileSync(
+      record,
+      JSON.stringify({
+        version,
+        installedAt: 100,
+        installedVersion: "4.0.0",
+        page: "stored",
+        installedPage: "installed",
+        pageFile: "file",
+        service: true,
+        failed: false,
+        unconfirmedStarts: 0,
+      }),
+    );
+    modules[path.join(dir, "service/index.js")] = watcher(version, ready);
+    return dir;
+  };
+  const watcher = (name, ready) => ({
+    onExit() {},
+    startHosted(stores, session) {
+      let watched = session?.watched;
+      return {
+        snapshot: () => ({ watched }),
+        stop() {},
+        ready: () => ready,
+        handleRequest(req, res) {
+          if (req.watch === "throw") throw new Error("candidate failed");
+          if (req.watch) watched = req.watch;
+          res.end(JSON.stringify({ name, watched }));
+        },
+      };
+    },
+  });
+  let handle;
+  let confirm;
+  let listeners = 0;
+  const modules = {
+    "./index": watcher("installed", true),
+    fs,
+    crypto,
+    http: {
+      createServer(fn) {
+        handle = fn;
+        const server = new EventEmitter();
+        server.listen = () => {
+          listeners++;
+          server.emit("listening");
+        };
+        server.close = () => {};
+        return server;
+      },
+    },
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(source, {
+    module,
+    exports: module.exports,
+    require(name) {
+      assert.ok(modules[name], name);
+      return modules[name];
+    },
+    setTimeout(fn) {
+      confirm = fn;
+      return 1;
+    },
+    clearTimeout() {},
+    tizen: {
+      filesystem: {
+        resolve(path, done) {
+          done({ toURI: () => require("node:url").pathToFileURL(folder).href });
+        },
+      },
+      application: { getAppInfo: () => ({ version: "4.0.0", installDate: new Date(100) }) },
+    },
+  });
+  const request = (watch, update = false) => {
+    const reply = {};
+    handle(
+      { url: update ? "/update/service" : "/", method: update ? "POST" : "GET", watch },
+      {
+        writeHead(code) {
+          reply.code = code;
+        },
+        end(data) {
+          if (data) reply.data = JSON.parse(data);
+        },
+      },
+    );
+    return reply;
+  };
+  const sync = () => request(null, true);
+  const api = module.exports;
+  api.onStart();
+  request("app");
+  stage("4.1.0", true);
+  const first = sync();
+  assert.equal(first.code, undefined);
+  assert.deepEqual(request().data, { name: "4.1.0", watched: "app" });
+  confirm();
+  assert.deepEqual(first, { code: 200, data: { version: "4.1.0" } });
+  stage("4.1.1", true);
+  const fault = sync();
+  assert.equal(request("throw").code, 503);
+  assert.equal(fault.code, 503);
+  confirm();
+  assert.equal(request().data.name, "4.1.0");
+  const dir = stage("4.2.0", false);
+  const second = sync();
+  request("other");
+  confirm();
+  assert.equal(second.code, 503);
+  assert.deepEqual(request().data, { name: "4.1.0", watched: "other" });
+  assert.equal(listeners, 1);
+  api.onExit();
+  // The interrupted-start marker must prevent another attempt, even with intact code.
+  assert.ok(fs.existsSync(path.join(dir, "service-starting")));
+  api.onStart();
+  assert.equal(request().data.name, "installed");
+  assert.equal(JSON.parse(fs.readFileSync(record)).failed, true);
+  const tampered = stage("4.3.0", true);
+  fs.appendFileSync(path.join(tampered, "service/index.js"), " ");
+  assert.equal(sync().code, 503);
+  assert.equal(request().data.name, "installed");
+  api.onExit();
 });

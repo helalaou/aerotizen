@@ -10,7 +10,7 @@
   <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
   <tizen:application id="DclHome001.Home" package="DclHome001" required_version="2.4"/>
   <tizen:service id="DclHome001.Watcher" on-boot="true" auto-restart="true">
-    <tizen:content src="service/index.js"/>
+    <tizen:content src="service/bootstrap.js"/>
     <tizen:name>HomeWatcher</tizen:name>
     <tizen:description>Returns to the launcher when Home is pressed inside an app</tizen:description>
   </tizen:service>
