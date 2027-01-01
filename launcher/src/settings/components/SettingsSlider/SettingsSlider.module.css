@@ -6,7 +6,7 @@
 
   display: grid;
   border-radius: var(--control-radius);
-  box-shadow: var(--settings-slider-shadow, none);
+  box-shadow: var(--settings-control-inset, none);
   background: var(--surface-control);
   box-sizing: border-box;
   width: 100%;

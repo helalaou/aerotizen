@@ -11,19 +11,22 @@
 }
 
 .menu {
+  --menu-padding: 12px;
+  --menu-border-width: 1px;
+
   outline: none;
   position: fixed;
   z-index: 1001;
   box-sizing: border-box;
   width: 382px;
   max-width: calc(100% - 48px);
-  padding: 12px;
+  padding: var(--menu-padding);
   display: flex;
   flex-direction: column;
   color: var(--menu-text);
   font-family: inherit;
-  border: 1px solid var(--menu-border);
-  border-radius: 24px;
+  border: var(--menu-border-width) solid var(--menu-border);
+  border-radius: calc(var(--control-radius) + var(--menu-padding) + var(--menu-border-width));
   background: var(--menu-surface);
   box-shadow: var(--menu-shadow);
   opacity: 1;
@@ -37,13 +40,13 @@
   position: absolute;
   z-index: 0;
   pointer-events: none;
-  top: 12px;
-  left: 12px;
-  right: 12px;
+  top: var(--menu-padding);
+  left: var(--menu-padding);
+  right: var(--menu-padding);
   height: 60px;
   box-sizing: border-box;
   border: 2px solid var(--focus);
-  border-radius: 17px;
+  border-radius: var(--control-radius);
   background: var(--menu-focus-surface);
   transform: translate3d(0, 0, 0);
   transition: transform var(--motion-duration-focus) ease-out;
@@ -61,7 +64,7 @@
   box-sizing: border-box;
   padding: 9px 16px;
   border: 0;
-  border-radius: 17px;
+  border-radius: var(--control-radius);
   background: transparent;
   color: var(--menu-option-text);
   cursor: pointer;

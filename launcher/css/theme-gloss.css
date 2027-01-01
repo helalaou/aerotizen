@@ -69,6 +69,7 @@ body[data-theme="gloss"] {
   --input-dock-shadow: none;
   --input-dock-shine: none;
   --input-card-radius: 24px;
+  --input-dock-radius: calc(var(--input-card-radius) + 12px);
   --input-card-border: rgba(255, 255, 255, 0.14);
   --input-card-surface: rgba(24, 8, 28, 0.5);
   --input-empty-border: var(--input-card-border);
