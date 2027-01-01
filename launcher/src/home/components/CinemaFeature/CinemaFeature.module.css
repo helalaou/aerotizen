@@ -54,7 +54,7 @@
 }
 
 .details {
-  --title-line-height: 1.04;
+  --title-line-height: 1.2;
 
   position: absolute;
   display: grid;
