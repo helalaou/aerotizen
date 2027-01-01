@@ -22,7 +22,8 @@ export const artworkSources = (app: InstalledApp, { tv }: ArtworkEnvironment): r
     return [];
   }
   const cachedStoreId = (app.icon || "").match(ICON_CACHE_PATH)?.[1];
-  const storeId = app.storeId || cachedStoreId || (STORE_ID.test(app.id) ? app.id : appCatalog.artworkStoreId(app));
+  const catalogStoreId = app.sideloaded ? appCatalog.storeId(app.id) : appCatalog.artworkStoreId(app);
+  const storeId = app.storeId || cachedStoreId || (STORE_ID.test(app.id) ? app.id : catalogStoreId);
   const sources =
     storeId && STORE_ID.test(storeId)
       ? ICON_CANDIDATES.map(

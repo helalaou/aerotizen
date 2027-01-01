@@ -1,4 +1,4 @@
-import type { AppHandoff, AppsConfig, AppsPlatform } from "../../contracts/apps";
+import type { AppHandoff, AppMetadata, AppsConfig, AppsPlatform } from "../../contracts/apps";
 import type { InstalledApp } from "../../contracts/launcher";
 import { shortAppName } from "../../shared/apps/appNames";
 import type { Translate } from "../../shared/i18n/createTranslations";
@@ -36,6 +36,16 @@ interface AppsHost {
 
 const cancelled = (error: unknown) =>
   !!error && typeof error === "object" && "cancelled" in error && error.cancelled === true;
+
+const isAppMetadata = (entry: unknown): entry is AppMetadata =>
+  !!entry &&
+  typeof entry === "object" &&
+  "key" in entry &&
+  "value" in entry &&
+  typeof entry.key === "string" &&
+  typeof entry.value === "string";
+
+const isSamsungYouTube = (app: InstalledApp) => !app.sideloaded && /^youtube$/i.test(app.name.trim());
 
 export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
   const runtime = host.AeroTizen;
@@ -79,29 +89,17 @@ export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
       },
     );
   };
-  const hbbtvLink = (id: string) => {
+  const readMetadata = (id: string): readonly AppMetadata[] | null => {
     try {
       const metadata = application?.getAppMetaData?.(id);
-      if (Array.isArray(metadata)) {
-        for (const value of metadata as unknown[]) {
-          if (
-            value &&
-            typeof value === "object" &&
-            "key" in value &&
-            "value" in value &&
-            value.key === config.HBBTV_LINK_METADATA &&
-            typeof value.value === "string" &&
-            value.value.trim()
-          ) {
-            return value.value;
-          }
-        }
-      }
+      return Array.isArray(metadata) ? (metadata as unknown[]).filter(isAppMetadata) : null;
     } catch {
       // Older TVs may deny metadata reads for another app.
+      return null;
     }
-    return "";
   };
+  const hbbtvLink = (id: string) =>
+    readMetadata(id)?.find(({ key, value }) => key === config.HBBTV_LINK_METADATA && value.trim())?.value || "";
   const reportsYouTubeVisibility = () => {
     try {
       const version = parseFloat(tizen?.systeminfo?.getCapability("http://tizen.org/feature/platform.version") || "");
@@ -150,6 +148,7 @@ export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
         active = false;
       };
     },
+    readMetadata: (id) => (disposed ? null : readMetadata(id)),
     launch(app: InstalledApp, refresh) {
       if (disposed) {
         return;
@@ -207,8 +206,7 @@ export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
         }
         return;
       }
-      const isYouTube = /^youtube$/i.test(app.name.trim());
-      if (isYouTube && runtime.homewatch.suspendForExternal && !reportsYouTubeVisibility()) {
+      if (isSamsungYouTube(app) && runtime.homewatch.suspendForExternal && !reportsYouTubeVisibility()) {
         const youtubeFailed = (reason?: unknown, detail?: string, error?: unknown) => {
           if (disposed || cancelled(reason)) {
             return;
@@ -280,7 +278,7 @@ export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
       if (disposed) {
         return;
       }
-      const youtube = apps.find((app) => /^youtube$/i.test(app.name));
+      const youtube = apps.find(isSamsungYouTube);
       if (!application || !youtube) {
         openFireplace();
         return;

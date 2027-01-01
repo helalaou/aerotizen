@@ -102,6 +102,7 @@ test("missing app APIs retain the real label cache and settle discovery as unava
         assert.fail("unavailable discovery wrote cache");
       },
     },
+    timers: { setTimeout: () => assert.fail("unavailable discovery scheduled work"), clearTimeout() {} },
   });
   service.restore();
   let result;
