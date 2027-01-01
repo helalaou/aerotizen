@@ -55,10 +55,16 @@ test.each([
 });
 
 test("the spinner follows the active measurement and each completed speed stays visible", async () => {
-  const h = harness(WIFI, { ...ONLINE, measuring: "download" });
+  const h = harness(WIFI, CHECKING);
   const spinner = () => screen.queryByRole("img", { name: "Measuring…" });
   const download = h.container.querySelector('[data-connection-speed="download"]');
   const upload = h.container.querySelector('[data-connection-speed="upload"]');
+  expect(screen.getByText("Download speed")).toBeDefined();
+  expect(screen.getByText("Upload speed")).toBeDefined();
+  expect(spinner()?.closest("dd")).toBe(download);
+  expect(screen.getByText("–")).toBeDefined();
+
+  await act(() => h.test.set({ ...ONLINE, measuring: "download" }));
   expect(spinner()?.closest("dd")).toBe(download);
   expect(screen.getByText("–")).toBeDefined();
   expect(screen.queryByText("Fast enough for 4K.")).toBeNull();

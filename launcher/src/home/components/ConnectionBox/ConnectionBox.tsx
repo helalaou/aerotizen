@@ -26,7 +26,7 @@ const SCREEN_MARGIN_PX = 24;
 const TAB_KEY_CODE = 9;
 const WAITING = "–";
 const INTERNET_STATES = {
-  checking: { icon: LoaderCircle, labelKey: "connection.checking" },
+  checking: { icon: Network, labelKey: "connection.checking" },
   offline: { icon: CircleX, labelKey: "connection.offline" },
   online: { icon: CircleCheck, labelKey: "connection.online" },
   unknown: { icon: Network, labelKey: "connection.onNetwork" },
@@ -47,9 +47,11 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
     network.kind === "wifi" && network.strength !== null
       ? getSignalLabelKey(getNetworkPresentation(network).symbol)
       : undefined;
-  const { downloadMbps, measuring, uploadMbps } = result;
+  const { downloadMbps, uploadMbps } = result;
+  // Keep the download row busy while the test finds a server.
+  const pendingSpeed = internet === "checking" ? "download" : result.measuring;
   const retry = testing && result.serversUnavailable && internet !== "offline";
-  const showSpeed = testing && !retry && internet === "online";
+  const showSpeed = testing && !retry && (internet === "checking" || internet === "online");
   const titleKey = retry && internet === "unknown" ? "connection.unverified" : INTERNET_STATES[internet].labelKey;
 
   const startTest = () => {
@@ -107,7 +109,7 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
   }, [env, rtl]);
 
   const speedValue = (direction: "download" | "upload", megabits: number | null) => {
-    if (measuring === direction) {
+    if (pendingSpeed === direction) {
       return <Icon icon={LoaderCircle} class={styles.spinner} label={t("connection.measuring")} />;
     }
     if (megabits !== null) {
@@ -162,14 +164,14 @@ export const ConnectionBox = ({ env }: { env: HomeEnvironment }) => {
               </dd>
               <dt class={styles.term}>{t("connection.uploadSpeed")}</dt>
               <dd class={styles.value} data-connection-speed="upload">
-                <bdi>{measuring === "download" ? WAITING : speedValue("upload", uploadMbps)}</bdi>
+                <bdi>{pendingSpeed === "download" ? WAITING : speedValue("upload", uploadMbps)}</bdi>
               </dd>
             </>
           )}
         </dl>
         {showSpeed && (
           <p class={styles.verdict} data-connection-verdict>
-            {measuring !== "download" && downloadMbps !== null && t(getSpeedVerdictKey(downloadMbps))}
+            {pendingSpeed !== "download" && downloadMbps !== null && t(getSpeedVerdictKey(downloadMbps))}
           </p>
         )}
         {(!testing || retry) && network.kind !== "offline" && (
