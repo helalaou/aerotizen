@@ -100,10 +100,25 @@ interface ServiceDiagnosticContext {
   start(): void;
 }
 
+interface AppContext {
+  readonly appId: string;
+  readonly id: string;
+}
+interface ScanOptions {
+  readonly afterHome?: boolean; // Samsung Home is on screen until the scan is done
+  readonly watchedId?: string;
+}
+// The last complete inventory of the launcher's apps.
+interface KnownApps {
+  readonly fullAt: number;
+  readonly ids: string;
+  readonly running: Readonly<Record<string, boolean>>;
+}
 declare const tizen: DiagnosticsStorageHost &
   IpControlServiceHost & {
     readonly application: {
       launch(id: string, ready: () => void, failed: (error?: { message?: string } | null) => void): void;
+      getAppsContext?(ready: (contexts: readonly AppContext[]) => void, failed: () => void): void;
     };
     readonly systeminfo?: { getCapability(key: string): string };
   };
@@ -201,12 +216,14 @@ try {
 }
 const SELF = LAUNCHER_APP_ID;
 const HIDDEN_GRACE_MS = 250; // non-Frame: Samsung Home appears almost at once
-const FRAME_HIDDEN_GRACE_MS = 1500; // Frame: give Art Mode time to report before reclaiming
+const FRAME_HIDDEN_GRACE_MS = 300; // Frame: give Art Mode time to report before reclaiming
+const FRAME_ART_SETTLE_MS = 200; // Frame: wait before the last Art Mode read; a TV that reports Art Mode later needs more
 const WATCHED_HIDDEN_GRACE_MS = 1500; // non-Frame: an app can briefly report invisible during transitions
 const APP_GRACE_MS = 2500;
 const WATCH_STOP_GRACE_MS = 1500; // a watched app must stay stopped this long before it's dropped
 const WATCH_COVER_GRACE_MS = 10000; // an app the launcher opened may take this long to cover it
 const INVENTORY_SCAN_INTERVAL_MS = 5000; // same pace as the visible snapshot: other apps while one is unseen
+const RETURN_SCAN_INTERVAL_MS = 1000; // Frame: just after Home, when Samsung Home may still be starting apps
 const BOOT_DELAY_MS = 3000;
 const BOOT_FALLBACK_MS = 15000; // launch anyway if the TV type is still unknown
 const BOOT_RETRY_DELAY_MS = 8000;
@@ -227,6 +244,12 @@ const WATCHER_POLL_INTERVAL_MS = 300;
 const OVERLAY_SAMPLE_INTERVAL_MS = 200;
 const OVERLAY_ARMED_MS = 8000; // keep sampling this long after the app was last confirmed on screen
 const OVERLAY_PRESS_VALID_MS = 6000; // two slow status replies can pass before a press is handled
+const FULL_INVENTORY_INTERVAL_MS = 60000; // until then, only running apps are asked for their status
+const PROCESS_LIST_TIMEOUT_MS = 1000; // usually 70 to 200 ms, but the TV can be slow while it opens an app
+const PROCESS_LIST_INTERVAL_MS = 10000; // while an app is on screen, so few processes are new after Home
+const SETTLED_INVENTORIES = 3; // a new process may be an app that doesn't report itself as running yet
+const FRAME_APP_LOOK_INTERVAL_MS = 150; // Frame: how often to look for a hidden app, asking only about that app
+const FRAME_APP_SCAN_INTERVAL_MS = 1200; // Frame: the pace of the full checks meanwhile
 const GUARD_HISTORY_LIMIT = 100;
 const MAX_MODE_REQUEST_CHARACTERS = 4096;
 const MAX_EVENT_BATCH_CHARACTERS = 16384;
@@ -285,6 +308,13 @@ let handedOff = false; // the launcher has spoken to this instance, so it knows 
 let slept = false; // the TV went to standby, or a Frame showed art, and hasn't been turned on since
 let wakeUntil = 0; // with automatic return off, aerotizen may still open until this time
 let lastTickAt = 0;
+let artWasOff = false; // the last Art Mode answer, kept while the next one is late
+let knownApps: KnownApps | null = null;
+let processes: Record<string, number> = {}; // how many inventories each listed process has been through
+let processesAskedAt = 0;
+let canListProcesses = false;
+let scannedAt = 0;
+let appLook: ServiceTimer | undefined;
 let powerReadAt = 0;
 let homeReady = false; // the saved Home mode has been read; until then every watch is refused
 let bootFallback: ServiceTimer | undefined;
@@ -499,13 +529,24 @@ function resumeSession() {
 const art = createArtMode({
   onChange: function (value, reason) {
     const previous = state.guard.artMode;
+    const watchAt = state.watchAt;
     state.guard.artMode = value;
     if (value !== "off" || previous !== "off") {
       invalidate("Art status: " + value);
       if (value !== previous) {
-        resetHiddenTiming();
+        // A late reply is not Art Mode: Home keeps the time it was pressed.
+        const lateReply = artWasOff && (value === "off" || reason === "reply-timeout");
+        if (!lateReply) {
+          resetHiddenTiming();
+        }
+        if (previous === "on" && value === "off") {
+          state.watchAt = watchAt; // turning the TV on doesn't open an app from the launcher
+        }
         record("art-status", value);
       }
+    }
+    if (value !== "unknown" || reason === "standby-event") {
+      artWasOff = value === "off";
     }
     if (value !== "off") {
       block("Art status: " + value + " (" + reason + ")");
@@ -676,17 +717,28 @@ function inventoryDeadline(count: number) {
 // power check. Each step keeps its own timeout, so the guard is the sum of them rather than a
 // fixed number that a long inventory would outrun.
 function guardDeadline(watched: string | null) {
-  const inventory = state.apps.length ? inventoryDeadline(state.apps.length) : 0;
-  return 2 * ART_FRESH_TIMEOUT_MS + (watched ? 3 : 2) * API_REQUEST_TIMEOUT_MS + inventory;
+  const inventory = state.apps.length ? inventoryDeadline(state.apps.length) + API_REQUEST_TIMEOUT_MS : 0;
+  return 2 * ART_FRESH_TIMEOUT_MS + (watched ? 3 : 2) * API_REQUEST_TIMEOUT_MS + PROCESS_LIST_TIMEOUT_MS + inventory;
 }
 // Returns a function that cancels the scan: no more requests start, open ones are destroyed and
 // `cb` is not called. A scan that reaches its deadline is cancelled the same way, then reported
 // as incomplete.
-function snapshot(cb: (value: AppSnapshot) => void, watchedId?: string): () => void {
-  const ids = state.apps.slice();
-  if (watchedId && ids.indexOf(watchedId) < 0) {
-    ids.push(watchedId);
+//
+// On a Frame, the apps that were running last time are asked at once. The others follow if the TV
+// lists a new process or no list comes. After Home, they aren't held up by a slow list.
+function snapshot(cb: (value: AppSnapshot) => void, { watchedId, afterHome = false }: ScanOptions = {}): () => void {
+  const every = state.apps.slice();
+  if (watchedId && every.indexOf(watchedId) < 0) {
+    every.push(watchedId);
   }
+  const known = isFrame() && knownApps && knownApps.ids === every.join() ? knownApps : null;
+  // An app can also come on screen under another of its IDs, or in a process that was already there.
+  const watchedIds = [watchedId, watchedAppId].concat(otherIds);
+  let ids = known ? every.filter((id) => known.running[id] || processes[id] > 0 || watchedIds.indexOf(id) >= 0) : every;
+  const runningCount = ids.length;
+  const answered: Record<string, boolean> = {};
+  let full = !known;
+  let listing = true;
   const result: AppSnapshot = { running: {}, visible: null, complete: true };
   function report() {
     cb({
@@ -696,12 +748,16 @@ function snapshot(cb: (value: AppSnapshot) => void, watchedId?: string): () => v
       timedOut: result.timedOut,
     });
   }
-  if (!ids.length) {
+  if (!every.length) {
     report();
     return function () {};
   }
+  every.forEach(function (id) {
+    result.running[id] = false;
+  });
   const startedAt = Date.now();
   const aborts: (() => void)[] = [];
+  let processList: readonly string[] | null = null;
   let left = ids.length;
   let active = 0;
   let index = 0;
@@ -720,15 +776,35 @@ function snapshot(cb: (value: AppSnapshot) => void, watchedId?: string): () => v
       index += 1;
       request(id);
     }
-    if (!over && !left) {
+    if (!over && !left && listing && afterHome) {
+      askOthers();
+    }
+    if (!over && !left && (!listing || (afterHome && full))) {
       stop();
+      if (result.complete) {
+        rememberApps(every, full, processList, result.running);
+      }
       report();
     }
+  }
+  function askOthers() {
+    if (full) {
+      return;
+    }
+    full = true;
+    const others = every.filter((id) => ids.indexOf(id) < 0);
+    ids = ids.concat(others);
+    left += others.length;
+    settle();
   }
   function request(id: string) {
     active += 1;
     const abort = appStatus(id, function (value, unavailable) {
       active -= 1;
+      answered[id] = true;
+      if (ids.indexOf(id) < 0) {
+        return;
+      }
       left -= 1;
       if (!value && !unavailable) {
         result.complete = false;
@@ -741,7 +817,7 @@ function snapshot(cb: (value: AppSnapshot) => void, watchedId?: string): () => v
     });
     aborts.push(abort);
   }
-  const deadline = setTimeout(function () {
+  function timedOut() {
     if (over) {
       return;
     }
@@ -759,8 +835,94 @@ function snapshot(cb: (value: AppSnapshot) => void, watchedId?: string): () => v
     );
     stop();
     report();
-  }, inventoryDeadline(ids.length));
+  }
+  // Running apps are asked in a round of their own, before the others.
+  const extraRound = known && runningCount ? API_REQUEST_TIMEOUT_MS : 0;
+  const deadline = setTimeout(timedOut, inventoryDeadline(every.length) + extraRound);
   settle();
+  aborts.push(
+    listProcesses(function (list) {
+      processList = list;
+      listing = false;
+      if (known && list && nothingStarted(known, list, afterHome)) {
+        // The others may have been asked meanwhile, but only the running ones matter.
+        full = false;
+        ids = ids.slice(0, runningCount);
+        left = ids.filter((id) => !answered[id]).length;
+      } else {
+        askOthers();
+      }
+      settle();
+    }),
+  );
+  return stop;
+}
+function rememberApps(
+  apps: readonly string[],
+  full: boolean,
+  listed: readonly string[] | null,
+  running: Readonly<Record<string, boolean>>,
+) {
+  if (listed) {
+    canListProcesses = true;
+    const before = processes;
+    processes = {};
+    listed.forEach(function (id) {
+      processes[id] = (before[id] || 0) + (full ? 1 : 0);
+    });
+  }
+  // Without a new list, a process that starts from now on is still new.
+  knownApps = {
+    fullAt: full || !knownApps ? Date.now() : knownApps.fullAt,
+    ids: apps.join(),
+    running: Object.assign({}, running),
+  };
+}
+const isSettled = (id: string) => processes[id] >= SETTLED_INVENTORIES;
+// An app needs a process to start or appear. While the TV lists no new ones, the apps that weren't
+// running still aren't, so they need no request.
+function nothingStarted(known: KnownApps, listed: readonly string[], afterHome: boolean) {
+  const age = Date.now() - known.fullAt;
+  // A full inventory that is due can wait until Samsung Home is off the screen.
+  const allowed = afterHome ? 2 * FULL_INVENTORY_INTERVAL_MS : FULL_INVENTORY_INTERVAL_MS;
+  // A list without the launcher leaves out apps like it.
+  return age >= 0 && age < allowed && listed.indexOf(SELF) >= 0 && listed.every(isSettled);
+}
+// Keeps the inventory recent while an app is on screen, so the check after Home stays short.
+function refreshKnownApps(watchedId: string) {
+  if (canListProcesses && Date.now() - processesAskedAt >= PROCESS_LIST_INTERVAL_MS) {
+    processesAskedAt = Date.now();
+    snapshot(function () {}, { watchedId });
+  }
+}
+// Lists the apps that have a process, or null when the TV can't tell. Only a Frame is asked: other TVs
+// don't check their apps before Home returns from one. Returns a function that cancels.
+function listProcesses(cb: (ids: readonly string[] | null) => void): () => void {
+  let settled = false;
+  let timer: ServiceTimer | undefined;
+  function stop() {
+    settled = true;
+    clearTimeout(timer);
+  }
+  function finish(ids: readonly string[] | null) {
+    if (!settled) {
+      stop();
+      cb(ids);
+    }
+  }
+  try {
+    if (isFrame() && tizen.application.getAppsContext) {
+      timer = setTimeout(() => finish(null), PROCESS_LIST_TIMEOUT_MS);
+      tizen.application.getAppsContext(
+        (list) => finish(list.map((context) => context.appId)),
+        () => finish(null),
+      );
+    } else {
+      finish(null);
+    }
+  } catch {
+    finish(null);
+  }
   return stop;
 }
 // With visibleOnly, an app that only started running does not count: Samsung Home starts apps
@@ -932,71 +1094,58 @@ function cancel(candidate: LaunchCandidate, reason: string) {
   block(reason);
   invalidate(reason);
 }
+function poweredOn(info: ApiReply | null) {
+  return object(info?.device)?.PowerState === "on";
+}
+// The checks run side by side, because Samsung Home is on screen until they are done.
 function recheck(candidate: LaunchCandidate, cb: () => void) {
-  function ready() {
-    if (state.guard.capability !== "frame") {
-      cb();
-      return;
-    }
-    get(SAMSUNG_INFO_PATH, function (info) {
+  const watchedId = candidate.watched;
+  let left = 1;
+  function check(start: (answer: (problem: string | null) => void) => void) {
+    left += 1;
+    start(function (problem) {
       if (!current(candidate)) {
         return;
       }
-      if (!info || object(info.device)?.PowerState !== "on") {
-        cancel(candidate, "TV power state unavailable or not on");
+      if (problem) {
+        cancel(candidate, problem);
         return;
       }
-      cb();
+      passed();
     });
   }
-  appStatus(SELF, function (me) {
-    if (!current(candidate)) {
-      return;
+  function passed() {
+    left -= 1;
+    if (!left) {
+      cb();
     }
-    if (!me || me.visible) {
-      cancel(candidate, "launcher visible or status unavailable");
-      return;
-    }
-    if (candidate.watched) {
-      appStatus(candidate.watched, function (watched) {
-        if (!current(candidate)) {
-          return;
-        }
-        if (!watched || watched.visible || !state.seen) {
-          cancel(candidate, "watched app visible or status unavailable");
-          return;
-        }
-        // Also check other apps: a cast can start while a watched app closes.
-        cancelGuardScan = snapshot(function (result) {
-          if (!current(candidate)) {
-            return;
-          }
-          if (!result.complete) {
-            cancel(candidate, "app inventory unavailable");
-            return;
-          }
-          if (standAside(result, candidate.watched, true)) {
-            return;
-          }
-          ready();
-        });
-      });
-    } else {
-      cancelGuardScan = snapshot(function (result) {
-        if (!current(candidate)) {
-          return;
-        }
-        if (!result.complete) {
-          cancel(candidate, "app inventory unavailable");
-          return;
-        }
-        if (standAside(result)) {
-          return;
-        }
-        ready();
-      });
-    }
+  }
+  check(function (answer) {
+    appStatus(SELF, (me) => answer(!me || me.visible ? "launcher visible or status unavailable" : null));
   });
+  if (state.guard.capability === "frame") {
+    check(function (answer) {
+      get(SAMSUNG_INFO_PATH, function (info) {
+        answer(poweredOn(info) ? null : "TV power state unavailable or not on");
+      });
+    });
+  }
+  // Also check other apps: a cast can start while a watched app closes.
+  cancelGuardScan = snapshot(
+    function (result) {
+      if (!current(candidate)) {
+        return;
+      }
+      if (!result.complete) {
+        cancel(candidate, "app inventory unavailable");
+      } else if (watchedId && (result.visible === watchedId || !state.seen)) {
+        cancel(candidate, "watched app visible");
+      } else if (!standAside(result, watchedId, !!watchedId)) {
+        passed();
+      }
+    },
+    { watchedId: watchedId || undefined, afterHome: true },
+  );
 }
 function returnAllowed() {
   return state.automaticReturn || Date.now() < wakeUntil;
@@ -1053,7 +1202,46 @@ function launchSelf(why: string) {
   candidate.timer = setTimeout(function () {
     cancel(candidate, "guard deadline");
   }, guardDeadline(candidate.watched));
-  // First read protects the app checks; a second read authorizes the launch itself.
+  const hiddenAt = (candidate.watched ? state.watchedHiddenSince : state.hiddenSince) || 0;
+  let left = 2;
+  // The first read protects the app checks; a second read authorizes the launch itself.
+  function passed() {
+    left -= 1;
+    if (!left) {
+      // Art Mode can still answer "off" just after the power button, and an app can hide for a moment.
+      after(hiddenAt + FRAME_ART_SETTLE_MS, candidate, authorize);
+    }
+  }
+  function authorize() {
+    function cancelIfVisible(hidden: AppStatus | null) {
+      if (current(candidate) && hidden && hidden.visible) {
+        cancel(candidate, candidate.watched ? "watched app visible again" : "launcher visible again");
+      }
+    }
+    appStatus(candidate.watched || SELF, cancelIfVisible);
+    if (candidate.watched && watchedAppId) {
+      appStatus(watchedAppId, cancelIfVisible); // the app can come back under its app ID
+    }
+    freshOff(function (value) {
+      if (!current(candidate)) {
+        return;
+      }
+      if (value !== "off" || !permitted()) {
+        cancel(candidate, "final Art check blocked");
+        return;
+      }
+      // Let a veto frame already buffered after this reply cancel the candidate.
+      setTimeout(function () {
+        if (!current(candidate) || !permitted()) {
+          return;
+        }
+        clearTimeout(candidate.timer);
+        pending = null;
+        state.guard.pending = null;
+        commitLaunch(why);
+      }, 0);
+    });
+  }
   freshOff(function (value) {
     if (!current(candidate)) {
       return;
@@ -1062,33 +1250,63 @@ function launchSelf(why: string) {
       cancel(candidate, "fresh Art status: " + value);
       return;
     }
-    recheck(candidate, function () {
-      if (!current(candidate)) {
-        return;
-      }
-      freshOff(function (finalValue) {
-        if (!current(candidate)) {
-          return;
-        }
-        if (finalValue !== "off" || !permitted()) {
-          cancel(candidate, "final Art check blocked");
-          return;
-        }
-        // Let a veto frame already buffered after this reply cancel the candidate.
-        setTimeout(function () {
-          if (!current(candidate) || !permitted()) {
-            return;
-          }
-          clearTimeout(candidate.timer);
-          pending = null;
-          state.guard.pending = null;
-          commitLaunch(why);
-        }, 0);
-      });
-    });
+    if (!candidate.watched) {
+      recheck(candidate, passed);
+    }
+    passed();
   });
+  // After Home in an app, both run side by side: Samsung Home is on screen until they are done.
+  if (candidate.watched && current(candidate)) {
+    recheck(candidate, passed);
+  }
+}
+function after(time: number, candidate: LaunchCandidate, cb: () => void) {
+  const wait = time - Date.now();
+  if (wait <= 0) {
+    cb();
+    return;
+  }
+  setTimeout(function () {
+    if (current(candidate)) {
+      cb();
+    }
+  }, wait);
 }
 
+function appOnFrameScreen(): string | null {
+  const visible =
+    state.seen &&
+    !state.selfVisible &&
+    !state.watchedHiddenSince &&
+    !state.leaving &&
+    isFrame() &&
+    state.guard.artMode === "off";
+  return visible ? state.watched : null;
+}
+// Samsung Home is on screen from the moment the app hides, so a Frame looks for that more often.
+function lookForHiddenApp() {
+  const id = appOnFrameScreen();
+  if (!id || busy || pending || !interval) {
+    return;
+  }
+  busy = true;
+  const number = ++scanNumber;
+  const watchdog = setTimeout(release, SCAN_WATCHDOG_MS);
+  function release() {
+    clearTimeout(watchdog);
+    if (number === scanNumber) {
+      busy = false;
+    }
+  }
+  appStatus(id, function (watched) {
+    const current = number === scanNumber && busy;
+    release();
+    if (current && state.watched === id && watched && !watched.visible) {
+      scannedAt = 0;
+      tick();
+    }
+  });
+}
 function tick() {
   state.heartbeats += 1;
   const sinceLastTick = lastTickAt ? Date.now() - lastTickAt : 0;
@@ -1107,6 +1325,16 @@ function tick() {
   if (!permitted() && !(undecided && state.watched)) {
     return;
   }
+  if (appOnFrameScreen()) {
+    clearTimeout(appLook);
+    appLook = setTimeout(lookForHiddenApp, FRAME_APP_LOOK_INTERVAL_MS);
+    const sinceScan = Date.now() - scannedAt;
+    if (sinceScan >= 0 && sinceScan < FRAME_APP_SCAN_INTERVAL_MS) {
+      lookForHiddenApp();
+      return;
+    }
+  }
+  scannedAt = Date.now();
   busy = true;
   const number = ++scanNumber;
   const epoch = state.epoch;
@@ -1131,22 +1359,22 @@ function tick() {
     }
   }
   abortScan = done;
-  function scan(cb: (value: AppSnapshot) => void, watchedId?: string) {
+  function scan(cb: (value: AppSnapshot) => void, options?: ScanOptions) {
     clearTimeout(watchdog);
-    cancelScan = snapshot(cb, watchedId);
+    cancelScan = snapshot(cb, options);
   }
   function valid() {
     return !finished && watcherEnabled() && !state.leaving && epoch === state.epoch && number === scanNumber;
   }
-  function scanBeforeBootFallback(cb: (value: AppSnapshot) => void, watchedId?: string) {
+  function scanBeforeBootFallback(cb: (value: AppSnapshot) => void, options?: ScanOptions) {
     scan(function (result) {
       // An app can become visible during the scan. Confirm an empty result before opening.
       if (valid() && result.complete && result.visible === null) {
-        scan(cb, watchedId);
+        scan(cb, options);
       } else {
         cb(result);
       }
-    }, watchedId);
+    }, options);
   }
   appStatus(SELF, function (me) {
     if (!valid() || !me) {
@@ -1169,7 +1397,9 @@ function tick() {
         resetWatchedTiming();
         saveSession();
       }
-      if (now - (state.snapAt || 0) > INVENTORY_SCAN_INTERVAL_MS) {
+      // An app that Samsung Home started in the background must not count as new when Home is pressed again.
+      const justReturned = isFrame() && now - state.lastLaunch < INVENTORY_SCAN_INTERVAL_MS;
+      if (now - (state.snapAt || 0) > (justReturned ? RETURN_SCAN_INTERVAL_MS : INVENTORY_SCAN_INTERVAL_MS)) {
         state.snapAt = now;
         scan(function (result) {
           if (valid() && (result.complete || !isFrame())) {
@@ -1185,8 +1415,11 @@ function tick() {
     if (state.selfVisible !== false) {
       state.hiddenSince = now;
     }
+    const justHidden = state.selfVisible === true;
     state.selfVisible = false;
-    const settling = now - state.hiddenSince < hiddenGrace() || now - state.watchAt < APP_GRACE_MS;
+    // On a Frame, only an app that was just opened needs that time, not Home pressed twice.
+    const opening = (state.watched || !isFrame()) && now - state.watchAt < APP_GRACE_MS;
+    const settling = now - state.hiddenSince < hiddenGrace() || opening;
     if (state.watched) {
       const id = state.watched;
       // Each request has its own timeout. Several slow ones in a row can take longer than the watchdog.
@@ -1213,12 +1446,15 @@ function tick() {
           if (!settling && detectHomeOverlay()) {
             launchSelf("Home overlay detected");
           }
+          refreshKnownApps(id);
         } else if (state.seen) {
           homeOverlay.reset();
           if (!state.watchedHiddenSince) {
             state.watchedHiddenSince = Date.now();
+            record("app-hidden", id);
           }
-          const grace = isFrame() ? FRAME_HIDDEN_GRACE_MS : WATCHED_HIDDEN_GRACE_MS;
+          // A Frame starts checking at once: launchSelf spaces its two Art Mode reads out instead.
+          const grace = isFrame() ? 0 : WATCHED_HIDDEN_GRACE_MS;
           if (Date.now() - state.watchedHiddenSince >= grace) {
             const reason = "home pressed in " + id;
             if (!returnAllowed()) {
@@ -1229,12 +1465,15 @@ function tick() {
             if ((bootHeld && state.guard.capability === "unknown") || !state.automaticReturn) {
               // A TV shortcut can replace the watched app while the boot fallback waits, and a TV
               // can wake up to a different app than the one it slept with.
-              scanBeforeBootFallback(function (result) {
-                if (valid() && (result.complete || result.visible) && !standAside(result, id, true)) {
-                  launchSelf(reason);
-                }
-                done();
-              }, id);
+              scanBeforeBootFallback(
+                function (result) {
+                  if (valid() && (result.complete || result.visible) && !standAside(result, id, true)) {
+                    launchSelf(reason);
+                  }
+                  done();
+                },
+                { watchedId: id },
+              );
               return;
             }
             launchSelf(reason);
@@ -1271,6 +1510,12 @@ function tick() {
         }
         done();
       });
+      return;
+    }
+    // Home on the launcher itself: a Frame starts checking at once here too.
+    if (justHidden && isFrame() && state.automaticReturn) {
+      launchSelf("covered without an app");
+      done();
       return;
     }
     if (settling) {
@@ -1375,6 +1620,7 @@ function updateMode() {
   scanNumber += 1;
   busy = false;
   clearInterval(interval);
+  clearTimeout(appLook);
   clearTimeout(capabilityRetry);
   clearTimeout(bootFallback);
   clearTimeout(bootTimer);
@@ -1723,6 +1969,7 @@ export const onExit = () => {
   scanNumber += 1;
   clearInterval(interval);
   homeOverlay.reset();
+  clearTimeout(appLook);
   clearTimeout(capabilityRetry);
   clearTimeout(bootFallback);
   clearTimeout(bootTimer);
