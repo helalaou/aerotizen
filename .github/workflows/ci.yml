@@ -328,6 +328,9 @@ jobs:
         with:
           dotnet-version: 6.0.428
       - name: Prepare native update tests
+        env:
+          # Match the Intel Mac release build's OpenSSL linkage.
+          PIP_ONLY_BINARY: ${{ matrix.runner == 'macos-15-intel' && 'cryptography' || '' }}
         run: |
           python cli/tools/build_home_query.py
           python cli/tools/build_home_control.py

@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 ENTRYPOINTS = {"aerotizen": "cli"}
+CHECK_CERT_IMPORTS = "--check-cert-imports"
 
 
 def check_version(value):
@@ -74,6 +75,7 @@ def smoke_binaries(binaries, version):
             for arguments in (
                 ("--help",),
                 ("--version",),
+                (CHECK_CERT_IMPORTS,),
                 ("inspect", "--help"),
                 ("home", "status", "--help"),
                 ("home", "probe", "--help"),
@@ -130,7 +132,18 @@ def build_cli(root, output, tag=None):
         for name, module in ENTRYPOINTS.items():
             # Do not name the entry script aerotizen.py: it would shadow the package.
             entry = work / f"run_{module}.py"
-            entry.write_text(f"from aerotizen.{module} import main\n\nmain()\n", encoding="utf-8")
+            # Exercise the lazy certs import inside the bundle without discovery or sign-in.
+            entry.write_text(
+                f"""import sys
+from aerotizen.{module} import main
+
+if sys.argv[1:] == [{CHECK_CERT_IMPORTS!r}]:
+    from aerotizen import certs
+else:
+    main()
+""",
+                encoding="utf-8",
+            )
             subprocess.run(
                 [
                     sys.executable,
