@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.4.1](https://github.com/helalaou/aerotizen/compare/cli-v3.4.0...cli-v3.4.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **cli:** prevent certificate import crashes on Intel Macs ([#638](https://github.com/helalaou/aerotizen/issues/638)) ([f1891be](https://github.com/helalaou/aerotizen/commit/f1891be68b3323ee3321ad2070b312c0275b6479))
+* **launcher:** return from Samsung Home on Tizen 6.0 TVs ([#559](https://github.com/helalaou/aerotizen/issues/559)) ([2dbef63](https://github.com/helalaou/aerotizen/commit/2dbef6340f05b4295f906ad16a2d3d8ff95ae4d5))
+
 ## [3.4.0](https://github.com/helalaou/aerotizen/compare/cli-v3.3.0...cli-v3.4.0) (2026-12-31)
 
 
