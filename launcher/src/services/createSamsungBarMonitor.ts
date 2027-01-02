@@ -26,13 +26,19 @@ export const createSamsungBarMonitor = ({ closed, isHidden, loadReader, now, ope
   let disposed = false;
 
   const needed = () => !disposed && (isHidden() || paused);
+  const stopPolling = () => {
+    timers.clearTimeout(timer);
+    timer = undefined;
+    barOpen = confirming = false;
+    reportedAt = null;
+  };
   const schedule = () => {
     timer = timers.setTimeout(poll, POLL_INTERVAL_MS);
   };
   function poll() {
     timer = undefined;
     if (!needed() || !read) {
-      barOpen = confirming = false;
+      stopPolling();
       return;
     }
     const screen = read();
@@ -60,7 +66,11 @@ export const createSamsungBarMonitor = ({ closed, isHidden, loadReader, now, ope
     }
   }
   const update = () => {
-    if (!needed() || timer !== undefined) {
+    if (!needed()) {
+      stopPolling();
+      return;
+    }
+    if (timer !== undefined) {
       return;
     }
     if (read) {
@@ -82,8 +92,7 @@ export const createSamsungBarMonitor = ({ closed, isHidden, loadReader, now, ope
     dispose() {
       disposed = true;
       cancelLoad?.();
-      timers.clearTimeout(timer);
-      timer = undefined;
+      stopPolling();
     },
   };
 };

@@ -834,6 +834,33 @@ test("Tizen 6.0 reports Samsung Home over an app once it is confirmed, and retri
   assert.equal(h.timers.size, 0, "nothing polls while the launcher is on screen");
 });
 
+test("a brief return to the launcher breaks Samsung Home confirmation", () => {
+  const h = samsungBar();
+  h.show("Home", false);
+  h.show(SAMSUNG_HOME, true);
+  h.advance(500);
+  h.show("Home", false);
+  h.advance(200);
+  h.show(SAMSUNG_HOME, true);
+  h.advance(500);
+  assert.equal(h.count("/covered"), 0);
+  h.advance(500);
+  assert.equal(h.count("/covered"), 1);
+});
+
+test("a new Samsung Home opening does not inherit the previous retry delay", () => {
+  const h = samsungBar();
+  h.show("Home", false);
+  h.show(SAMSUNG_HOME, true);
+  h.advance(1000);
+  assert.equal(h.count("/covered"), 1);
+  h.show("Home", false);
+  h.advance(3000);
+  h.show(SAMSUNG_HOME, true);
+  h.advance(1000);
+  assert.equal(h.count("/covered"), 2);
+});
+
 test("a failed foreground read starts the Samsung Home confirmation again", () => {
   const h = samsungBar();
   h.show("Home", false);
