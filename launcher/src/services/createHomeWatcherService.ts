@@ -317,7 +317,7 @@ export const createHomeWatcherService = ({
       return;
     }
     if (HANDOFF_PATH.test(path)) {
-      samsungBar.setPaused(path === PATHS.leave);
+      samsungBar.setPaused(false);
     }
     const commandVersion = version ?? (HANDOFF_PATH.test(path) ? ++transition : undefined);
     const superseded = () => {
@@ -349,6 +349,9 @@ export const createHomeWatcherService = ({
         if (recover && path.startsWith(WATCH_QUERY) && loadingHomeMode(value)) {
           retryWhenReady();
           return;
+        }
+        if (path === PATHS.leave) {
+          samsungBar.setPaused(value.leaving === true);
         }
         platform.flushDiagnostics();
         done?.(value);

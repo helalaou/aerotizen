@@ -19,7 +19,9 @@ export const createSamsungBarMonitor = ({ closed, isHidden, loadReader, now, ope
   let cancelLoad: (() => void) | undefined;
   let timer: number | undefined;
   let paused = false;
+  // Seen since another screen last showed. Survives failed reads, so the pause can still end.
   let barOpen = false;
+  let confirming = false;
   let reportedAt: number | null = null;
   let disposed = false;
 
@@ -30,18 +32,21 @@ export const createSamsungBarMonitor = ({ closed, isHidden, loadReader, now, ope
   function poll() {
     timer = undefined;
     if (!needed() || !read) {
-      barOpen = false;
+      barOpen = confirming = false;
       return;
     }
     const screen = read();
     if (screen === "samsungHome") {
-      // A second read confirms the bar: it can pass by while another app opens.
-      if (barOpen && isHidden() && !paused && (reportedAt === null || now() - reportedAt >= REPORT_RETRY_MS)) {
+      // Two reads in a row confirm the bar: it can pass by while another app opens.
+      if (confirming && isHidden() && !paused && (reportedAt === null || now() - reportedAt >= REPORT_RETRY_MS)) {
         reportedAt = now();
         opened();
       }
-      barOpen = true;
-    } else if (screen) {
+      barOpen = confirming = true;
+    } else {
+      confirming = false;
+    }
+    if (screen && screen !== "samsungHome") {
       const returned = screen === "launcher" && barOpen && paused && !isHidden();
       barOpen = false;
       reportedAt = null;

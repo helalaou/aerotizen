@@ -834,11 +834,62 @@ test("Tizen 6.0 reports Samsung Home over an app once it is confirmed, and retri
   assert.equal(h.timers.size, 0, "nothing polls while the launcher is on screen");
 });
 
+test("a failed foreground read starts the Samsung Home confirmation again", () => {
+  const h = samsungBar();
+  h.show("Home", false);
+  h.show("AppA", true);
+  h.advance(500);
+  h.show(SAMSUNG_HOME);
+  h.advance(500);
+  h.show(new Error("InvalidValuesError"));
+  h.advance(5000);
+  h.show(SAMSUNG_HOME);
+  h.advance(500);
+  assert.equal(h.count("/covered"), 0, "the reading before the errors no longer counts");
+  h.advance(500);
+  assert.equal(h.count("/covered"), 1);
+});
+
+test("a failed foreground read does not keep the pause after Samsung Home closes", () => {
+  const h = samsungBar();
+  h.show("Home", false);
+  const homes = h.count("/home");
+  h.A.homewatch.request("/leave");
+  h.requests.at(-1).reply({ leaving: true });
+  h.show(SAMSUNG_HOME);
+  h.advance(1000);
+  h.show(new Error("InvalidValuesError"));
+  h.advance(1000);
+  h.show("Home");
+  h.advance(500);
+  assert.equal(h.count("/home"), homes + 1);
+});
+
+test("nothing polls over a visible launcher unless the service accepts the leave request", () => {
+  const h = samsungBar();
+  h.show("Home", false);
+  h.requests.at(-1).reply();
+  h.advance(500);
+  h.A.homewatch.useSamsungHome();
+  assert.equal(h.timers.size, 0, "the request is still unanswered");
+  h.requests.at(-1).reply({ leaving: false });
+  assert.equal(h.A.homewatch.isLeaving(), false);
+  assert.equal(h.timers.size, 0, "the request was refused");
+
+  h.A.homewatch.useSamsungHome();
+  h.requests.at(-1).fail();
+  h.requests.at(-1).fail();
+  h.advance(31000);
+  assert.equal(h.A.homewatch.isLeaving(), false);
+  assert.equal(h.timers.size, 0, "the service never answered");
+});
+
 test("closing Samsung Home over a launcher that was never hidden ends the pause", () => {
   const h = samsungBar();
   h.show("Home", false);
   const homes = h.count("/home");
   h.A.homewatch.request("/leave");
+  h.requests.at(-1).reply({ leaving: true });
   h.advance(2000);
   assert.equal(h.count("/home"), homes, "the launcher is still in front until Samsung Home opens");
   h.show(SAMSUNG_HOME);
@@ -856,6 +907,7 @@ test("opening an app from Samsung Home keeps the pause", () => {
   h.show("Home", false);
   const homes = h.count("/home");
   h.A.homewatch.request("/leave");
+  h.requests.at(-1).reply({ leaving: true });
   h.show(SAMSUNG_HOME);
   h.advance(1000);
   h.show("AppA", true);
