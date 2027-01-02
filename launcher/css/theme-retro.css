@@ -258,7 +258,8 @@ body[data-theme="retro"]:lang(fa) {
   --clock-time-weight: 500;
 }
 
-/* Jost has no Vietnamese letters, so whole words use one font that does. */
+/* Use Manrope for letters missing from Jost so each word uses one font. */
+body[data-theme="retro"]:lang(uk),
 body[data-theme="retro"]:lang(vi) {
   --font-ui: "Manrope", SamsungOne, Arial, sans-serif;
 }
