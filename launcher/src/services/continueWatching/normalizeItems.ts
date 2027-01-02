@@ -53,7 +53,7 @@ export const normalizeContinueItems = (source: ContinueSource, records: unknown,
     const payload = text(record.payload, 16000);
     if (
       typeof storeId !== "string" ||
-      !source.storeIds.includes(storeId) ||
+      (source.localFeedId ? storeId !== source.localFeedId : !source.storeIds.includes(storeId)) ||
       !title ||
       !id ||
       !payload ||
