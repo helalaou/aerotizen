@@ -1089,6 +1089,15 @@ function launchSelf(why: string) {
   });
 }
 
+// On Tizen 6.0 the app under Samsung Home keeps reporting itself visible, so the hidden launcher
+// watches for Samsung Home and says when it opens. The usual checks still decide whether to return.
+// Frame TVs keep their own checks, which also rely on the app's reported visibility.
+function samsungHomeOpened() {
+  if (!isFrame()) {
+    launchSelf(state.watched ? "home pressed in " + state.watched : "covered without an app");
+  }
+}
+
 function tick() {
   state.heartbeats += 1;
   const sinceLastTick = lastTickAt ? Date.now() - lastTickAt : 0;
@@ -1593,7 +1602,7 @@ export const onStart = () => {
       diagnosticRequest(req, res, pathname);
       return;
     }
-    if (["/home", "/leave", "/watch"].indexOf(pathname) >= 0) {
+    if (["/covered", "/home", "/leave", "/watch"].indexOf(pathname) >= 0) {
       diagnostics.record("service.request", { action: pathname.slice(1) });
     }
     if (pathname === HOME_CONTROL_PATH) {
@@ -1663,6 +1672,8 @@ export const onStart = () => {
       invalidate("app inventory changed");
       state.apps = idList(query.ids);
       state.snapAt = 0; // re-read what is running before Home can be pressed
+    } else if (pathname === "/covered") {
+      samsungHomeOpened();
     } else if (pathname === "/leave") {
       invalidate("Samsung Home escape");
       state.leaving = true;

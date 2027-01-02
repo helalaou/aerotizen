@@ -69,6 +69,9 @@ export const createInputsService = ({
     if (source.type === "TV") {
       return preferences.showLiveTv;
     }
+    if (source.type === "HDMI" && preferences.hdmiHidden[String(source.number)] === true) {
+      return false;
+    }
     return (
       source.type !== "HDMI" ||
       !preferences.hideDisconnectedHdmi ||

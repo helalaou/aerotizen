@@ -144,6 +144,7 @@ ENUMS = {
             "open",
             "export",
             "home",
+            "covered",
             "leave",
             "watch",
             "samsung_home",
@@ -156,6 +157,7 @@ ENUMS = {
             "/leave",
             "/watch",
             "/apps",
+            "/covered",
             "/startup",
         ]
     ),

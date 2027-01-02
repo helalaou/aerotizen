@@ -172,6 +172,7 @@ test("malformed JSON shapes and individual values produce usable typed preferenc
         "02:00:00:00:B7:04": 7,
       },
       hdmiKeepVisible: { 1: true, 2: "true" },
+      hdmiHidden: { 3: true, 4: "true" },
       weatherLocation: { name: "Invalid", latitude: 200, longitude: 0 },
       timeFormat: "auto",
       tempUnit: "auto",
@@ -189,6 +190,11 @@ test("malformed JSON shapes and individual values produce usable typed preferenc
     "02:00:00:00:B7:03": "A name that is much longer than",
   });
   assert.deepEqual(state.hdmiKeepVisible, { 1: true });
+  assert.deepEqual(state.hdmiHidden, { 3: true });
+  h.service.update({ hdmiHidden: { 2: true } });
+  h.service.load();
+  assert.deepEqual(h.service.getSnapshot().hdmiHidden, { 2: true });
+  assert.ok(Object.isFrozen(h.service.getSnapshot().hdmiHidden));
   assert.equal(state.weatherLocation, null);
   assert.equal(state.timeFormat, "24");
   assert.equal(state.tempUnit, "C");

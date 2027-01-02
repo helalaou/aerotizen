@@ -87,7 +87,7 @@ export interface SettingsActions {
   setDateFormat(format: DateFormat): void;
   setDateVisible(visible: boolean): void;
   setGradientStop(stop: 0 | 1): void;
-  setHdmiKeepVisible(port: string, keep: boolean): void;
+  setHdmiPortVisibility(port: string, visibility: "auto" | "show" | "hide"): void;
   setHdmiVisibility(hide: boolean): void;
   setHomeAppLayout(layout: SettingsValues["homeAppLayout"]): void;
   setHomeCardColumns(columns: number): void;

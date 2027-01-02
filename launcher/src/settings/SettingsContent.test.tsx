@@ -330,3 +330,47 @@ test("holding Down passes the Inputs section after the list of inputs changed on
   await hold();
   expect(focusedKey()).toBe("section:bluetooth");
 });
+
+test("an input row names its device and opens its settings to hide and restore it", async () => {
+  const { inputs, press, settings } = openSettings();
+  await act(() =>
+    inputs.set({
+      sources: [
+        { editName: "Sonos Beam", port: "HDMI 3", type: "HDMI" },
+        { editName: "No device", port: "HDMI 2", type: "HDMI" },
+      ],
+    }),
+  );
+  await openCategory("sources");
+  const row = (port: string) => document.querySelector(`[data-input-row="${port}"]`);
+  const heading = (port: string) => [
+    row(port)?.querySelector("[data-settings-heading-title]")?.textContent,
+    row(port)?.querySelector("[data-settings-heading-description]")?.textContent,
+  ];
+  const choice = (value: string) => document.querySelector(`[data-key="hdmi-visibility:3:${value}"]`);
+  expect(row("HDMI 3")?.closest("section:not([data-settings-field])")?.textContent).toMatch(/^Input management/);
+  expect(heading("HDMI 3")).toEqual(["HDMI 3", "Sonos Beam · Automatic"]);
+  expect(heading("HDMI 2")).toEqual(["HDMI 2", "Automatic"]);
+  expect(choice("hide")).toBeNull();
+  await click("input:HDMI 3");
+  expect(focusedKey()).toBe("name:HDMI 3");
+  expect(choice("auto")?.getAttribute("aria-pressed")).toBe("true");
+  await click("hdmi-visibility:3:hide");
+  expect(settings.getSnapshot().hdmiHidden["3"]).toBe(true);
+  expect(heading("HDMI 3")).toEqual(["HDMI 3", "Sonos Beam · Hidden"]);
+  await act(() => settings.update({ inputNames: { "HDMI 3": "Soundbar" } }));
+  expect(heading("HDMI 3")).toEqual(["HDMI 3", "Soundbar · Hidden"]);
+  await act(() => settings.update({ inputNames: {} }));
+  expect(heading("HDMI 3")).toEqual(["HDMI 3", "Sonos Beam · Hidden"]);
+  press(KEY.BACK);
+  expect(choice("hide")).toBeNull();
+  expect(focusedKey()).toBe("input:HDMI 3");
+  await click("input:HDMI 3");
+  await click("hdmi-visibility:3:auto");
+  expect(heading("HDMI 3")).toEqual(["HDMI 3", "Sonos Beam · Automatic"]);
+  await click("input:HDMI 2");
+  expect(choice("auto")).toBeNull();
+  press(KEY.BACK);
+  press(KEY.BACK);
+  expect(focusedKey()).toBe("section:sources");
+});
