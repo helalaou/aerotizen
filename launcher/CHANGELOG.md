@@ -1,5 +1,36 @@
 # Changelog
 
+## [4.1.0](https://github.com/helalaou/aerotizen/compare/launcher-v4.0.0...launcher-v4.1.0) (2027-01-02)
+
+
+### Features
+
+* **launcher:** hide individual HDMI inputs and consolidate input management ([#634](https://github.com/helalaou/aerotizen/issues/634)) ([94b98d3](https://github.com/helalaou/aerotizen/commit/94b98d35970ec9bd3eb36843704d29fad4523af0))
+* **launcher:** show Android apps installed with TizenForge ([#617](https://github.com/helalaou/aerotizen/issues/617)) ([8467353](https://github.com/helalaou/aerotizen/commit/84673533641926c7d80563c106cb6f90da22b29f))
+
+
+### Bug Fixes
+
+* align Home controls, stabilise About and improve Frost slider contrast ([#620](https://github.com/helalaou/aerotizen/issues/620)) ([8fcf92b](https://github.com/helalaou/aerotizen/commit/8fcf92b2fc45e61fd40476021ecb4da31b582b64))
+* hide automatic return when Native Home is active ([#625](https://github.com/helalaou/aerotizen/issues/625)) ([f1eed07](https://github.com/helalaou/aerotizen/commit/f1eed0791026c011131b4feaeff0c3103d0f4882))
+* improve Glass contrast and align launcher controls with each theme ([#628](https://github.com/helalaou/aerotizen/issues/628)) ([ce37d62](https://github.com/helalaou/aerotizen/commit/ce37d62b165f9d2a92d01497f4014dac6804d02d))
+* improve launcher contrast, settings layout and keyboard accessibility ([#627](https://github.com/helalaou/aerotizen/issues/627)) ([1c3ffa2](https://github.com/helalaou/aerotizen/commit/1c3ffa293d943152b586742f3933865aff567274))
+* keep Cinema programme details aligned as focus changes ([#618](https://github.com/helalaou/aerotizen/issues/618)) ([d1cfede](https://github.com/helalaou/aerotizen/commit/d1cfede2e25710d0efed8ed063a5d416caa50c01))
+* **launcher:** adjust two Norwegian texts ([#622](https://github.com/helalaou/aerotizen/issues/622)) ([ee75441](https://github.com/helalaou/aerotizen/commit/ee75441833427cbb6407248e2118cf30e9ab138a))
+* **launcher:** keep offset Home mask full height on Chromium 69 ([#611](https://github.com/helalaou/aerotizen/issues/611)) ([03b249b](https://github.com/helalaou/aerotizen/commit/03b249b9faefe22823185bd1bb88b7a3ae4d15ea))
+* **launcher:** return from Samsung Home on Tizen 6.0 TVs ([#559](https://github.com/helalaou/aerotizen/issues/559)) ([2dbef63](https://github.com/helalaou/aerotizen/commit/2dbef6340f05b4295f906ad16a2d3d8ff95ae4d5))
+* **launcher:** show Norwegian dates in Bokmål ([#626](https://github.com/helalaou/aerotizen/issues/626)) ([0d85570](https://github.com/helalaou/aerotizen/commit/0d855702fb9b06406c92ec6a1fa0503772b673eb))
+* show each speed test result only when its measurement finishes ([#623](https://github.com/helalaou/aerotizen/issues/623)) ([da630f4](https://github.com/helalaou/aerotizen/commit/da630f427a54fda4c8c90f85e16e1c02c95e0cc4))
+
+
+### Performance Improvements
+
+* pause WebGL wallpapers behind Cinema artwork ([#630](https://github.com/helalaou/aerotizen/issues/630)) ([d1db5ee](https://github.com/helalaou/aerotizen/commit/d1db5ee567c5e295b17c3b3d1a2a85796dc24723))
+* reduce particle wallpaper rendering resolution by scene ([#633](https://github.com/helalaou/aerotizen/issues/633)) ([1c06f23](https://github.com/helalaou/aerotizen/commit/1c06f236aee85405afdcc03bd6efe0e8e392d6cd))
+* render Settings sections on first use ([#629](https://github.com/helalaou/aerotizen/issues/629)) ([8b8ba90](https://github.com/helalaou/aerotizen/commit/8b8ba90d140a1e9633570b80daf7deea082cd4cc))
+* skip hidden Settings updates when reopening the drawer ([#636](https://github.com/helalaou/aerotizen/issues/636)) ([acfd95b](https://github.com/helalaou/aerotizen/commit/acfd95b7fe444041f15ff5aa892b1b1b7dbf6e6d))
+* speed up Cinema navigation and horizontal Home scrolling ([#632](https://github.com/helalaou/aerotizen/issues/632)) ([8e1c6fe](https://github.com/helalaou/aerotizen/commit/8e1c6fe8773d6890123cc880cf10f086d1c6c2af))
+
 ## [4.0.0](https://github.com/helalaou/aerotizen/compare/launcher-v3.9.0...launcher-v4.0.0) (2026-12-31)
 
 
