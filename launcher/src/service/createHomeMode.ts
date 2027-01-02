@@ -37,21 +37,29 @@ const validReceipt = (input: unknown): input is HomeReceipt => {
   );
 };
 
+// Null means the saved text is corrupt.
+const parseReceipt = (text: string): HomeReceipt | null => {
+  try {
+    const value: unknown = JSON.parse(text);
+    return validReceipt(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const BLOCKED: HomeReceipt = { mode: "blocked", transaction: null, baseline_sha256: null };
+
 // Only native control changes this receipt. Ordinary launcher events cannot.
 const createHomeMode = (preference: Partial<HomePreference> | null, changed: () => void, blocked = false) => {
   const storage =
     preference?.exists && preference.getValue && preference.setValue ? (preference as HomePreference) : null;
-  let saved: HomeReceipt = { mode: blocked ? "blocked" : "watcher", transaction: null, baseline_sha256: null };
+  let saved: HomeReceipt = blocked ? BLOCKED : { mode: "watcher", transaction: null, baseline_sha256: null };
   try {
     if (storage?.exists(HOME_ROUTING_KEY)) {
-      const value: unknown = JSON.parse(storage.getValue(HOME_ROUTING_KEY));
-      if (!validReceipt(value)) {
-        throw new Error("Invalid saved Home mode");
-      }
-      saved = value;
+      saved = parseReceipt(storage.getValue(HOME_ROUTING_KEY)) ?? BLOCKED;
     }
   } catch {
-    saved = { mode: "blocked", transaction: null, baseline_sha256: null };
+    saved = BLOCKED;
   }
   const read = () => ({
     protocol: HOME_CONTROL_PROTOCOL,
@@ -61,6 +69,22 @@ const createHomeMode = (preference: Partial<HomePreference> | null, changed: () 
     transaction: saved.transaction,
     baseline_sha256: saved.baseline_sha256,
   });
+  const write = (store: HomePreference, next: HomeReceipt) => {
+    const encoded = JSON.stringify(next);
+    try {
+      store.setValue(HOME_ROUTING_KEY, encoded);
+      if (store.getValue(HOME_ROUTING_KEY) !== encoded) {
+        throw new Error("Home mode readback failed");
+      }
+      saved = next;
+    } catch (error) {
+      saved = { mode: "blocked", transaction: saved.transaction, baseline_sha256: saved.baseline_sha256 };
+      changed();
+      throw error;
+    }
+    changed();
+    return read();
+  };
   const change = (input: unknown) => {
     if (!storage) {
       throw new Error("Persistent Home mode is unavailable");
@@ -86,22 +110,41 @@ const createHomeMode = (preference: Partial<HomePreference> | null, changed: () 
     ) {
       throw new Error("Invalid Home handoff transition");
     }
-    const encoded = JSON.stringify(next);
-    try {
-      storage.setValue(HOME_ROUTING_KEY, encoded);
-      if (storage.getValue(HOME_ROUTING_KEY) !== encoded) {
-        throw new Error("Home mode readback failed");
-      }
-      saved = next;
-    } catch (error) {
-      saved = { mode: "blocked", transaction: saved.transaction, baseline_sha256: saved.baseline_sha256 };
-      changed();
-      throw error;
-    }
-    changed();
-    return read();
+    return write(storage, next);
   };
-  return { read, change };
+  // The launcher's own Settings can return Home to the watcher when the saved mode is unreadable.
+  // A receipt with a transaction or checksum belongs to a computer: `home restore` needs it to undo the startup
+  // settings, and the CLI refuses to uninstall while Native Home is assigned.
+  // The caller must name the receipt it showed, so a concurrent handoff is never overwritten.
+  const reset = (expected: unknown) => {
+    const request = fields(expected);
+    if (
+      !request ||
+      request.mode !== saved.mode ||
+      request.transaction !== saved.transaction ||
+      request.baseline_sha256 !== saved.baseline_sha256
+    ) {
+      throw new Error("Home mode changed; read it again");
+    }
+    if (saved.mode === "watcher") {
+      return read();
+    }
+    if (saved.mode !== "blocked" || saved.transaction !== null || saved.baseline_sha256 !== null) {
+      throw new Error("Restore Home from the computer that set it up");
+    }
+    if (!storage) {
+      throw new Error("Persistent Home mode is unavailable");
+    }
+    // The read at startup may have failed only once, so look again before overwriting. If it still fails, this throws.
+    const stored = storage.exists(HOME_ROUTING_KEY) ? parseReceipt(storage.getValue(HOME_ROUTING_KEY)) : null;
+    if (stored && stored.mode !== "watcher") {
+      saved = stored;
+      changed();
+      throw new Error("Restore Home from the computer that set it up");
+    }
+    return write(storage, { mode: "watcher", transaction: null, baseline_sha256: null });
+  };
+  return { read, change, reset };
 };
 
 export default createHomeMode;

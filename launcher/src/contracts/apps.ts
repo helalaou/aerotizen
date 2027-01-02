@@ -12,6 +12,11 @@ export interface AppRecord {
   readonly version?: string;
 }
 
+export interface AppMetadata {
+  readonly key: string;
+  readonly value: string;
+}
+
 export interface AppsSnapshot {
   readonly all: readonly InstalledApp[];
   readonly inventory: readonly AppRecord[];
@@ -46,6 +51,8 @@ export interface AppsPlatform {
   openStore(): void;
   playFireplace(apps: readonly InstalledApp[]): void;
   readInstalled(done: (records: unknown) => void): () => void;
+  // Synchronous on the TV. Null means the read failed, not that the app has no metadata.
+  readMetadata(id: string): readonly AppMetadata[] | null;
 }
 
 export interface AppsService extends Store<AppsSnapshot> {
@@ -58,4 +65,6 @@ export interface AppsService extends Store<AppsSnapshot> {
   playFireplace(): void;
   restore(): void;
   subscribeDiscovery(listener: () => void): () => void;
+  // Every ID that the TV may use for an app when it tells whether the app is on screen.
+  watcherIds(id: string): readonly string[];
 }

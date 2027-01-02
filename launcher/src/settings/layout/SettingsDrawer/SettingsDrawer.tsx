@@ -1,6 +1,7 @@
 import { House, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { memo } from "preact/compat";
+import { useLayoutEffect, useRef } from "preact/hooks";
 
 import { Wordmark } from "../../../shared/components/Wordmark/Wordmark";
 import { useStore } from "../../../shared/hooks/useStore";
@@ -38,10 +39,19 @@ interface SettingsPaneProps {
   open: boolean;
 }
 
-// A page out of sight is drawn again when it is shown, not at every change of a setting or the app list.
+// Mount on first expansion and keep local state when returning to the sidebar.
 const SettingsPane = memo(
   ({ children, current, id }: SettingsPaneProps) => {
     const { panes } = useSettingsEnvironment();
+    const visited = useRef(false);
+    useLayoutEffect(() => {
+      if (current) {
+        visited.current = true;
+      }
+    }, [current]);
+    if (!current && !visited.current) {
+      return null;
+    }
     return (
       <section
         class={styles.pane}

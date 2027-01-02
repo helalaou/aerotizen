@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import { type ComponentChildren, createContext } from "preact";
 import { useLayoutEffect } from "preact/hooks";
 
 import { useStore } from "../../shared/hooks/useStore";
@@ -8,6 +8,8 @@ import type { BackgroundState } from "../createBackgrounds";
 import { gradientMidpoint } from "../gradients";
 
 import styles from "./BackgroundLayer.module.css";
+
+export const CinemaCovered = createContext(false);
 
 interface Props {
   children?: ComponentChildren;
@@ -50,7 +52,7 @@ export const BackgroundLayer = ({ children, cinemaBackdrop, document, state }: P
       hidden={suspended}
       style={{ "--wallpaper-base": current?.mirrorRtl ? current.base : undefined }}
     >
-      {!suspended && children}
+      {!suspended && <CinemaCovered.Provider value={darkBackdropVisible}>{children}</CinemaCovered.Provider>}
     </div>
   );
 };

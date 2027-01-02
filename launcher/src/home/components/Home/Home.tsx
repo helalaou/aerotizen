@@ -1,5 +1,5 @@
 import { ArrowUp } from "lucide-preact";
-import { useLayoutEffect } from "preact/hooks";
+import { useCallback, useLayoutEffect, useState } from "preact/hooks";
 
 import { getHomeLayout, usesHomeAppRail } from "../../../shared/homeLayout";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
@@ -10,6 +10,7 @@ import type { HomeEnvironment } from "../../types";
 import { AllAppsHint } from "../AllAppsHint/AllAppsHint";
 import { AppActionsMenu } from "../AppActionsMenu/AppActionsMenu";
 import { AppGrid } from "../AppGrid/AppGrid";
+import { ConnectionBox } from "../ConnectionBox/ConnectionBox";
 import { ContinueWatchingRow } from "../ContinueWatchingRow/ContinueWatchingRow";
 import { HomeControl } from "../HomeControl/HomeControl";
 import { HomeHeader } from "../HomeHeader/HomeHeader";
@@ -28,11 +29,20 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
   const page = useStoreSelector(env.state, (state) => state.page);
   const active = useStoreSelector(env.state, (state) => state.active);
   const appsEndOffset = useStoreSelector(env.state, (state) => state.appsEndOffset);
+  const connectionOpen = useStoreSelector(env.state, (state) => state.connectionOpen);
   const draft = useStoreSelector(env.state, (state) => state.draft);
   const scroll = useStoreSelector(env.state, (state) => state.scroll);
   const { apps, inputs, items, ready } = useStore(env.inventory);
+  const [backdropVisible, setBackdropVisible] = useState(false);
+  const showBackdrop = useCallback(
+    (visible: boolean) => {
+      setBackdropVisible(visible);
+      onBackdropVisibilityChange(visible);
+    },
+    [onBackdropVisibilityChange],
+  );
   const definition = getHomeLayout(settings.homeLayout);
-  const { ProgrammeFeature, Sections, programmeCardDetails, rootClass } = getHomeLayoutView(settings.homeLayout);
+  const { Page, ProgrammeFeature, Sections, programmeCardDetails, rootClass } = getHomeLayoutView(settings.homeLayout);
   const onHome = page === "home";
   const scrollMode = onHome ? definition.scroll : "offset";
   const home = draft || (settings.homeInitialized ? settings.home : [env.runtime.config.FIREPLACE_ID]);
@@ -47,6 +57,7 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
     !showContinueWatching &&
     visibleHome.length > 0 &&
     (usesHomeAppRail(settings) || visibleHome.length <= settings.homeCardColumns);
+  const pageDrawn = Boolean(Page) && onHome;
   const atAppsEnd = page === "apps" && scroll === appsEndOffset;
   useLayoutEffect(() => {
     const viewport = env.viewport.current;
@@ -116,11 +127,12 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
       class={onHome && rootClass ? styles.home + " " + rootClass : styles.home}
       data-home
       data-layout={settings.homeLayout}
+      data-backdrop={backdropVisible ? "true" : "false"}
       data-scroll-mode={scrollMode}
       data-expanded={settings.clockLayout === "custom" ? "true" : "false"}
     >
       {ProgrammeFeature && showContinueWatching && (
-        <ProgrammeFeature env={env} items={items} onBackdropVisibilityChange={onBackdropVisibilityChange} />
+        <ProgrammeFeature env={env} items={items} onBackdropVisibilityChange={showBackdrop} />
       )}
       <HomeHeader env={env} />
       <div
@@ -143,11 +155,30 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
               data-home-content
               data-page={page}
               data-docked={dockInputs ? "true" : "false"}
+              data-fill={pageDrawn ? "true" : "false"}
               ref={env.rows}
               style={scrollMode === "offset" ? { transform: `translate3d(0, ${-scroll}px, 0)` } : undefined}
             >
-              <div class={styles.page} data-home-page data-page={page} data-docked={dockInputs ? "true" : "false"}>
-                <Sections definition={definition} env={env} sections={homeSections} />
+              <div
+                class={styles.page}
+                data-home-page
+                data-page={page}
+                data-docked={dockInputs ? "true" : "false"}
+                data-fill={pageDrawn ? "true" : "false"}
+              >
+                {Page && onHome ? (
+                  <Page
+                    env={env}
+                    ids={visibleHome}
+                    apps={apps}
+                    items={showContinueWatching ? items : []}
+                    inputs={inputs}
+                    settings={settings}
+                    active={active}
+                  />
+                ) : (
+                  <Sections definition={definition} env={env} sections={homeSections} />
+                )}
                 <AppGrid
                   env={env}
                   ids={apps.map((app) => app.id)}
@@ -180,6 +211,7 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
         </div>
       </div>
       <AppActionsMenu env={env} />
+      {connectionOpen && <ConnectionBox env={env} />}
     </div>
   );
 };

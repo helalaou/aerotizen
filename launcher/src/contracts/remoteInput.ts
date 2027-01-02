@@ -8,6 +8,7 @@ export interface NativeKeyEvent {
   readonly key?: string;
   preventDefault(): void;
   readonly repeat?: boolean;
+  readonly shiftKey?: boolean;
 }
 
 export interface ScopedInputEvent {

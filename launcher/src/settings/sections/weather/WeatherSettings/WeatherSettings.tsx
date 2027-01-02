@@ -28,7 +28,7 @@ export const WeatherSettings = ({ settings, actions, active }: Props) => {
   let location = t("common.automatic");
   if (settings.weatherLocation) {
     location = t("weather.manualLocation", {
-      location: settings.weatherLocation.label || settings.weatherLocation.name,
+      location: search.cityLabel || settings.weatherLocation.label || settings.weatherLocation.name,
     });
   } else if (search.city) {
     location = t("weather.automaticLocation", { location: search.city });

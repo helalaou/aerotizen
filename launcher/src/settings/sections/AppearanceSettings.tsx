@@ -23,7 +23,11 @@ const HOME_APP_LAYOUT_OPTIONS = [
   { value: "scroll", labelKey: "appearance.scroll" },
 ] as const;
 
-export const AppearanceSettings = ({ settings, actions }: SettingsSectionProps) => {
+interface Props extends SettingsSectionProps {
+  nativeHome: boolean;
+}
+
+export const AppearanceSettings = ({ settings, actions, nativeHome }: Props) => {
   const { t } = useTranslation();
   const appArrangement = getHomeLayout(settings.homeLayout).appArrangement;
   return (
@@ -72,7 +76,11 @@ export const AppearanceSettings = ({ settings, actions }: SettingsSectionProps) 
           onChange={actions.setPerformanceMode}
         />
       </SettingsField>
-      <SettingsField title={t("appearance.automaticReturn")} description={t("appearance.automaticReturnHint")}>
+      <SettingsField
+        hidden={nativeHome}
+        title={t("appearance.automaticReturn")}
+        description={t("appearance.automaticReturnHint")}
+      >
         <SettingsToggle
           focusKey="automatic-return"
           label={t("appearance.automaticReturn")}

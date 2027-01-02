@@ -29,7 +29,7 @@ test("British English has its own catalogue and covers Commonwealth regions", ()
 });
 
 const usSpelling =
-  /\b(colou?rs?|favou?rites?|gray|grey|programs?|programmes?|recogni[sz]ed|customi[sz]ation|optimi[sz]e)\b/gi;
+  /\b(colou?rs?|favou?rites?|gray|grey|programs?|programmes?|recogni[sz]ed|customi[sz]ation|customi[sz]e|optimi[sz]e)\b/gi;
 const british = {
   color: "colour",
   favorite: "favourite",
@@ -37,6 +37,7 @@ const british = {
   program: "programme",
   recognized: "recognised",
   customization: "customisation",
+  customize: "customise",
   optimize: "optimise",
 };
 

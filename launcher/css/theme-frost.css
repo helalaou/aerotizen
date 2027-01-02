@@ -1,5 +1,6 @@
 body[data-theme="frost"] {
   --font-ui: "Jost", "Tajawal", SamsungOne, Arial, sans-serif;
+  --font-ui-descent: 0.09em;
   --clock-date-weight: 300;
   --clock-time-weight: 500;
   --home-section-heading-weight: 700;
@@ -124,7 +125,8 @@ body[data-theme="frost"] {
   --selection-surface: var(--fg);
   --control-focused-text: #16181e;
   --control-text: var(--fg);
-  --settings-slider-track: rgba(30, 40, 70, 0.12);
+  --settings-control-inset: inset 0 0 0 2px var(--border-control);
+  --settings-slider-track: rgba(30, 40, 70, 0.28);
   --settings-toggle-off-surface: #e2e6ec;
   --settings-toggle-off-border: #687282;
   --settings-toggle-off-thumb: #525b6a;
@@ -144,8 +146,8 @@ body[data-theme="frost"] {
   --focus-glow: rgba(237, 242, 255, 0.23);
   --fireplace-notice-surface: rgba(0, 0, 0, 0.55);
   --app-label-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --settings-slider-thumb: #fff;
-  --settings-slider-thumb-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --settings-slider-thumb: var(--fg);
+  --settings-slider-thumb-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(30, 40, 70, 0.25);
   --wallpaper-label-text: #fff;
   --wallpaper-label-surface: rgba(0, 0, 0, 0.72);
   --wallpaper-label-shadow: 0 1px 4px #000;
@@ -270,4 +272,12 @@ body[data-theme="frost"] [data-continue-part="overlay"] {
 /* Jost has no Vietnamese letters, so whole words use one font that does. */
 body[data-theme="frost"]:lang(vi) {
   --font-ui: "Manrope", SamsungOne, Arial, sans-serif;
+  --font-ui-descent: 0.15em;
+}
+
+:root:not([data-light-background="true"]) body[data-theme="frost"] [data-focus-caption],
+body[data-theme="frost"] [data-backdrop="true"] [data-focus-caption],
+body[data-theme="frost"] [data-details="bare"] {
+  --focus: #edf2ff;
+  --caption-progress-track: rgba(255, 255, 255, 0.3);
 }

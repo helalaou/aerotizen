@@ -25,6 +25,8 @@ body[data-theme="retro"] {
   --header-tab-radius: 24px;
   --header-tab-plate-radius: 16px;
   --header-tab-plate-surface: var(--focus);
+  /* Centre the tab face and its 4px shadow together. */
+  --header-tab-padding: 5px 9px 9px 5px;
   --header-tab-plate-shadow: 4px 4px 0 var(--theme-tomato);
   --header-tab-plate-text: #1b1108;
 

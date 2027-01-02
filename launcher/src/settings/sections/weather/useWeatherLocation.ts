@@ -13,6 +13,7 @@ export const useWeatherLocation = (active: boolean, actions: SettingsActions) =>
   const { services, navigation, drawer } = useSettingsEnvironment();
   const selected = useStoreSelector(drawer, (state) => state.expanded && state.category === "weather");
   const city = useStoreSelector(services.weather, (weather) => weather.city);
+  const cityLabel = useStoreSelector(services.weather, (weather) => weather.cityLabel);
   const enabled = active && selected;
   const [editing, setEditing] = useState(false);
   const search = useWeatherSearch(services.searchLocations, enabled && editing);
@@ -54,6 +55,7 @@ export const useWeatherLocation = (active: boolean, actions: SettingsActions) =>
   return {
     ...search,
     city,
+    cityLabel,
     editing,
     enabled,
     inputScope,

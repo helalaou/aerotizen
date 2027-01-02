@@ -1,13 +1,5 @@
 import type { RainStreak } from "./particleAnimation";
-import {
-  createParticleGlow,
-  createParticles,
-  createStarGlow,
-  createStars,
-  H,
-  runParticleLoop,
-  W,
-} from "./particleAnimation";
+import { createParticleGlow, createParticles, createStarGlow, createStars, H, W } from "./particleAnimation";
 import { compileShader, getWebGL } from "./webgl";
 
 const STAR_ALPHA = "0.35 + 0.65 * abs(sin(u_time * a_style.y + a_style.x))";
@@ -115,7 +107,7 @@ export const probeWebGL = (document: Document) => {
   return true;
 };
 
-export const startWebGLParticles = (canvas: HTMLCanvasElement, kind: WebGLParticleKind, speed: number) => {
+export const createWebGLParticles = (canvas: HTMLCanvasElement, kind: WebGLParticleKind) => {
   const gl = getWebGL(canvas);
   if (!gl) {
     return;
@@ -208,7 +200,7 @@ export const startWebGLParticles = (canvas: HTMLCanvasElement, kind: WebGLPartic
   }
 
   let t = 0;
-  const stop = runParticleLoop(document, speed, (dt) => {
+  const draw = (dt: number) => {
     t += 0.03 * dt;
     advance(dt, t);
     let index = 0;
@@ -233,9 +225,6 @@ export const startWebGLParticles = (canvas: HTMLCanvasElement, kind: WebGLPartic
     gl.uniform1f(time, t);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
-  });
-  return () => {
-    stop();
-    release();
   };
+  return { draw, release };
 };

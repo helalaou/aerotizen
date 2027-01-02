@@ -134,12 +134,28 @@ export const ClockSettings = ({ settings, actions, clock, openedAt }: Props) => 
           />
         </SettingsField>
       )}
-      <SettingsField title={t("appearance.network")}>
+      <SettingsField
+        title={t("appearance.network")}
+        description={t("appearance.networkHint")}
+        groupsNext={settings.showNetwork}
+      >
         <SettingsToggle
           focusKey="network-visibility"
           label={t("appearance.networkVisibility")}
           checked={settings.showNetwork !== false}
           onChange={actions.setNetworkVisible}
+        />
+      </SettingsField>
+      <SettingsField
+        title={t("connection.speedTestAutomatic")}
+        description={t("connection.speedTestHint")}
+        hidden={!settings.showNetwork}
+      >
+        <SettingsToggle
+          focusKey="speed-test-automatic"
+          label={t("connection.speedTestAutomatic")}
+          checked={settings.speedTestAutomatic}
+          onChange={actions.setSpeedTestAutomatic}
         />
       </SettingsField>
     </>

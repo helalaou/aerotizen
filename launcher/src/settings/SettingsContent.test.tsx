@@ -42,7 +42,7 @@ const click = (key: string) => act(() => document.querySelector<HTMLElement>(`[d
 const openCategory = (category: string) => click("section:" + category);
 const focusedKey = () => document.querySelector<HTMLElement>("[data-focused]")?.dataset.key;
 
-const openSettings = () => {
+const openSettings = (request?: () => Promise<unknown>) => {
   layOutFields();
   const settings = createSettingsService({
     locale: { timeFormat: () => "24", tempUnit: () => "C" },
@@ -60,6 +60,8 @@ const openSettings = () => {
     },
     timers: window,
   });
+  // The Status page formats clock examples each time it renders.
+  const drawClockPage = vi.spyOn(clock, "formatTime");
   const unwatchBluetooth = vi.fn();
   const headphones = { address: "02:00:00:00:00:01", connected: true, kind: "audio", name: "Headphones", paired: true };
   const inputs = createStore<{ sources: { editName: string; port: string; type: string }[] }>({ sources: [] });
@@ -70,6 +72,7 @@ const openSettings = () => {
       watch: () => unwatchBluetooth,
     },
     clock,
+    homeControl: request ? { request } : undefined,
     config: launcherConfig,
     inputs: {
       ...inputs,
@@ -84,6 +87,7 @@ const openSettings = () => {
   const updates: LauncherUpdateNotice = {
     ...createStore({
       check: "idle",
+      computerChanges: [],
       install: "unsupported",
       installedVersion: "1.0.0",
       latestVersion: null,
@@ -121,16 +125,37 @@ const openSettings = () => {
       passed.push(setting);
     }
   };
-  return { clock, inputs, open, press, settings, unwatchBluetooth, walkDown };
+  return { drawClockPage, inputs, open, press, settings, unwatchBluetooth, walkDown };
 };
 
-test("moving through the sections draws no page again, even after a setting has changed", async () => {
-  const { clock, press, settings } = openSettings();
+test("Tab and Shift+Tab wrap within the active settings pane and sidebar", async () => {
+  openSettings();
+  const tab = (shiftKey = false) => {
+    const options = { key: "Tab", keyCode: 9, shiftKey, bubbles: true, cancelable: true };
+    const down = new KeyboardEvent("keydown", options);
+    void act(() => {
+      document.dispatchEvent(down);
+      document.dispatchEvent(new KeyboardEvent("keyup", options));
+    });
+    expect(down.defaultPrevented).toBe(true);
+  };
+  tab(true);
+  expect(focusedKey()).toBe("escape");
+  tab();
+  expect(focusedKey()).toBe("section:appearance");
+  await openCategory("appearance");
+  await click("automatic-return");
+  tab();
+  expect(focusedKey()).toBe("settings-close");
+  tab(true);
+  expect(focusedKey()).toBe("automatic-return");
+});
+
+test("opening Settings and moving through the sidebar defer Status until it is opened", async () => {
+  const { drawClockPage, press, settings } = openSettings();
   await openCategory("appearance");
   await act(() => settings.update({ performanceMode: true }));
   press(KEY.BACK);
-  // The clock page asks for its examples each time it is drawn.
-  const drawClockPage = vi.spyOn(clock, "formatTime");
   const sections = ["section:apps", "section:wallpaper", "section:status", "section:weather"];
   const passed = sections.map(() => {
     press(KEY.DOWN);
@@ -138,11 +163,13 @@ test("moving through the sections draws no page again, even after a setting has 
   });
   expect(passed).toEqual(sections);
   expect(drawClockPage).not.toHaveBeenCalled();
+  press(KEY.UP);
+  press(KEY.RIGHT);
+  expect(drawClockPage).toHaveBeenCalled();
 });
 
 test("a change draws only the page on the screen, and the others show it when they are opened", async () => {
-  const { clock, open, press, settings } = openSettings();
-  const drawClockPage = vi.spyOn(clock, "formatTime");
+  const { drawClockPage, open, press, settings } = openSettings();
   const networkShown = () => document.querySelector("[data-key=network-visibility]")?.getAttribute("aria-checked");
   await act(() => settings.update({ showNetwork: false }));
   expect(drawClockPage).not.toHaveBeenCalled();
@@ -156,6 +183,78 @@ test("a change draws only the page on the screen, and the others show it when th
   expect(drawClockPage).not.toHaveBeenCalled();
   open();
   expect(networkShown()).toBe("true");
+});
+
+const automaticReturn = () => document.querySelector("[data-key=automatic-return]");
+const nativeHome = {
+  status: "ok",
+  homeControl: { mode: "native", transaction: "a".repeat(32), baseline_sha256: "b".repeat(64) },
+};
+
+test("a late Native Home reply moves focus off automatic return and preserves its value for the watcher", async () => {
+  let confirm!: (reply: unknown) => void;
+  const pending = new Promise<unknown>((resolve) => {
+    confirm = resolve;
+  });
+  const request = vi
+    .fn()
+    .mockReturnValueOnce(pending)
+    .mockResolvedValue({
+      status: "ok",
+      homeControl: { mode: "watcher", transaction: null, baseline_sha256: null },
+    });
+  const { open, press, settings, walkDown } = openSettings(request);
+  await act(() => settings.update({ automaticReturn: false }));
+  await openCategory("appearance");
+  expect(walkDown()).toContain("automatic-return");
+  await act(async () => {
+    confirm(nativeHome);
+    await pending;
+  });
+  expect(automaticReturn()?.closest("[hidden]")).toBeTruthy();
+  expect(focusedKey()).toBe("performance-mode");
+  press(KEY.DOWN);
+  expect(focusedKey()).toBe("performance-mode");
+  expect(settings.getSnapshot().automaticReturn).toBe(false);
+  press(KEY.BACK);
+  await openCategory("about");
+  expect(document.querySelector("[data-home-restore-command]")).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(1);
+
+  press(KEY.BACK);
+  press(KEY.BACK);
+  open();
+  await openCategory("appearance");
+  expect(walkDown()).toContain("automatic-return");
+  expect(automaticReturn()?.getAttribute("aria-checked")).toBe("false");
+  press(KEY.BACK);
+  await openCategory("about");
+  expect(document.querySelector("[data-home-restore-command]")).toBeNull();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  { status: "unavailable" },
+  { ...nativeHome, status: "failed" },
+  { status: "ok", homeControl: { ...nativeHome.homeControl, mode: "hold" } },
+  { status: "ok", homeControl: { ...nativeHome.homeControl, mode: "blocked" } },
+])("keeps automatic return available without confirmed Native Home ($status, $homeControl.mode)", async (reply) => {
+  openSettings(() => Promise.resolve(reply));
+  await openCategory("appearance");
+  expect(automaticReturn()?.closest("[hidden]")).toBeNull();
+  if (reply.status === "unavailable") {
+    await openCategory("about");
+    expect(document.querySelector("[data-home-restore-command], [data-home-button-reset]")).toBeNull();
+  }
+});
+
+test("the automatic speed test shows only while the network indicator is on", async () => {
+  const { settings } = openSettings();
+  await openCategory("status");
+  const speedTest = () => document.querySelector("[data-key=speed-test-automatic]")?.closest("[data-settings-field]");
+  expect(speedTest()?.hasAttribute("hidden")).toBe(false);
+  await act(() => settings.update({ showNetwork: false }));
+  expect(speedTest()?.hasAttribute("hidden")).toBe(true);
 });
 
 test("Down follows the rows that the chosen launcher layout shows", () => {

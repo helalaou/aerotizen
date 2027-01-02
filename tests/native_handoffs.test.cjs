@@ -464,6 +464,12 @@ test("YouTube/Cobalt waits for a confirmed /leave before starting", () => {
   assert.equal(h.resume.length, 0, "watcher stays paused until return to aerotizen");
 });
 
+test("a sideloaded app named YouTube is watched like other apps", () => {
+  const h = harness();
+  h.A.apps.launch({ id: "org.example.youtube", name: "YouTube", sideloaded: true });
+  assert.deepEqual(h.watch, ["org.example.youtube"]);
+});
+
 test("Tizen 10 watches YouTube like other apps instead of pausing the watcher", () => {
   const h = harness({ platform: "10.0" });
   h.A.apps.launch({ id: "youtube.app", name: "YouTube" });

@@ -45,51 +45,52 @@ export const SettingsSlider = ({
   const percent = max > min ? ((value - min) / (max - min)) * 100 : 0;
   const accessibleLabel = ariaLabel ?? label;
   return (
-    <SettingsControl
-      class={styles.control}
-      data-compact={compact ? "true" : undefined}
-      data-inline={inline ? "true" : undefined}
-      data-settings-focus-owner={inline ? "control" : undefined}
-      focusKey={focusKey}
-      role="slider"
-      aria-label={accessibleLabel}
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={value}
-      aria-valuetext={value + unit}
-    >
-      {!inline && (
-        <div class={styles.label}>
-          <span>{label}</span>
-          <span>
+    <div class={styles.control} data-compact={compact ? "true" : undefined} data-inline={inline ? "true" : undefined}>
+      <SettingsControl
+        class={styles.focusTarget}
+        data-settings-focus-owner={inline ? "control" : undefined}
+        focusKey={focusKey}
+        role="slider"
+        aria-label={accessibleLabel}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={value + unit}
+      />
+      <div class={styles.contents}>
+        {!inline && (
+          <div class={styles.label} aria-hidden="true">
+            <span>{label}</span>
+            <span>
+              {value}
+              {unit}
+            </span>
+          </div>
+        )}
+        <div class={styles.adjustment}>
+          <SliderStepButton
+            direction={-1}
+            icon={ChevronLeft}
+            label={t("common.decrease", { name: accessibleLabel })}
+            onAdjust={adjustWithPointer}
+          />
+          <div class={styles.track} style={{ background }} aria-hidden="true">
+            <span class={styles.thumb} style={{ left: percent + "%" }} />
+          </div>
+          <SliderStepButton
+            direction={1}
+            icon={ChevronRight}
+            label={t("common.increase", { name: accessibleLabel })}
+            onAdjust={adjustWithPointer}
+          />
+        </div>
+        {inline && (
+          <span class={styles.value} aria-hidden="true">
             {value}
             {unit}
           </span>
-        </div>
-      )}
-      <div class={styles.adjustment}>
-        <SliderStepButton
-          direction={-1}
-          icon={ChevronLeft}
-          label={t("common.decrease", { name: accessibleLabel })}
-          onAdjust={adjustWithPointer}
-        />
-        <div class={styles.track} style={{ background }} aria-hidden="true">
-          <span class={styles.thumb} style={{ left: percent + "%" }} />
-        </div>
-        <SliderStepButton
-          direction={1}
-          icon={ChevronRight}
-          label={t("common.increase", { name: accessibleLabel })}
-          onAdjust={adjustWithPointer}
-        />
+        )}
       </div>
-      {inline && (
-        <span class={styles.value}>
-          {value}
-          {unit}
-        </span>
-      )}
-    </SettingsControl>
+    </div>
   );
 };

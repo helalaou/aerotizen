@@ -8,7 +8,20 @@ Replace `TV_IP` with the TV's IP address.
 Check the CLI version with `./aerotizen --version`. In launcher 2.7.0, open
 **Settings → About** to see the installed version and available updates.
 
-## Update the launcher on the TV
+## Update the launcher
+
+### From the TV
+
+From **4.0** on, you can update the launcher in **Settings → About** on the TV. TVs older than
+Tizen 6.5 (before 2022) still [update from a computer](#from-your-computer).
+
+If the new version doesn't start, the TV goes back to the one installed from your computer.
+
+Some updates still need the computer. The TV can't add permissions or replace the background
+service, which brings you back to aerotizen when you press Home. When an update changes one of
+them, the TV leaves everything as it is, says what changed and shows the command to run.
+
+### From your computer
 
 ```sh
 ./aerotizen --tv TV_IP update launcher --check
@@ -23,16 +36,6 @@ If the TV omits the installed version, the update stops. To install the latest s
 launcher without a version comparison, run `./aerotizen --tv TV_IP install launcher`.
 This can replace a newer development build. To choose a release, add `--version X.Y.Z`
 and replace `X.Y.Z` with its version.
-
-### Update without a computer
-
-On Tizen 6.5 and newer, **Settings → About** has an **Update now** button when there is an
-update. If the new version doesn't start, the TV goes back to the version installed from
-your computer. Some updates still need the computer, and the TV then shows the command.
-
-This updates what you see on the TV, but not the Watcher, which brings you back to
-aerotizen when you press Home. Updating from the computer updates both, and replaces an
-update installed on the TV.
 
 ## Update the CLI on your computer
 

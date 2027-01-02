@@ -20,6 +20,7 @@ exports.installHomeWatcher = (context, catalog = appCatalog) => {
     now: () => context.Date?.now() ?? Date.now(),
     platform: createHomeWatcherPlatform(host),
     timers: context,
+    watcherIds: (id) => runtime.watcherIds?.(id) ?? [],
   });
   runtime.homewatch = service;
   return service;

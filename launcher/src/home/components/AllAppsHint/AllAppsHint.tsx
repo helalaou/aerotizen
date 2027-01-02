@@ -24,7 +24,7 @@ export const AllAppsHint = ({ visible }: { visible: boolean }) => {
         if (part === CHECK) {
           return (
             <span key={index} class={styles.badge} data-all-apps-hint-badge>
-              <Icon icon={Check} />
+              <Icon icon={Check} label={t("home.checkmark")} />
             </span>
           );
         }

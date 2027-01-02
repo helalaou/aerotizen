@@ -47,6 +47,7 @@ const location = (value: unknown): WeatherLocation | null => {
     return null;
   }
   return {
+    ...(typeof item.id === "number" && Number.isFinite(item.id) ? { id: item.id } : {}),
     name: item.name,
     latitude: item.latitude,
     longitude: item.longitude,
@@ -93,6 +94,7 @@ export const normalizeSettings = (
     showTime: boolean(data.showTime, defaults.showTime),
     showDate: boolean(data.showDate, defaults.showDate),
     showNetwork: boolean(data.showNetwork, defaults.showNetwork),
+    speedTestAutomatic: boolean(data.speedTestAutomatic, defaults.speedTestAutomatic),
     tempUnit: data.tempUnit === "C" || data.tempUnit === "F" ? data.tempUnit : defaults.tempUnit || locale.tempUnit(),
     timeZone: choice(data.timeZone, ["tv", "weather"] as const, defaults.timeZone),
     weatherLocation: location(data.weatherLocation),

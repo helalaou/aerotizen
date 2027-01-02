@@ -11,6 +11,10 @@ screens need the same behavior, rather than because they have a similar shape.
 | `home/components/Home`                                               | Compose the screen and refresh focus when its inventory or layout changes       | Shared settings/inventory and Home controller                                |
 | `HomeHeader`                                                         | Shortcuts, page tabs and status placement                                       | Home navigation and shared status stores                                     |
 | `HomeGreeting`                                                       | Greeting, day's weather and next sunrise or sunset on the Cinema home screen    | Status clock and weather, the clock formatter and translated text            |
+| `FocusCaption`                                                       | Name of the programme, app or input in focus, with its details                  | Home state, inventory and input presentation                                 |
+| `PageClock`                                                          | Custom clock and weather inside a layout page                                   | Status clock and weather, clock settings                                     |
+| `ProgrammeBackdrop`                                                  | Picture of the focused programme behind a layout page                           | Continue Watching backdrop lookup                                            |
+| `ContinueScroller`                                                   | Continue Watching as a sideways row inside a layout page                        | Home state offsets and the Continue Watching refs                            |
 | `HeaderFocusIndicator`                                               | Measure a registered shortcut/tab and render its focus position                 | Explicit `shortcuts` or `tabs` group                                         |
 | `AppGrid`                                                            | Render one keyed page of apps, preserving artwork while another page is active  | Ordered IDs, app records, layout settings and visibility                     |
 | `AppCard`, `FireplaceCard`                                           | Launchable Home app and fireplace presentation                                  | Existing app commands through `HomeControl`                                  |
@@ -22,6 +26,7 @@ screens need the same behavior, rather than because they have a similar shape.
 | `shared/components/AppArtworkContent`                                | Shared full-size artwork and compact package-icon/name layout                   | Image request lifetime and app identity lookup                               |
 | `shared/components/AppCard`                                          | Shared app frame, artwork lifetime, selection badge and layout variants         | Each screen supplies its navigation control and activation                   |
 | `shared/components/StoreCard`                                        | Shared store frame, focus ring, icon, labels and size variants                  | Translation state; each screen supplies its navigation control and command   |
+| `ConnectionBox`                                                      | Internet status, signal and speeds shown under the network icon                 | `connectionTest` and network snapshots; checks only while open               |
 | `AppActionsMenu`, `ReorderControls`                                  | App actions and move/drop controls                                              | Home action commands; menu selection, focus and input are local              |
 | `status/Clock`                                                       | One time/date view with compact, vertical, horizontal, minimal and bold layouts | Shared time snapshot and formatter; no timer                                 |
 | `WeatherStatus`, `NetworkStatus`                                     | Render status data                                                              | Shared snapshots; no requests or DOM scraping                                |
@@ -88,9 +93,24 @@ arrangement, vertical scroll mode, whether its first screen and the sections bel
 it are separate screens, and whether the layout looks up backdrops for Continue
 Watching. Home rendering and remote navigation read the same ordered groups,
 including sections below the first screen. A layout with separate screens
-returns to the Continue Watching card that was left.
+returns to the Continue Watching card that was left. A layout whose registry entry
+sets `clock: "pageWhenCustom"` shows a custom clock inside its page, and the header
+then keeps its compact height.
 `home/layouts` supplies the rendering and CSS for each layout. Shared cards
 receive presentation options and keep their focus and launch behaviour.
+`InputCard` owns the shapes a layout can ask for with `variant`: `pill` and `inline`. `ContinueWatchingCard` takes
+`details`: `below` the artwork, `overlay` on it, or `bare` (the picture alone, with its progress, at the size the layout
+gives the card). Each shape lives in the card's own CSS.
+
+A layout that places its items on the screen rather than in rows supplies a `Page`
+instead of `Sections`. Home gives it the apps, inputs, Continue Watching items and
+settings, and the page fills the height under the header. Its registry entry sets
+`navigation: "nearest"`, so an arrow moves to the nearest item in that direction
+(`home/state/layoutNavigation.ts`). The page marks each block of items with
+`data-layout-block`; blocks whose heights overlap form a band, and Left and Right stay
+in their band. `appsBesideInputs` makes the first row of apps and the inputs one band
+for navigation. `rememberMoves` sends the opposite Up or Down arrow back along the
+last moves, up to eight, and repeating a move just undone goes forward again.
 
 ## Preference ownership
 
@@ -228,6 +248,14 @@ array identities; a changed app retains the other app records. Views do not copy
 unchanged inventories: an appcontrol return can carry new playback data without a visibility
 event or an app-list change. This completion signal does not invalidate app snapshots.
 
+`shared/apps/tizenForge.ts` recognises Android apps that TizenForge wrapped, without a
+catalogue entry. After each discovery the app service reads the metadata of unrecognised
+candidates, one app per timer task, and publishes the apps it finds. It keeps matches and
+non-matches in `aerotizen.appMarkers.v1` until the app's version or install time changes or
+the app is removed. A failed read drops the result of an earlier version and is retried by
+the next discovery. Apps found this way carry `sideloaded`, so their names never select a
+Samsung store ID, store artwork or the YouTube launch path.
+
 Cached labels render before package discovery. A failed, malformed or superseded read
 does not clear the current inventory or change saved favourites. An unknown favourite
 retains its ID label until discovery succeeds. Defaults remain separate from an empty
@@ -301,7 +329,9 @@ The background runtime builds from `launcher/src/service/` into ES5 CommonJS in
 and `onExit` exports. `createArtMode` owns the lazy loopback WebSocket transport,
 correlated status queries, bounded buffers and cancellation. `createHomeMode`
 owns routing receipts and transitions; `openHomeStore` keeps atomic rename and
-file/directory fsync before acknowledging a handoff. Node types are confined to
+file/directory fsync before acknowledging a handoff. `createCallerCheck` limits
+Home mode changes to the aerotizen helper. `answerHomeReset` returns Home to the watcher
+only for a request that Settings left in the private folder. Node types are confined to
 the service TypeScript project, and the package keeps its existing entry paths.
 
 The Art Mode, watcher and Home storage cases run against current typed source. After
@@ -363,8 +393,9 @@ retain their rendered content while their scroller offset changes.
 
 `services/createWeatherService.ts` owns immutable weather snapshots, the saved forecast cache,
 location search and one 20-minute refresh timer. Home reads the service directly; weather photos
-subscribe to the same owner. Settings changes update visibility, location and temperature units
-without manual UI callbacks. The service subscribes to the shared clock for cache expiry and
+subscribe to the same owner. Settings changes update visibility, location, language and temperature
+units without manual UI callbacks. City names come from Open-Meteo in the launcher's language, looked
+up once per city; the original name stays when there is no translation. The service subscribes to the shared clock for cache expiry and
 system time changes; views add no timers or requests.
 
 `platform/tizen/createWeatherPlatform.ts` owns the cancellable XMLHttpRequest transport and its
@@ -415,6 +446,17 @@ online/offline events. It preserves Samsung signal-level and standard Tizen fall
 including unavailable readings. Native watch IDs are released through the
 [SystemInfo API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/systeminfo-api.html).
 Cancelled discovery cannot start a later Wi-Fi query or publish a stale reading.
+
+`services/createConnectionTest.ts` works only while the connection box is open. By default
+it shows the TV's own answer from `isConnectedToInternet`, which needs the Samsung
+`network.public` privilege in `config.xml`, and sends nothing. A TV that cannot answer
+shows only its network connection.
+
+The speed test runs from its button, or right away with `speedTestAutomatic`. It asks several public LibreSpeed servers at once: the first answer means the TV is
+online, and that server is used for the download. If all probes fail, the service checks the TV's
+internet status again. Unless the TV is offline, the box offers a retry and explains
+that the speed test is unavailable. The download, then the upload, run in small pieces. They stop after five seconds or
+60 MiB, and four seconds or 30 MiB.
 
 ## Device information ownership
 
@@ -567,6 +609,10 @@ keys and values also remain compatible.
 | `home/components/Home/Home.module.css`                                                           | Home viewport, fades, page reveals, section spacing and content clearance     |
 | `home/components/HomeHeader/HomeHeader.module.css`                                               | Header layout, shortcuts, tabs, clock position and expanded clock clearance   |
 | `home/components/HomeGreeting/HomeGreeting.module.css`                                           | Greeting and weather lines and their share of the free space                  |
+| `home/components/FocusCaption/FocusCaption.module.css`                                           | Caption type and progress, light accent over the picture                      |
+| `home/components/PageClock/PageClock.module.css`                                                 | Placement of the clock inside a layout page                                   |
+| `home/components/ProgrammeBackdrop/ProgrammeBackdrop.module.css`                                 | Layer of the programme picture behind a layout page                           |
+| `home/layouts/DiptychLayout/DiptychLayout.module.css`                                            | Diptych columns, programme and app tracks, input grid                         |
 | `home/components/HeaderFocusIndicator/HeaderFocusIndicator.module.css`                           | Measured shortcut/tab focus plates and shared motion durations                |
 | `status/Clock/Clock.module.css`                                                                  | Compact, vertical, horizontal, minimal and bold time/date layouts             |
 | `status/HeaderStatus/HeaderStatus.module.css`                                                    | Compact/expanded status placement                                             |

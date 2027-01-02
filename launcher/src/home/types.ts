@@ -22,6 +22,7 @@ export interface HomeState {
   readonly active: boolean;
   readonly appOffset: number;
   readonly appsEndOffset: number;
+  readonly connectionOpen: boolean;
   readonly continueOffset: number;
   readonly draft: readonly string[] | null;
   readonly menu: Readonly<{ id: string }> | null;

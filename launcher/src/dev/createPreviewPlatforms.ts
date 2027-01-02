@@ -1,4 +1,5 @@
 import type { DeviceInfo } from "../contracts/deviceInfo";
+import type { HomeControlCommand, HomeRoutingReceipt } from "../contracts/homeControl";
 import type { IpControlCommand } from "../contracts/ipControl";
 import type { InputSource } from "../contracts/launcher";
 import type { PlatformOverrides } from "../contracts/platformOverrides";
@@ -32,11 +33,29 @@ const previewDeviceInfo: DeviceInfo = Object.freeze({
 export const createPreviewPlatforms = (
   enabled: () => boolean,
   options: {
+    homeMode?: HomeRoutingReceipt["mode"];
     appIcons?: Readonly<Record<string, string | undefined>>;
     missingHdmiPort?: number;
     notifyInput?(source: InputSource): void;
   } = {},
 ): PlatformOverrides => {
+  // A preview Home mode other than the watcher shows Settings' Home button reset.
+  let homeReceipt: HomeRoutingReceipt = {
+    mode: options.homeMode ?? "watcher",
+    transaction: options.homeMode === "native" || options.homeMode === "hold" ? "0".repeat(32) : null,
+    baseline_sha256: options.homeMode === "native" || options.homeMode === "hold" ? "0".repeat(64) : null,
+  };
+  const homeControl = options.homeMode
+    ? {
+        dispose() {},
+        request(command: HomeControlCommand): Promise<unknown> {
+          if (command.action === "reset" && command.expected.mode === homeReceipt.mode) {
+            homeReceipt = { mode: "watcher", transaction: null, baseline_sha256: null };
+          }
+          return Promise.resolve({ status: "ok", homeControl: homeReceipt });
+        },
+      }
+    : undefined;
   const inventory = Object.freeze(
     previewApps.map((app) =>
       Object.freeze({
@@ -66,6 +85,7 @@ export const createPreviewPlatforms = (
       }
     : undefined;
   return {
+    homeControl: (platform) => (enabled() && homeControl ? homeControl : platform),
     deviceInfo: (platform) =>
       enabled()
         ? {

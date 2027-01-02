@@ -1,4 +1,5 @@
 import type {
+  LauncherComputerPart,
   LauncherInstaller,
   LauncherInstallStatus,
   LauncherUpdateCheck,
@@ -160,7 +161,11 @@ export const createLauncherUpdates = (
   let request: ReleaseRequest | undefined;
   let disposed = false;
   let manual: LauncherUpdateCheck = "idle";
-  let attempt: { status: LauncherInstallStatus; version: string } | null = null;
+  let attempt: {
+    changes: readonly LauncherComputerPart[];
+    status: LauncherInstallStatus;
+    version: string;
+  } | null = null;
 
   const installStatus = (latestVersion: string | null): LauncherInstallStatus => {
     if (!installer) {
@@ -180,9 +185,11 @@ export const createLauncherUpdates = (
         (isNewerVersion(installedVersion, acknowledged.installedVersion) &&
           isNewerVersion(latestVersion, acknowledged.latestVersion))),
     );
+    const install = installStatus(latestVersion);
     return {
       check: manual,
-      install: installStatus(latestVersion),
+      computerChanges: install === "needsComputer" && attempt ? attempt.changes : [],
+      install,
       installedVersion,
       latestVersion,
       releaseNotes: latestVersion ? notes : [],
@@ -194,9 +201,13 @@ export const createLauncherUpdates = (
     manual = check;
     store.set(snapshot());
   };
-  const publishInstall = (version: string, status: LauncherInstallStatus) => {
+  const publishInstall = (
+    version: string,
+    status: LauncherInstallStatus,
+    changes: readonly LauncherComputerPart[] = [],
+  ) => {
     if (!disposed) {
-      attempt = { version, status };
+      attempt = { changes, status, version };
       store.set(snapshot());
     }
   };
@@ -266,7 +277,10 @@ export const createLauncherUpdates = (
       publishInstall(latestVersion, "installing");
       installer.install(latestVersion).then(
         // A finished install restarts the launcher, so the page stays busy until then.
-        (result) => publishInstall(latestVersion, result === "restarting" ? "installing" : "needsComputer"),
+        (result) =>
+          result.status === "restarting"
+            ? publishInstall(latestVersion, "installing")
+            : publishInstall(latestVersion, "needsComputer", result.changes),
         () => publishInstall(latestVersion, "failed"),
       );
     },

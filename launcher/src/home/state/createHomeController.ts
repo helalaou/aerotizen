@@ -3,14 +3,17 @@ import { getHomeLayout, usesHomeAppRail } from "../../shared/homeLayout";
 import { createInputScope } from "../../shared/input/createInputScope";
 import { focusControl } from "../../shared/navigation/focusControl";
 import { createStore } from "../../shared/state/createStore";
-import { ADD_APPS_KEY } from "../homeControls";
+import { ADD_APPS_KEY, NETWORK_KEY } from "../homeControls";
 import type { HomeEnvironment, HomeMenuChoice, HomeState, Page } from "../types";
 
 import { revealHorizontalItem } from "./horizontalScroll";
+import type { Direction } from "./layoutNavigation";
+import { createMoveHistory, nearestLayoutKey } from "./layoutNavigation";
 import { createProgrammeMemory } from "./programmeMemory";
+import { createScreenScroll } from "./screenScroll";
 
-const HEADER_KEYS = ["gear", "samsung-home-shortcut", "home-tab", "apps-tab"] as const;
-const CLOCK_FIRST_HEADER_KEYS = ["home-tab", "apps-tab", "gear", "samsung-home-shortcut"] as const;
+const SHORTCUT_KEYS = ["gear", "samsung-home-shortcut"] as const;
+const TAB_KEYS = ["home-tab", "apps-tab"] as const;
 // Reserve 16px for the focus outline beyond the 112px top and 80px bottom fades.
 const TOP_SCROLL_CLEARANCE = 128;
 const BOTTOM_SCROLL_CLEARANCE = 96;
@@ -138,6 +141,7 @@ export const createHomeController = (
   const state = createStore<HomeState>({
     page: "home",
     appsEndOffset: 0,
+    connectionOpen: false,
     scroll: 0,
     continueOffset: 0,
     selected: "",
@@ -151,6 +155,7 @@ export const createHomeController = (
   let enterDown = false;
   let started = false;
   let navigated = false;
+  const screenScroll = createScreenScroll();
   const programmeMemory = createProgrammeMemory();
   const cancelPress = () => {
     if (timer !== undefined) {
@@ -192,6 +197,8 @@ export const createHomeController = (
     return null;
   };
   const sourceKey = (source: { type: string; number?: number }) => "input:" + source.type + ":" + source.number;
+  const homeDefinition = () => getHomeLayout(settings.getSnapshot().homeLayout);
+  const onHomePage = () => state.getSnapshot().page === "home";
   const rows = () => {
     const preferences = settings.getSnapshot();
     const { page } = state.getSnapshot();
@@ -202,8 +209,9 @@ export const createHomeController = (
     const appRows = Array.from({ length: Math.ceil(all.length / rowLength) }, (_, index) =>
       all.slice(index * rowLength, (index + 1) * rowLength),
     );
+    const shortcuts = preferences.showNetwork ? [...SHORTCUT_KEYS, NETWORK_KEY] : SHORTCUT_KEYS;
     const clockFirst = preferences.clockPosition === "start";
-    const allRows: (readonly string[])[] = [clockFirst ? CLOCK_FIRST_HEADER_KEYS : HEADER_KEYS];
+    const allRows: (readonly string[])[] = [clockFirst ? [...TAB_KEYS, ...shortcuts] : [...shortcuts, ...TAB_KEYS]];
     if (page === "apps") {
       allRows.push(...appRows);
       if (appKeys.length) {
@@ -216,7 +224,10 @@ export const createHomeController = (
       preferences.continueWatching && items.length ? [items.map((item) => "continue:" + item.key)] : [];
     const inputRows = inputs.length ? [inputs.map(sourceKey)] : [];
     const layout = getHomeLayout(preferences.homeLayout);
-    const sectionRows = { apps: appRows, continueWatching: continueRows, inputs: inputRows };
+    const band = [...(appRows[0] || []), ...(inputRows[0] || [])];
+    const sectionRows = layout.appsBesideInputs
+      ? { apps: band.length ? [band] : [], continueWatching: continueRows, inputs: [] }
+      : { apps: appRows, continueWatching: continueRows, inputs: inputRows };
     for (const section of [...layout.main, ...layout.belowFold]) {
       allRows.push(...sectionRows[section]);
     }
@@ -224,6 +235,7 @@ export const createHomeController = (
   };
   const focus = (withinRow = false) => {
     if (document.hidden || runtime.settingsUi?.isOpen()) {
+      screenScroll.cancel();
       update({ active: false });
       return;
     }
@@ -240,7 +252,8 @@ export const createHomeController = (
     const { allRows: list, scroll: scrollMode } = rows();
     const old = state.getSnapshot().selected;
     // Allow a higher-priority rail to load after the initial Home render, until the user takes focus.
-    const selected = getSelectedKey(list, old, started && (scrollMode !== "native" || navigated));
+    const keepsFocusOnceStarted = scrollMode !== "native" && homeDefinition().navigation === "rows";
+    const selected = getSelectedKey(list, old, started && (keepsFocusOnceStarted || navigated));
     if (list[1]?.length) {
       started = true;
     }
@@ -258,7 +271,7 @@ export const createHomeController = (
       focusControl(node);
     }
     const scroller = getScroller(selected);
-    if (scroller?.track && scroller.viewport) {
+    if (scroller?.track && scroller.viewport && scroller.track.contains(node)) {
       const offset = revealHorizontalItem(
         scroller.track,
         node,
@@ -275,11 +288,12 @@ export const createHomeController = (
         const offset = anchor
           ? viewport.scrollTop + anchor.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom
           : 0;
-        viewport.scrollTop = Math.max(0, Math.round(offset));
+        screenScroll.move({ viewport, target: Math.max(0, Math.round(offset)) });
       }
       update({ appsEndOffset: 0, scroll: 0 });
       return;
     }
+    screenScroll.cancel();
     // Home's header and first row always use the top position. Avoid style/layout reads for each horizontal move.
     if (pending.page === "home" && (list[0].includes(selected) || list[1]?.includes(selected))) {
       update({ appsEndOffset: 0, scroll: 0 });
@@ -329,7 +343,7 @@ export const createHomeController = (
     runtime.hideToast();
   };
   const dismiss = () => {
-    update({ menu: null });
+    update({ connectionOpen: false, menu: null });
     focus();
   };
   const showPage = (page: Page) => {
@@ -349,6 +363,9 @@ export const createHomeController = (
       } else {
         runtime.homewatch.useSamsungHome();
       }
+    } else if (key === NETWORK_KEY) {
+      endMove();
+      update({ connectionOpen: true });
     } else if (key === "home-tab" || key === "apps-tab") {
       showPage(key === "home-tab" ? "home" : "apps");
     } else if (key === "back-to-top") {
@@ -412,6 +429,13 @@ export const createHomeController = (
     focus();
   };
   const K = runtime.config.KEY;
+  const arrowDirections: Record<number, Direction> = {
+    [K.LEFT]: "left",
+    [K.RIGHT]: "right",
+    [K.UP]: "up",
+    [K.DOWN]: "down",
+  };
+  const moveHistory = createMoveHistory();
   const keydown = (code: number, event: Pick<KeyboardEvent, "preventDefault">) =>
     transaction(() => {
       const current = state.getSnapshot();
@@ -468,7 +492,27 @@ export const createHomeController = (
         focus();
         return;
       }
+      const direction = arrowDirections[code];
+      const definition = homeDefinition();
+      const inLayout = onHomePage() && row > 0;
+      if (inLayout && definition.navigation === "nearest" && env.rows.current) {
+        const replay = moveHistory.replay(current.selected, direction, (key) => nodes.has(key));
+        const next = replay?.to || nearestLayoutKey(nodes, env.rows.current, current.selected, direction, rtl);
+        const goal = next || (code === K.UP ? current.page + "-tab" : undefined);
+        if (goal) {
+          moveHistory.moved(current.selected, goal, direction, replay);
+          select(goal);
+        }
+        return;
+      }
       const horizontal = code === K.LEFT || code === K.RIGHT;
+      const remembers = inLayout && definition.rememberMoves;
+      const replay = remembers ? moveHistory.replay(current.selected, direction, (key) => nodes.has(key)) : undefined;
+      if (replay) {
+        moveHistory.moved(current.selected, replay.to, direction, replay);
+        select(replay.to);
+        return;
+      }
       const target = horizontal ? row : row + delta;
       if (target < 0 || target >= all.length) {
         return;
@@ -488,7 +532,11 @@ export const createHomeController = (
         !horizontal && getHomeLayout(settings.getSnapshot().homeLayout).screens
           ? programmeMemory.recall(all[target])
           : undefined;
-      select(remembered ?? all[target][Math.max(0, Math.min(all[target].length - 1, column))], horizontal);
+      const next = remembered ?? all[target][Math.max(0, Math.min(all[target].length - 1, column))];
+      if (remembers) {
+        moveHistory.moved(current.selected, next, direction);
+      }
+      select(next, horizontal);
     });
   const keyup = (code: number) => {
     if (code !== K.ENTER) {
@@ -523,8 +571,9 @@ export const createHomeController = (
     refreshApps: focus,
     focus,
     blur() {
+      screenScroll.cancel();
       cancelPress();
-      update({ active: false, menu: null });
+      update({ active: false, connectionOpen: false, menu: null });
     },
     keydown,
     keyup,

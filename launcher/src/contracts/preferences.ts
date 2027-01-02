@@ -14,6 +14,8 @@ export interface CustomGradient {
 }
 export interface WeatherLocation {
   readonly country_code?: string;
+  // The city's Open-Meteo id, used to look its name up in another language.
+  readonly id?: number;
   readonly label?: string;
   readonly latitude: number;
   readonly longitude: number;
@@ -52,6 +54,7 @@ export interface SettingsValues {
   showTime: boolean;
   showWeather: boolean;
   speed: number;
+  speedTestAutomatic: boolean;
   tempUnit: TemperatureUnit;
   theme: Theme;
   timeFormat: TimeFormat;

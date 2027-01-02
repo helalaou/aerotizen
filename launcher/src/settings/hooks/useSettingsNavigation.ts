@@ -17,6 +17,7 @@ export interface SettingsLayout extends SettingsInventorySnapshot {
   hdmiExceptionsEnabled: boolean;
   homeLayout: HomeLayoutId;
   locationLabel?: string;
+  nativeHome: boolean;
   timeEnabled: boolean;
   weatherEnabled: boolean;
 }
@@ -40,6 +41,7 @@ export const useSettingsNavigation = (
     dateEnabled,
     hdmiExceptionsEnabled,
     homeLayout,
+    nativeHome,
   }: SettingsLayout,
 ) => {
   const { language } = useTranslation();
@@ -92,6 +94,7 @@ export const useSettingsNavigation = (
     dateEnabled,
     hdmiExceptionsEnabled,
     homeLayout,
+    nativeHome,
     language,
     navigation,
     settings,
@@ -139,13 +142,18 @@ export const useSettingsNavigation = (
         const rtl = document.documentElement.dir === "rtl";
         const into = rtl ? K.LEFT : K.RIGHT;
         const out = rtl ? K.RIGHT : K.LEFT;
+        const tab = event.key === "Tab";
         if (!currentDrawer.expanded) {
           event.preventDefault();
           if (code === K.BACK || code === K.ESC) {
             bridge.close();
-          } else if (code === K.UP || code === K.DOWN) {
+          } else if (tab || code === K.UP || code === K.DOWN) {
             flushSync(() => {
-              navigation.move(code === K.UP ? "up" : "down");
+              if (tab) {
+                navigation.tab(Boolean(event.shiftKey));
+              } else {
+                navigation.move(code === K.UP ? "up" : "down");
+              }
               const next = categories.find((item) => navigation.getSnapshot() === "section:" + item.id);
               if (next && next.id !== currentDrawer.category) {
                 drawer.set({ category: next.id, expanded: false });
@@ -159,6 +167,11 @@ export const useSettingsNavigation = (
             const focusedCategory = categories.find((item) => current?.dataset.key === "section:" + item.id);
             flushSync(() => drawer.set({ category: focusedCategory?.id ?? currentDrawer.category, expanded: true }));
           }
+          return;
+        }
+        if (tab) {
+          event.preventDefault();
+          flushSync(() => navigation.tab(Boolean(event.shiftKey)));
           return;
         }
         const pane = categoryContent.current?.getBoundingClientRect();

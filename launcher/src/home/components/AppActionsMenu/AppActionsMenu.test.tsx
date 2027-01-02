@@ -34,6 +34,7 @@ const harness = () => {
     draft: null,
     appOffset: 0,
     appsEndOffset: 0,
+    connectionOpen: false,
     continueOffset: 0,
     scroll: 0,
   });
@@ -78,15 +79,19 @@ const harness = () => {
   return { ...result, state, input, root, parent, cancelParent, choose, dismiss, origin, down, up, press, open };
 };
 
+const expectActiveItem = (name: string) => {
+  const item = screen.getByRole("menuitem", { name });
+  expect(item.hasAttribute("aria-selected")).toBe(false);
+  expect(screen.getByRole("menu").getAttribute("aria-activedescendant")).toBe(item.id);
+};
+
 test("opening the menu cancels Home's held press and takes native focus", async () => {
   const h = harness();
   await h.down(KEY.ENTER);
   await h.open();
   expect(h.cancelParent).toHaveBeenCalledOnce();
   expect(document.activeElement).toBe(screen.getByRole("menu"));
-  expect(screen.getByRole("menu").getAttribute("aria-activedescendant")).toBe(
-    screen.getByRole("menuitem", { name: "Move" }).id,
-  );
+  expectActiveItem("Move");
   h.parent.mockClear();
   await h.down(KEY.ENTER);
   await h.up(KEY.ENTER);
@@ -100,10 +105,10 @@ test("menu navigation owns selection, clamps its edges and leaves Home state unc
   const snapshot = h.state.getSnapshot();
   await h.press(KEY.DOWN);
   await h.press(KEY.DOWN);
-  expect(screen.getByRole("menuitem", { name: "Remove from Home" }).getAttribute("aria-selected")).toBe("true");
+  expectActiveItem("Remove from Home");
   expect(h.state.getSnapshot()).toBe(snapshot);
   await h.press(KEY.LEFT);
-  expect(screen.getByRole("menuitem", { name: "Move" }).getAttribute("aria-selected")).toBe("true");
+  expectActiveItem("Move");
   expect(h.parent).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(screen.getByRole("menu"));
 });
@@ -113,9 +118,9 @@ test("horizontal menu keys preserve right-to-left direction", async () => {
   const h = harness();
   await h.open();
   await h.press(KEY.LEFT);
-  expect(screen.getByRole("menuitem", { name: "Remove from Home" }).getAttribute("aria-selected")).toBe("true");
+  expectActiveItem("Remove from Home");
   await h.press(KEY.RIGHT);
-  expect(screen.getByRole("menuitem", { name: "Move" }).getAttribute("aria-selected")).toBe("true");
+  expectActiveItem("Move");
 });
 
 test.each([KEY.ENTER, SPACE_KEY_CODE])(
@@ -157,7 +162,7 @@ test("pointer choices use the same commands and reopening resets menu selection"
   fireEvent.click(screen.getByRole("menuitem", { name: "Remove from Home" }));
   expect(h.choose).toHaveBeenCalledExactlyOnceWith(1);
   await h.open();
-  expect(screen.getByRole("menuitem", { name: "Move" }).getAttribute("aria-selected")).toBe("true");
+  expectActiveItem("Move");
 });
 
 test("unrecognized menu keys keep native defaults while the modal blocks Home", async () => {
@@ -190,5 +195,5 @@ test("reactivating Home returns focus to the open menu and retains selection", a
   h.origin.focus();
   await act(() => h.state.set({ ...h.state.getSnapshot(), active: true }));
   expect(document.activeElement).toBe(screen.getByRole("menu"));
-  expect(screen.getByRole("menuitem", { name: "Remove from Home" }).getAttribute("aria-selected")).toBe("true");
+  expectActiveItem("Remove from Home");
 });

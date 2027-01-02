@@ -13,6 +13,7 @@ export interface Navigation extends Store<string | undefined> {
   reset(key: string): void;
   select(key: string | undefined): void;
   setScope?(element: HTMLElement | null): void;
+  tab(backwards: boolean): void;
 }
 interface Target {
   key: string;
@@ -151,6 +152,21 @@ export const createNavigation = (onFocus: (element: HTMLElement) => void): Navig
       position = { row: 0, column: 0 };
       selected = key;
       rows = undefined;
+    },
+    tab(backwards) {
+      // Follow DOM order even when the remote's spatial navigation runs right to left.
+      const controls: Target[] = [];
+      for (const row of getRows()) {
+        controls.push(...row);
+      }
+      if (!controls.length) {
+        return;
+      }
+      controls.sort((a, b) => (a.node.compareDocumentPosition(b.node) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+      const index = controls.findIndex((target) => target.key === selected);
+      const step = backwards ? -1 : 1;
+      selected = controls[(index + step + controls.length) % controls.length].key;
+      focus();
     },
     move: (direction) => {
       const target = currentTarget();

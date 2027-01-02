@@ -515,6 +515,17 @@ test("inventory changed during recovery is restored before readiness", async () 
   assert.equal(ready, 1);
 });
 
+test("YouTube is watched on Tizen 5.5, where it reports itself visible, and left alone on 9.0", () => {
+  for (const [version, path] of [
+    ["5.5", /\/watch\?id=youtube\.app/],
+    ["9.0", /\/leave$/],
+  ]) {
+    const h = harness({ version, native: true, apps: true });
+    h.A.apps.launch({ id: "youtube.app", name: "YouTube" });
+    assert.match(h.requests[0].url, path);
+  }
+});
+
 for (const { name, open } of [
   { name: "YouTube", open: (h) => h.A.apps.launch({ id: "youtube.app", name: "YouTube" }) },
   { name: "Samsung Home", open: (h) => h.A.homewatch.openSamsungHome() },
@@ -621,6 +632,29 @@ test("handoffs carry the automatic return choice, and changing it tells the serv
     "/apps?ids=AppA",
     "/home",
   ]);
+});
+
+test("a watched app is sent with the other IDs that the TV may use for it", () => {
+  const h = harness();
+  h.A.watcherIds = (id) => [id, "111", "222"];
+  h.A.homewatch.setAutomaticReturn(false);
+  const opened = [];
+  h.A.homewatch.watch("AppA", () => opened.push("AppA"));
+  assert.equal(h.requests[1].url, "http://127.0.0.1:47790/watch?id=AppA&other_ids=111,222&return=0");
+  h.requests[1].reply({ watched: "AppA" });
+  assert.deepEqual(opened, ["AppA"]);
+});
+
+test("legacy app handoffs include the overlay hint only while Automatic Return is on", () => {
+  for (const version of ["5.0.0", "5.5.0", "6.0.0", "10.0.0"]) {
+    const h = harness({ version });
+    const supported = version.startsWith("5.");
+    h.A.homewatch.watch("AppA");
+    assert.equal(h.requests.at(-1).url.endsWith("&overlay=1"), supported);
+    h.A.homewatch.setAutomaticReturn(false);
+    h.A.homewatch.watch("AppA");
+    assert.match(h.requests.at(-1).url, /\/watch\?id=AppA&return=0$/);
+  }
 });
 
 test("typed watcher remains idle after readiness and retains request deadlines", () => {

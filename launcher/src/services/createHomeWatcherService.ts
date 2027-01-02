@@ -1,6 +1,7 @@
 import type { AppFailure } from "../contracts/apps";
 import type { HomeWatcherPlatform, HomeWatcherReply, HomeWatcherService } from "../contracts/homeWatcher";
 import { AUTOMATIC_RETURN_OFF_QUERY, HOME_WATCHER_PATHS as PATHS } from "../contracts/homeWatcher";
+import { HOME_OVERLAY_QUERY_NAME, HOME_OVERLAY_QUERY_VALUE, legacyHomePlatform } from "../service/protocol";
 import type { AppCatalog } from "../shared/apps/appCatalog";
 
 import { createSamsungBarMonitor } from "./createSamsungBarMonitor";
@@ -16,6 +17,8 @@ const WRT_FIRST_PLATFORM = 10;
 const HOME_CONTROL_PROTOCOL = 1;
 const INVENTORY_QUERY = PATHS.apps + "?ids=";
 const WATCH_QUERY = PATHS.watch + "?id=";
+const OTHER_IDS_QUERY = "&other_ids=";
+const HOME_OVERLAY_QUERY = HOME_OVERLAY_QUERY_NAME + "=" + HOME_OVERLAY_QUERY_VALUE;
 const HANDOFF_PATH = /^\/(home|leave|watch)(\?|$)/;
 const START_METHODS = { appControl: "app_control", wrt: "wrt_service" } as const;
 
@@ -35,6 +38,7 @@ interface Dependencies {
   now(): number;
   platform: HomeWatcherPlatform;
   timers: Pick<Window, "clearTimeout" | "setTimeout">;
+  watcherIds?(id: string): readonly string[];
 }
 
 const readyFor = (value: HomeWatcherReply, appId: string) => {
@@ -60,6 +64,7 @@ export const createHomeWatcherService = ({
   now,
   platform,
   timers,
+  watcherIds,
 }: Dependencies): HomeWatcherService => {
   let disposed = false;
   let leaving = false;
@@ -291,10 +296,15 @@ export const createHomeWatcherService = ({
   };
 
   // Read when a request goes out, so a retried handoff carries the latest choice.
-  const withReturnMode = (path: string) =>
-    automaticReturn || !HANDOFF_PATH.test(path)
-      ? path
-      : path + (path.includes("?") ? "&" : "?") + AUTOMATIC_RETURN_OFF_QUERY;
+  const withReturnMode = (path: string) => {
+    if (!automaticReturn && HANDOFF_PATH.test(path)) {
+      return path + (path.includes("?") ? "&" : "?") + AUTOMATIC_RETURN_OFF_QUERY;
+    }
+    // The service can use the launcher's SDK version if its own systeminfo is unavailable.
+    return path.startsWith(WATCH_QUERY) && legacyHomePlatform(platform.platformVersion())
+      ? path + "&" + HOME_OVERLAY_QUERY
+      : path;
+  };
 
   const tell = (
     path: string,
@@ -379,8 +389,11 @@ export const createHomeWatcherService = ({
     request: tell,
     watch(id, done, failed) {
       const storeId = catalog.preloadedStoreId(id) || id;
+      const otherIds = (watcherIds?.(id) || []).filter((other) => other !== storeId);
       tell(
-        WATCH_QUERY + encodeURIComponent(storeId),
+        WATCH_QUERY +
+          encodeURIComponent(storeId) +
+          (otherIds.length ? OTHER_IDS_QUERY + otherIds.map(encodeURIComponent).join(",") : ""),
         (value) => {
           if (done) {
             if (value.watched === storeId) {

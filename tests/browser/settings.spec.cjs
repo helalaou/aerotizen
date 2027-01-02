@@ -80,3 +80,18 @@ test("compiled Settings escape waits for /leave before launching native Samsung 
   await expect.poll(() => page.evaluate(() => window.nativeLaunches)).toEqual(["com.samsung.tv.csfs"]);
   expect(await page.evaluate(() => AeroTizen.homewatch.isLeaving())).toBe(false);
 });
+
+// Only browser hit testing can tell whether the focused slider covers its pointer buttons.
+test("background speed arrows remain clickable while the slider has keyboard focus", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#gear").click();
+  await openCategory(page, "wallpaper");
+  await page.locator('[data-key="wallpaper-categories:animated"]').click();
+  await page.locator('[data-key="bg:retrostripes"]').click();
+  const slider = page.getByRole("slider", { name: "Background speed" });
+  await page.getByRole("button", { name: "Increase Background speed" }).click();
+  await expect(slider).toBeFocused();
+  await page.getByRole("button", { name: "Decrease Background speed" }).click();
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveAttribute("aria-valuenow", "1");
+});

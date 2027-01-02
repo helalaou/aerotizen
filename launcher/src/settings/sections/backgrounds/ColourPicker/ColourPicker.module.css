@@ -25,13 +25,18 @@
   margin-top: 30px;
 }
 
-.action {
+.action,
+.stop {
   --settings-control-focus-outline: 4px solid var(--settings-focus-border);
 
-  padding: 18px 22px;
-  border-radius: 14px;
-  background: var(--surface-control);
   flex: 1;
+  border-radius: var(--control-radius);
+  background: var(--surface-control);
+  box-shadow: var(--settings-control-inset, none);
+}
+
+.action {
+  padding: 18px 22px;
   text-align: center;
   font-size: 27px;
 }
@@ -47,16 +52,11 @@
 }
 
 .stop {
-  --settings-control-focus-outline: 4px solid var(--settings-focus-border);
-
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1;
   min-width: 0;
   padding: 10px 48px 10px 14px;
-  border-radius: 12px;
-  background: var(--surface-control);
   font-size: 24px;
 
   [dir="rtl"] & {

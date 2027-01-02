@@ -10,7 +10,21 @@ const { createDiagnostics } = loadTypeScript("launcher/src/diagnostics/createDia
 const { createDiagnosticsPrivacy } = loadTypeScript("launcher/src/diagnostics/createDiagnosticsPrivacy.ts");
 const { createDiagnosticsContext } = loadTypeScript("launcher/src/diagnostics/service/createDiagnosticsContext.ts");
 const createHomeMode = serviceFactory("home-mode", "launcher/src/service/createHomeMode.ts");
+const createCallerCheck = serviceFactory("caller-check", "launcher/src/service/createCallerCheck.ts");
+const PROC_HEADER =
+  "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";
+const hexPort = (port) => port.toString(16).toUpperCase().padStart(4, "0");
+// Both ends of a loopback connection to the service: the client's row and the accepted socket.
+function procTable(clientPort, uid) {
+  return (
+    PROC_HEADER +
+    `   0: 0100007F:BAAE 00000000:0000 0A 00000000:00000000 00:00000000 00000000  5001        0 1 1\n` +
+    `   1: 0100007F:${hexPort(clientPort)} 0100007F:BAAE 01 00000000:00000000 00:00000000 00000000  ${uid}        0 2 1\n` +
+    `   2: 0100007F:BAAE 0100007F:${hexPort(clientPort)} 01 00000000:00000000 00:00000000 00000000  5001        0 3 1\n`
+  );
+}
 const source = serviceSource("index", "launcher/src/service/index.ts");
+const RESET_FILE = "aerotizen-home-reset-v1.json";
 const SELF = "DclHome001.Home";
 
 function sessionPreference(session) {
@@ -36,15 +50,42 @@ function harness(options = {}) {
   const statuses = new Map([[SELF, { running: true, visible: false }]]);
   let capability = options.capability === undefined ? true : options.capability;
   let powerState = "on";
+  let tone = 1;
+  let bar = 6208;
+  let keyboard = 2664;
+  let overlayReadable = true;
   let artOptions;
   let artValue = "unknown";
   const stored = options.stored || new Map();
+  let clientPort = 40000;
+  const procReads = [];
+  // A uid-901 SDK helper owns the client socket unless a test says otherwise.
+  function readProc(path) {
+    procReads.push(path);
+    if (options.proc === "unreadable") throw Object.assign(new Error("denied"), { code: "EACCES" });
+    if (path === "/proc/net/tcp6") throw Object.assign(new Error("missing"), { code: "ENOENT" });
+    if (options.proc === "no-row") return PROC_HEADER;
+    return procTable(clientPort, options.callerUid === undefined ? 901 : options.callerUid);
+  }
+  const resetFile = options.resetFile || new Map();
+  const resetPreference = {
+    exists: (key) => resetFile.has(key),
+    getValue: (key) => resetFile.get(key),
+    setValue(key, value) {
+      if (options.failResetFile) throw new Error("storage failed");
+      resetFile.set(key, value);
+    },
+  };
   let heldStorage;
+  let storageRequests = 0;
   const preference = options.noPreference
     ? null
     : {
         exists: (key) => stored.has(key),
-        getValue: (key) => stored.get(key),
+        getValue(key) {
+          if (options.failRead) throw new Error("read failed");
+          return stored.get(key);
+        },
         setValue(key, value) {
           if (options.failStorage) throw new Error("storage failed");
           stored.set(key, value);
@@ -136,6 +177,7 @@ function harness(options = {}) {
         server.port = port;
         server.host = host;
         if (options.portInUse) server.emit("error", Object.assign(new Error("in use"), { code: "EADDRINUSE" }));
+        else if (options.listensLate) timer(() => server.emit("listening"), 0, 0);
         else server.emit("listening");
       };
       server.close = () => {
@@ -155,14 +197,27 @@ function harness(options = {}) {
     require(name) {
       if (name === "./protocol") return loadTypeScript("launcher/src/service/protocol.ts");
       if (name === "./watchSession") return loadTypeScript("launcher/src/service/watchSession.ts");
+      if (name === "./createHomeOverlayDetector")
+        return loadTypeScript("launcher/src/service/createHomeOverlayDetector.ts");
       if (name === "fs")
         return {
+          statSync(path) {
+            assert.equal(path, "/tmp/keytone");
+            return { mtime: new Date(tone) };
+          },
           readFileSync(path) {
+            if (path === "/sys/kernel/debug/mali0/gpu_memory") {
+              if (!overlayReadable) throw new Error("denied");
+              const ise = keyboard === null ? "" : "ise-default-tv 123 " + keyboard + "\n";
+              return ise + "DN_sung.tv.csfs 456 " + bar + "\n";
+            }
             assert.equal(path, "/proc/sys/kernel/random/boot_id");
             if (options.boot === null) throw new Error("denied");
             return (options.boot || "boot-1") + "\n";
           },
         };
+      if (name === "./answerHomeReset" || name === "../contracts/homeControl")
+        return loadTypeScript("launcher/src/service/" + name + ".ts");
       if (name === "os") return { uptime: () => options.uptime || 0 };
       if (name === "http") return http;
       if (name === "./diagnostics")
@@ -187,18 +242,23 @@ function harness(options = {}) {
           return art;
         };
       if (name === "./home-mode") return createHomeMode;
+      if (name === "./caller-check") {
+        if (options.callerCheckLoadError) throw options.callerCheckLoadError;
+        return () => createCallerCheck({ read: readProc });
+      }
       if (name === "./home-store")
-        return (tz, ready, filename) => {
-          if (filename) {
-            ready(options.session ? sessionPreference(options.session) : null, false);
-            return;
-          }
+        return (tz, ready) => {
+          const request = ++storageRequests;
           heldStorage = () => {
             // Samsung's toURI() on Tizen 5.5 calls Object.values, and storage fails to open without it.
             const opens = vm.runInContext('!!Object.values && Object.values({ a: "b" })[0] === "b"', context);
-            ready(opens ? preference : null, !opens || !!options.storageReadFailed);
+            ready(opens ? preference : null, !opens || !!options.storageReadFailed, (filename) =>
+              filename === RESET_FILE ? resetPreference : sessionPreference(options.session || {}),
+            );
           };
-          if (!options.holdStorage) heldStorage();
+          if (options.answersLastStorageRequest) {
+            timer(() => request === storageRequests && heldStorage(), 0, 0);
+          } else if (!options.holdStorage) heldStorage();
         };
       if (name === "url") return url;
       throw new Error("Unexpected require: " + name);
@@ -210,10 +270,11 @@ function harness(options = {}) {
     clearInterval: (id) => timers.delete(id),
     tizen: {
       preference,
+      systeminfo: { getCapability: () => options.platformVersion ?? "9.0.0" },
       application: {
         launch(id, success) {
           launches.push({ at: clock, id });
-          statuses.set(SELF, { running: true, visible: true });
+          if (!options.launchStaysHidden) statuses.set(SELF, { running: true, visible: true });
           if (success) success();
         },
       },
@@ -244,6 +305,7 @@ function harness(options = {}) {
         method: "POST",
         url: "/control/home",
         headers: { "content-type": "application/json", "x-aerotizen-home": "1" },
+        socket: { remotePort: ++clientPort },
       },
       overrides,
     );
@@ -271,9 +333,17 @@ function harness(options = {}) {
       baseline_sha256: mode === "watcher" ? null : "b".repeat(64),
     });
   }
+  // Leaves a request in the private folder as Settings does, then asks the service to look.
+  function reset(expected) {
+    resetFile.set(RESET_FILE, typeof expected === "string" ? expected : JSON.stringify(expected));
+    return control("/control/home-reset");
+  }
   return {
     api: context.module.exports,
     art,
+    reset,
+    resetFile,
+    procReads,
     artReplies,
     requests,
     servers,
@@ -315,6 +385,12 @@ function harness(options = {}) {
     },
     setPowerState(value) {
       powerState = value;
+    },
+    setOverlay({ keyPressed = false, barMemory = bar, keyboardMemory = keyboard, readable = overlayReadable }) {
+      if (keyPressed) tone += 1;
+      bar = barMemory;
+      keyboard = keyboardMemory;
+      overlayReadable = readable;
     },
     now: () => clock,
   };
@@ -577,6 +653,40 @@ test("missing or standby power status denies a relaunch despite fresh Art off", 
   }
 });
 
+test("a Frame returns from an app that was left within the grace period", () => {
+  const h = ready();
+  h.statuses.set("AppA", { running: true, visible: true });
+  h.control("/apps?ids=AppA");
+  h.control("/watch?id=AppA");
+  h.advance(1200);
+  h.statuses.set("AppA", { running: true, visible: false });
+  h.advance(1200);
+  assert.equal(h.artReplies.length, 0, "the grace period still holds the return back");
+  h.advance(3300);
+  passFirst(h);
+  h.answerArt("off");
+  h.advance(0);
+  assert.equal(h.launches.length, 1);
+});
+
+test("a Frame returns from an app that was left before the Art status was known", () => {
+  const h = harness();
+  h.api.onStart();
+  h.statuses.set("AppA", { running: true, visible: true });
+  h.control("/apps?ids=AppA");
+  h.control("/watch?id=AppA");
+  h.advance(15000);
+  h.statuses.set("AppA", { running: true, visible: false });
+  h.advance(20000);
+  assert.equal(h.artReplies.length + h.launches.length, 0, "nothing opens while the Art status is unknown");
+  h.setArt("off");
+  h.advance(4500);
+  passFirst(h);
+  h.answerArt("off");
+  h.advance(0);
+  assert.equal(h.launches.length, 1);
+});
+
 test("Art round trip preserves a known app with unavailable visibility", () => {
   const h = ready();
   h.statuses.set("Cobalt", { running: true, visible: false });
@@ -622,6 +732,171 @@ test("non-Frame TVs return from a watched app without the Frame debounce", () =>
   assert.equal(h.launches.length, 2);
 });
 
+function watchOverlay(h, query = "") {
+  h.statuses.set("AppA", { running: true, visible: true });
+  h.statuses.set(SELF, { running: true, visible: false });
+  h.control("/apps?ids=AppA");
+  h.control("/watch?id=AppA" + query);
+  h.advance(3000);
+}
+
+test("legacy Home detection needs a recent key tone and a rising Samsung bar", () => {
+  const h = harness({ capability: false, node4: true, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.advance(4000);
+  watchOverlay(h);
+  h.setOverlay({ keyPressed: true });
+  h.advance(2100);
+  assert.equal(h.launches.length, 1, "a key tone alone cannot return to the launcher");
+  h.setOverlay({ barMemory: 6600 });
+  h.advance(300);
+  assert.equal(h.launches.length, 1, "the old tone cannot confirm the rising bar");
+  h.setOverlay({ keyPressed: true });
+  h.advance(300);
+  assert.equal(h.launches.length, 2, "the tone can arrive after the bar");
+  assert.ok(h.state().guard.history.some((event) => event.detail === "Home overlay detected"));
+  assert.equal(h.state().watchHomeOverlay, false);
+});
+
+test("legacy Home detection works when the TV does not list a hidden keyboard", () => {
+  const h = harness({ capability: false, node4: true, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.advance(4000);
+  h.setOverlay({ keyboardMemory: null, barMemory: 10868 });
+  watchOverlay(h);
+  h.setOverlay({ keyPressed: true, barMemory: 11028 });
+  h.advance(600);
+  assert.equal(h.launches.length, 1, "a small change from another key is not Home");
+  h.setOverlay({ barMemory: 10868 });
+  h.advance(2100);
+  h.setOverlay({ keyPressed: true, barMemory: 11220 });
+  h.advance(300);
+  assert.equal(h.launches.length, 2);
+});
+
+test("a short Home overlay is kept while the TV is slow to report app status", () => {
+  const h = harness({ capability: false, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.advance(4000);
+  h.setOverlay({ keyboardMemory: null, barMemory: 10868 });
+  watchOverlay(h);
+  h.statuses.set(SELF, "error");
+  h.advance(600);
+  h.setOverlay({ keyPressed: true, barMemory: 11000 });
+  h.advance(200);
+  h.setOverlay({ barMemory: 11156 });
+  h.advance(400);
+  h.setOverlay({ barMemory: 10868 });
+  h.advance(2000);
+  assert.equal(h.launches.length, 1);
+  h.statuses.set(SELF, { running: true, visible: false });
+  h.advance(600);
+  assert.equal(h.launches.length, 2);
+});
+
+test("keyboard input and unavailable overlay data leave the watched app alone", () => {
+  const h = harness({ capability: false, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.advance(4000);
+  watchOverlay(h);
+  h.setOverlay({ keyPressed: true, barMemory: 6600, keyboardMemory: 5900 });
+  h.advance(300);
+  h.setOverlay({ keyboardMemory: 2664 });
+  h.advance(300);
+  assert.equal(h.launches.length, 1);
+  h.setOverlay({ keyPressed: true, barMemory: 7000, readable: false });
+  h.advance(300);
+  assert.ok(h.state().guard.history.some((event) => event.detail === "Home overlay signals unavailable"));
+  h.setOverlay({ readable: true });
+  h.advance(300);
+  assert.equal(h.launches.length, 1, "reading resumes with a fresh baseline");
+});
+
+test("the overlay fallback stays off with Automatic Return off and on unsupported TVs", () => {
+  for (const [capability, platformVersion, query] of [
+    [false, "", ""],
+    [false, "5.5.0", "&return=0"],
+    [true, "5.5.0", ""],
+    [false, "9.0.0", "&overlay=1"],
+  ]) {
+    const h = ready({ capability, platformVersion });
+    h.advance(4000);
+    watchOverlay(h, query);
+    const launches = h.launches.length;
+    h.setOverlay({ keyPressed: true, barMemory: 6600 });
+    h.advance(300);
+    assert.equal(h.launches.length, launches);
+    assert.ok(!h.state().guard.history.some((event) => event.kind === "overlay"));
+  }
+});
+
+test("switching watched apps clears evidence from the previous app", () => {
+  // The launcher's SDK can identify the platform even when the service cannot.
+  const h = harness({ capability: false, platformVersion: "" });
+  h.api.onStart();
+  h.advance(4000);
+  watchOverlay(h, "&overlay=1");
+  h.setOverlay({ barMemory: 6600 });
+  h.advance(300);
+  h.statuses.set("AppB", { running: true, visible: true });
+  h.control("/watch?id=AppB&overlay=1");
+  h.setOverlay({ keyPressed: true });
+  h.advance(3000);
+  assert.equal(h.launches.length, 1);
+  h.setOverlay({ keyPressed: true });
+  h.advance(300);
+  h.setOverlay({ barMemory: 6900 });
+  h.advance(300);
+  assert.equal(h.launches.length, 2, "the tone can arrive before the bar");
+});
+
+test("a restarted service resumes legacy Home detection with a new baseline", () => {
+  const options = { capability: false, platformVersion: "5.5.0", session: {} };
+  const before = harness(options);
+  before.api.onStart();
+  before.advance(4000);
+  watchOverlay(before);
+  before.api.onExit();
+
+  const after = harness(options);
+  after.statuses.set("AppA", { running: true, visible: true });
+  after.setOverlay({ keyPressed: true, barMemory: 6600 });
+  after.api.onStart();
+  after.advance(3000);
+  assert.equal(after.state().watchHomeOverlay, true);
+  assert.equal(after.launches.length, 0, "existing signals are not treated as a new Home press");
+  after.setOverlay({ keyPressed: true, barMemory: 7000 });
+  after.advance(300);
+  assert.equal(after.launches.length, 1);
+});
+
+test("an accepted boot launch that stays hidden retries only once", () => {
+  const h = harness({ capability: false, launchStaysHidden: true, platformVersion: "5.5.0" });
+  h.api.onStart();
+  h.statuses.set("AppA", { running: false, visible: false });
+  h.control("/apps?ids=AppA");
+  h.advance(10999);
+  assert.equal(h.launches.length, 1, "gives the launcher time to appear");
+  h.advance(500);
+  assert.equal(h.launches.length, 2);
+  assert.ok(h.state().guard.history.some((event) => event.detail === "boot visibility retry"));
+  h.advance(20000);
+  assert.equal(h.launches.length, 2);
+});
+
+test("the boot visibility retry leaves a visible app or standby alone", () => {
+  for (const power of ["on", "standby"]) {
+    const h = harness({ capability: false, launchStaysHidden: true, platformVersion: "5.0.0" });
+    h.api.onStart();
+    h.statuses.set("AppA", { running: true, visible: power === "on" });
+    h.control("/apps?ids=AppA");
+    h.advance(4000);
+    h.setPowerState(power);
+    h.advance(20000);
+    assert.equal(h.launches.length, 1);
+  }
+});
+
 // The TV ends the service while an app is open, then starts a new instance of it.
 function restartWhileWatching(second = {}, before = {}) {
   const session = {};
@@ -641,7 +916,7 @@ function restartWhileWatching(second = {}, before = {}) {
 }
 
 test("a service the TV restarts does not cover the open app, and Home still returns", () => {
-  for (const options of [{}, { boot: null, uptime: 4000 }]) {
+  for (const options of [{}, { boot: null, uptime: 4000 }, { listensLate: true }]) {
     const { h } = restartWhileWatching(options);
     h.api.onStart();
     h.advance(60000);
@@ -670,6 +945,43 @@ test("turning the TV on ignores the session saved before it", () => {
     assert.equal(h.launches.length, 1);
     assert.deepEqual([...h.state().apps], []);
   }
+});
+
+test("a second instance started with the TV does not make the first one see a restart", () => {
+  const { session } = restartWhileWatching();
+  const boot = { capability: "http-error", session, boot: "boot-2" };
+  const second = harness({ ...boot, portInUse: true });
+  second.api.onStart();
+  second.advance(1000);
+  const first = harness(boot);
+  first.statuses.set(SELF, { running: false, visible: false });
+  first.api.onStart();
+  first.advance(16000);
+  assert.equal(first.launches.length, 1);
+});
+
+test("a service restarted early in a TV boot does not cover the open app when the port opens last", () => {
+  const { session } = restartWhileWatching();
+  const boot = { capability: "http-error", session, boot: "boot-2", listensLate: true };
+  const first = harness(boot);
+  first.api.onStart();
+  first.advance(1000);
+  first.api.onExit();
+  const h = harness(boot);
+  h.statuses.set(SELF, { running: true, visible: false });
+  h.statuses.set("AppA", { running: true, visible: true });
+  h.api.onStart();
+  h.advance(60000);
+  assert.equal(h.launches.length, 0);
+});
+
+test("Home returns on a TV that answers only the last storage request", () => {
+  const { h } = restartWhileWatching({ answersLastStorageRequest: true });
+  h.api.onStart();
+  h.advance(5000);
+  h.statuses.set("AppA", { running: true, visible: false });
+  h.advance(5000);
+  assert.equal(h.launches.length, 1);
 });
 
 test("a restarted service leaves Samsung Home alone after it was chosen in the launcher", () => {
@@ -1180,6 +1492,150 @@ test("an unseen watched app hands Home over to an app that reports visible", () 
   assert.equal(h.launches.length, 2);
 });
 
+// Seen on a 2025 Frame (Tizen 10): Spotify, Jellyfin and NRK TV run under their app ID but report
+// themselves visible only under a store ID.
+test("Home returns from an app that is left at once and is visible only under another ID", () => {
+  for (const frame of [true, false]) {
+    const h = frame ? ready() : harness({ capability: false });
+    if (!frame) {
+      h.api.onStart();
+      h.advance(8000);
+    }
+    const before = h.launches.length;
+    h.statuses.set("AppA", { running: true, visible: false });
+    h.statuses.set("111", { running: true, visible: false });
+    h.statuses.set("222", { running: true, visible: true });
+    h.control("/apps?ids=AppA,111,222");
+    assert.equal(h.control("/watch?id=AppA&other_ids=111,222").watched, "AppA");
+    h.statuses.set(SELF, { running: true, visible: false });
+    h.advance(600);
+    assert.equal(h.state().watched, "222");
+    assert.equal(h.state().seen, true);
+    h.statuses.set("222", { running: true, visible: false }); // Home pressed within a second
+    h.advance(4500);
+    if (frame) {
+      assert.equal(h.artReplies.length, 1, "Art Mode is still checked first");
+      passFirst(h);
+      h.answerArt("off");
+      h.advance(100);
+    }
+    assert.equal(h.launches.length, before + 1);
+  }
+});
+
+// Another TV type than the Frame opens the launcher at once, without the Art Mode checks.
+const watchWithStoreId = (apps) => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(8000);
+  h.launches.length = 0;
+  h.statuses.set(SELF, { running: true, visible: false });
+  Object.entries(apps).forEach(([id, visible]) => h.statuses.set(id, { running: true, visible }));
+  return h;
+};
+
+test("an app that is visible under both IDs is followed by its app ID, whichever reply comes first", () => {
+  for (const first of ["AppA", "222"]) {
+    const h = watchWithStoreId({ AppA: true, 222: true });
+    const last = first === "AppA" ? "222" : "AppA";
+    h.hold(last);
+    h.control("/watch?id=AppA&other_ids=222");
+    h.advance(400);
+    const late = h.pendingRequest(last);
+    h.release(last);
+    if (late && !late.destroyed) h.respond(late);
+    h.advance(200);
+    assert.equal(h.state().watched, "AppA", first + " replied first");
+    h.statuses.set("222", { running: true, visible: false });
+    h.advance(5000);
+    assert.equal(h.launches.length, 0, "the app is still on screen");
+    h.statuses.set("AppA", { running: true, visible: false });
+    h.advance(3000);
+    assert.equal(h.launches.length, 1);
+  }
+});
+
+test("an app that is visible under its store ID first is not covered while its app ID is visible", () => {
+  const h = watchWithStoreId({ AppA: false, 222: true });
+  h.control("/watch?id=AppA&other_ids=222");
+  h.advance(600);
+  assert.equal(h.state().watched, "222");
+  h.statuses.set("AppA", { running: true, visible: true });
+  h.statuses.set("222", { running: true, visible: false });
+  h.advance(5000);
+  assert.equal(h.launches.length, 0, "the app is still on screen");
+  assert.equal(h.state().watched, "AppA");
+  h.statuses.set("AppA", { running: true, visible: false });
+  h.advance(3000);
+  assert.equal(h.launches.length, 1);
+});
+
+test("a store ID that never answers does not hide Home", () => {
+  const h = watchWithStoreId({ AppA: true, 222: false });
+  h.hold("222");
+  h.hold(SELF);
+  let answered = 0;
+  // Every status of the launcher takes 600 ms.
+  const advance = (ms) => {
+    for (let time = 0; time < ms; time += 100) {
+      h.advance(100);
+      h.requests
+        .filter((item) => item.options.path.endsWith("/" + SELF) && !item.replied && !item.destroyed)
+        .forEach((item) => {
+          item.waited = (item.waited || 0) + 100;
+          if (item.waited >= 600) {
+            answered += 1;
+            h.respond(item);
+          }
+        });
+    }
+  };
+  h.control("/watch?id=AppA&other_ids=222");
+  advance(3000);
+  assert.ok(answered > 0);
+  assert.equal(h.state().seen, true);
+  assert.ok(
+    h.requests.filter((item) => item.options.path.endsWith("/222")).every((item) => item.destroyed),
+    "the slow request is canceled",
+  );
+  h.statuses.set("AppA", { running: true, visible: false });
+  advance(15000);
+  assert.equal(h.launches.length, 1);
+});
+
+test("a store ID is not followed while the app ID gives no answer", () => {
+  const h = watchWithStoreId({ AppA: true, 222: true });
+  h.statuses.set("AppA", "error");
+  h.control("/watch?id=AppA&other_ids=222");
+  h.advance(1000);
+  assert.equal(h.state().watched, "AppA");
+  h.statuses.set("AppA", { running: true, visible: true });
+  h.advance(600);
+  h.statuses.set("222", { running: true, visible: false });
+  h.advance(5000);
+  assert.equal(h.launches.length, 0);
+});
+
+test("other IDs are read only until the app has had time to open, and belong to one app", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(8000);
+  const reads = (id) => h.requests.filter((item) => item.options.path.endsWith("/" + id)).length;
+  for (const id of ["AppA", "AppB", "222"]) h.statuses.set(id, { running: true, visible: false });
+  h.statuses.set(SELF, { running: true, visible: false });
+  h.control("/watch?id=AppA&other_ids=222");
+  h.advance(11000);
+  const asked = reads("222");
+  assert.ok(asked > 0);
+  h.advance(3000);
+  assert.equal(reads("222"), asked);
+  h.control("/watch?id=AppA&other_ids=222");
+  h.control("/watch?id=AppB");
+  h.advance(3000);
+  assert.equal(reads("222"), asked, "a new app does not keep the IDs of the previous one");
+  assert.equal(h.state().watched, "AppB");
+});
+
 test("Frame TVs keep the Art guard after a watched app closes", () => {
   const h = ready();
   h.statuses.set("AppA", { running: true, visible: false });
@@ -1306,6 +1762,229 @@ test("corrupt saved mode fails closed at service startup", () => {
   assert.equal(h.state().homeControl.mode, "blocked");
   assert.equal(h.launches.length, 0);
   assert.equal(h.requests.length, 0);
+});
+
+function serviceRecords(h, event) {
+  return h
+    .control("/diagnostics/logs", { "x-aerotizen-diagnostics": "1" })
+    .records.filter((record) => record.event === event);
+}
+function receipt(h) {
+  const { mode, transaction, baseline_sha256 } = h.state().homeControl;
+  return { mode, transaction, baseline_sha256 };
+}
+
+test("mode control accepts a change only from a socket owned by the uid 901 helper", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(0);
+  assert.equal(h.handoff("hold").code, 200);
+  assert.equal(h.state().homeControl.mode, "hold");
+  assert.ok(h.procReads.includes("/proc/net/tcp"));
+  assert.equal(serviceRecords(h, "home_control.refused").length, 0);
+});
+
+test("mode control refuses another user's socket and keeps the watcher", () => {
+  const h = harness({ capability: false, callerUid: 5001 });
+  h.api.onStart();
+  h.advance(0);
+  const result = h.handoff("hold");
+  assert.equal(result.code, 403);
+  assert.equal(result.value.error, "Home changes are accepted only from the AeroTizen helper");
+  assert.equal(h.state().homeControl.mode, "watcher");
+  assert.deepEqual(serviceRecords(h, "home_control.refused")[0].data, {
+    mode: "watcher",
+    reason: "caller_not_helper",
+    uid: 5001,
+  });
+  h.advance(3000);
+  assert.equal(h.launches.length, 1, "the watcher keeps running");
+});
+
+for (const [name, options, reason] of [
+  ["an unreadable socket table", { proc: "unreadable" }, "socket_owner_unreadable"],
+  ["a socket table without the caller", { proc: "no-row" }, "socket_owner_not_found"],
+  ["an unknown client port", { socket: null }, "socket_port_unknown"],
+  ["a caller check that cannot load", { callerCheckLoadError: new Error("missing") }, "socket_owner_unavailable"],
+]) {
+  test(`mode control fails closed with ${name}`, () => {
+    const h = harness({ capability: false, ...options });
+    h.api.onStart();
+    h.advance(0);
+    const current = h.state().homeControl;
+    const result = h.post(
+      {
+        expected_mode: current.mode,
+        expected_transaction: null,
+        expected_baseline_sha256: null,
+        mode: "hold",
+        transaction: "a".repeat(32),
+        baseline_sha256: "b".repeat(64),
+      },
+      "socket" in options ? { socket: options.socket } : {},
+    );
+    assert.equal(result.code, 503);
+    assert.equal(h.state().homeControl.mode, "watcher");
+    assert.equal(serviceRecords(h, "home_control.refused")[0].data.reason, reason);
+  });
+}
+
+test("browser and unmarked requests are refused before the socket owner is read", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(0);
+  for (const headers of [
+    { "content-type": "application/json" },
+    { origin: "null", "x-aerotizen-home": "1", "content-type": "application/json" },
+  ]) {
+    assert.equal(h.post({}, { headers }).code, 403);
+  }
+  assert.deepEqual(h.procReads, []);
+  assert.equal(h.control().homeControl.mode, "watcher", "status reads need no socket check");
+  assert.deepEqual(h.procReads, []);
+});
+
+test("a reset call from another app does nothing without the launcher's private request", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(0);
+  h.handoff("hold");
+  assert.deepEqual(h.control("/control/home-reset"), { status: "unavailable" });
+  for (const broken of ["{broken", "{}", "null", JSON.stringify({ mode: "other" })])
+    assert.deepEqual(h.reset(broken), { status: "unavailable" });
+  assert.equal(h.state().homeControl.mode, "hold");
+  assert.equal(serviceRecords(h, "home_control.reset").length, 0);
+});
+
+const corrupt = () => new Map([["aerotizen.home-routing.v1", "{bad json"]]);
+
+test("a reset request works once and never when it can't be marked as used", () => {
+  const h = harness({ stored: corrupt(), capability: false });
+  h.api.onStart();
+  h.advance(0);
+  const shown = receipt(h);
+  assert.equal(h.reset(shown).homeControl.mode, "watcher");
+  assert.deepEqual(h.control("/control/home-reset"), { status: "unavailable" }, "the used request can't be replayed");
+  const stuck = harness({ stored: corrupt(), capability: false, failResetFile: true });
+  stuck.api.onStart();
+  assert.deepEqual(stuck.reset(shown), { status: "unavailable" });
+  assert.equal(stuck.state().homeControl.mode, "blocked");
+});
+
+for (const mode of ["hold", "native"]) {
+  test(`Settings reset keeps the ${mode} record that the computer's restore needs`, () => {
+    const h = harness({ capability: false });
+    h.api.onStart();
+    h.advance(0);
+    h.handoff("hold");
+    if (mode === "native") h.handoff("native");
+    const shown = receipt(h);
+    assert.deepEqual(h.reset(shown), { status: "failed", homeControl: shown });
+    assert.deepEqual(serviceRecords(h, "home_control.reset")[0].data, {
+      mode,
+      status: "failed",
+      message: "detail_omitted",
+    });
+    h.advance(60000);
+    assert.equal(h.launches.length, 0, "the watcher stays off");
+    const restarted = harness({ stored: h.stored, capability: false });
+    restarted.api.onStart();
+    assert.deepEqual(receipt(restarted), shown);
+  });
+}
+
+test("Settings reset keeps the computer's record after a failed write blocks the mode", () => {
+  const options = { capability: false };
+  const h = harness(options);
+  h.api.onStart();
+  h.advance(0);
+  h.handoff("hold");
+  h.handoff("native");
+  const { transaction, baseline_sha256 } = receipt(h);
+  options.failStorage = true;
+  h.handoff("hold", "c".repeat(32));
+  const blocked = receipt(h);
+  assert.deepEqual(blocked, { mode: "blocked", transaction, baseline_sha256 });
+  options.failStorage = false;
+  assert.deepEqual(h.reset(blocked), { status: "failed", homeControl: blocked });
+  const restarted = harness({ stored: h.stored, capability: false });
+  restarted.api.onStart();
+  assert.deepEqual(receipt(restarted), { mode: "native", transaction, baseline_sha256 });
+});
+
+for (const mode of ["hold", "native"]) {
+  test(`Settings reset recovers a saved ${mode} record that couldn't be read at startup`, () => {
+    const saved = { mode, transaction: "a".repeat(32), baseline_sha256: "b".repeat(64) };
+    const stored = new Map([["aerotizen.home-routing.v1", JSON.stringify(saved)]]);
+    const options = { stored, capability: false, failRead: true };
+    const h = harness(options);
+    h.api.onStart();
+    h.advance(0);
+    const shown = receipt(h);
+    assert.deepEqual(shown, { mode: "blocked", transaction: null, baseline_sha256: null });
+    options.failRead = false;
+    assert.deepEqual(h.reset(shown), { status: "failed", homeControl: saved });
+    assert.deepEqual(JSON.parse(stored.get("aerotizen.home-routing.v1")), saved);
+    h.advance(60000);
+    assert.equal(h.launches.length, 0, "the watcher stays off");
+    assert.equal(h.handoff("hold", "c".repeat(32)).code, 200, "the computer can start a restore without a restart");
+  });
+}
+
+test("Settings reset leaves the saved record alone while it still can't be read", () => {
+  const stored = corrupt();
+  const h = harness({ stored, capability: false, failRead: true });
+  h.api.onStart();
+  h.advance(0);
+  const shown = receipt(h);
+  const before = new Map(stored);
+  assert.deepEqual(h.reset(shown), { status: "failed", homeControl: shown });
+  assert.deepEqual(stored, before);
+});
+
+test("Settings reset clears a blocked mode left by a corrupt saved receipt and survives restart", () => {
+  const h = harness({ stored: corrupt(), capability: false });
+  h.api.onStart();
+  h.advance(0);
+  assert.equal(h.state().homeControl.mode, "blocked");
+  assert.deepEqual(h.reset(receipt(h)), {
+    status: "ok",
+    homeControl: { mode: "watcher", transaction: null, baseline_sha256: null },
+  });
+  assert.deepEqual(serviceRecords(h, "home_control.reset")[0].data, { mode: "blocked", status: "ok" });
+  h.advance(3000);
+  assert.equal(h.launches.length, 1, "the watcher runs again");
+  const restarted = harness({ stored: h.stored, capability: false });
+  restarted.api.onStart();
+  assert.equal(restarted.state().homeControl.mode, "watcher");
+  // The CLI can start a new handoff from the restored watcher.
+  assert.equal(h.handoff("hold", "c".repeat(32)).code, 200);
+});
+
+test("Settings reset never overwrites a newer handoff or a missing store", () => {
+  const h = harness({ capability: false });
+  h.api.onStart();
+  h.advance(0);
+  h.handoff("hold");
+  const shown = receipt(h);
+  h.handoff("native");
+  const reply = h.reset(shown);
+  assert.equal(reply.status, "changed");
+  assert.equal(reply.homeControl.mode, "native");
+  assert.equal(h.state().homeControl.mode, "native");
+  assert.equal(serviceRecords(h, "home_control.reset").length, 0, "a stale request never reaches the store");
+  const watcher = h.reset({ ...shown, mode: "watcher" });
+  assert.equal(watcher.status, "changed");
+  const missing = harness({ noPreference: true, capability: false });
+  missing.api.onStart();
+  const failed = missing.reset(receipt(missing));
+  assert.equal(failed.status, "ok", "the watcher needs no reset");
+  const failing = harness({ failStorage: true, capability: false, stored: corrupt() });
+  failing.api.onStart();
+  const refused = failing.reset(receipt(failing));
+  assert.equal(refused.status, "failed");
+  assert.equal(refused.homeControl.mode, "blocked");
+  assert.equal(failing.state().homeControl.mode, "blocked");
 });
 
 test("startup diagnostics cannot restart native polling or launch an app", () => {
@@ -1464,7 +2143,11 @@ test("repeated app query fields cannot clear inventory or an active watch", () =
   h.control("/apps?ids=active.app,other.app");
   h.control("/watch?id=active.app");
   const before = h.control();
-  for (const path of ["/watch?id=other.app&id=second.app", "/apps?ids=other.app&ids=second.app"]) {
+  for (const path of [
+    "/watch?id=other.app&id=second.app",
+    "/watch?id=other.app&other_ids=1&other_ids=2",
+    "/apps?ids=other.app&ids=second.app",
+  ]) {
     assert.equal(h.control(path).error, "Invalid app identifiers");
     const after = h.control();
     assert.deepEqual(after.apps, before.apps);

@@ -78,7 +78,7 @@ body[data-theme="classic"] {
   --settings-sidebar-focus-shadow: none;
   --settings-content-focus-shadow: none;
   --settings-selected-focus-outline: 2px solid var(--choice-selected-text, var(--control-focused-text));
-  --choice-selected-surface: var(--focus);
+  --choice-selected-surface: #7251ef;
   --choice-selected-border: var(--border-control);
   --choice-focused-surface: rgba(124, 92, 255, 0.25);
   --control-text: #fff;
@@ -168,4 +168,9 @@ body[data-theme="classic"] {
 :root[data-light-background="true"] body[data-theme="classic"] [data-header-shortcuts] {
   --header-focus-surface: rgba(0, 0, 0, 0.12);
   --header-focus-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="classic"] [data-backdrop="true"] [data-focus-caption] {
+  --focus: #edf2ff;
+  --caption-progress-track: rgba(255, 255, 255, 0.3);
 }

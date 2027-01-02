@@ -37,6 +37,7 @@ test("Cinema switches layouts and follows remote focus across the Home rails", a
   const feature = page.locator("[data-cinema-feature]");
   const title = feature.locator("h1");
   const sourceName = feature.locator('[data-continue-part="source-name"]');
+  const progress = feature.locator('[data-continue-part="progress-fill"]');
   const backdrop = page.locator('[data-cinema-backdrop][data-visible="true"]');
   const backing = page.locator("[data-cinema-backing]");
   const wallpaper = page.locator("[data-background-blob]").first();
@@ -143,7 +144,7 @@ test("Cinema switches layouts and follows remote focus across the Home rails", a
     await expect(title).toHaveText("Stranger Things");
     await expect(sourceName).toHaveText("Netflix");
     await expect(feature).toContainText("S1 E3");
-    await expect(feature.locator('[data-continue-part="progress-fill"]')).toBeVisible();
+    await expect(progress).toBeVisible();
     await expect
       .poll(() =>
         home.evaluate((node) => {
@@ -154,6 +155,8 @@ test("Cinema switches layouts and follows remote focus across the Home rails", a
       )
       .toBeLessThan(1);
     await expectCentredDetails();
+    const sourceY = (await sourceName.boundingBox()).y;
+    const progressY = (await progress.boundingBox()).y;
     await expect(backdrop).toHaveAttribute("src", STRANGER_THINGS.background);
     await expect(backdrop).toHaveCSS("opacity", "1");
     await expect(backing).toHaveCSS("background-color", "rgb(0, 0, 0)");
@@ -174,6 +177,7 @@ test("Cinema switches layouts and follows remote focus across the Home rails", a
     });
     await page.keyboard.press("ArrowRight");
     await expect(title).toHaveText("Road House");
+    expect((await sourceName.boundingBox()).y).toBeCloseTo(sourceY, 0);
     await expect(backdrop).toHaveAttribute("src", ROAD_HOUSE.background);
     await expect(page.locator("body")).toHaveAttribute("data-test-fade", "opacity");
     await page.keyboard.press("ArrowRight");
@@ -183,6 +187,8 @@ test("Cinema switches layouts and follows remote focus across the Home rails", a
     await expect(title).toHaveText("The Lord of the Rings: The Rings of Power");
     const lines = await title.evaluate((node) => node.clientHeight / parseFloat(getComputedStyle(node).lineHeight));
     expect(Math.round(lines)).toBeGreaterThan(1);
+    expect((await sourceName.boundingBox()).y).toBeCloseTo(sourceY, 0);
+    expect((await progress.boundingBox()).y).toBeCloseTo(progressY, 0);
     await expectCentredDetails();
   });
 
