@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import type { HomeRoutingReceipt } from "../contracts/homeControl";
 import { useStore } from "../shared/hooks/useStore";
@@ -50,19 +50,6 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
       (!background.requiresWebGL || webGL !== false),
   );
   const locationLabel = settings.weatherLocation?.label || settings.weatherLocation?.name;
-  const homeApps = useMemo(
-    () => (
-      <HomeAppsSettings
-        home={settings.home}
-        apps={apps}
-        actions={actions}
-        active={active}
-        describeApp={services.describeApp}
-        fireplaceId={services.config.FIREPLACE_ID}
-      />
-    ),
-    [settings.home, apps, actions, active, services],
-  );
   return (
     <>
       <div hidden={Boolean(colourPicker)}>
@@ -87,7 +74,14 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
             appearance: <AppearanceSettings settings={settings} actions={actions} nativeHome={nativeHome} />,
             apps: (
               <>
-                {homeApps}
+                <HomeAppsSettings
+                  home={settings.home}
+                  apps={apps}
+                  actions={actions}
+                  active={active}
+                  describeApp={services.describeApp}
+                  fireplaceId={services.config.FIREPLACE_ID}
+                />
                 <ContinueWatchingSettings
                   settings={settings}
                   actions={actions}

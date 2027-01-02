@@ -66,7 +66,8 @@ const openSettings = (request?: () => Promise<unknown>) => {
   const headphones = { address: "02:00:00:00:00:01", connected: true, kind: "audio", name: "Headphones", paired: true };
   const inputs = createStore<{ sources: { editName: string; port: string; type: string }[] }>({ sources: [] });
   const runtime = {
-    apps: createStore({ all: [] }),
+    tizen: {},
+    apps: createStore({ all: [{ id: "demo", name: "Demo", icon: "/demo.png" }] }),
     bluetooth: {
       ...createStore({ adapter: "on", found: [], paired: [headphones], pairedLoaded: true }),
       watch: () => unwatchBluetooth,
@@ -177,11 +178,13 @@ test("a change draws only the page on the screen, and the others show it when th
   expect(networkShown()).toBe("false");
 
   press(KEY.BACK);
-  press(KEY.BACK);
   drawClockPage.mockClear();
+  press(KEY.BACK);
   await act(() => settings.update({ showNetwork: true }));
   expect(drawClockPage).not.toHaveBeenCalled();
   open();
+  expect(drawClockPage).not.toHaveBeenCalled();
+  press(KEY.RIGHT);
   expect(networkShown()).toBe("true");
 });
 
@@ -287,6 +290,20 @@ test.each([
     press(KEY.LEFT);
   }
   expect(focusedKey()).toBe("section:" + category);
+});
+
+test("pending app artwork stops on close and waits for Apps to reopen", async () => {
+  const { open, press } = openSettings();
+  const artwork = () => document.querySelector("[data-app-option] [data-app-artwork]");
+  await openCategory("apps");
+  expect(artwork()).not.toBeNull();
+  press(KEY.BACK);
+  press(KEY.BACK);
+  expect(artwork()).toBeNull();
+  open();
+  expect(artwork()).toBeNull();
+  press(KEY.RIGHT);
+  expect(artwork()).not.toBeNull();
 });
 
 test("closing Settings stops the page that was open", async () => {
