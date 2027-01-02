@@ -1,21 +1,25 @@
 import type { InputOption } from "../../../contracts/launcher";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { InputScopeContext } from "../../../shared/input/context";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsSection } from "../../components/SettingsSection/SettingsSection";
 import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../../types";
 
-import { InputName } from "./InputName";
+import { InputRow } from "./InputRow";
 import { IpControlProbe } from "./IpControlProbe";
+import { useInputRows } from "./useInputRows";
 
 interface Props extends SettingsSectionProps {
+  active: boolean;
   inputs: readonly InputOption[];
 }
 
-export const InputSettings = ({ settings, actions, inputs }: Props) => {
+export const InputSettings = ({ active, settings, actions, inputs }: Props) => {
   const { t } = useTranslation();
   const { services } = useSettingsEnvironment();
+  const rows = useInputRows(active, inputs, settings.inputNames);
   return (
     <>
       <SettingsField title={t("inputs.liveTv")} description={t("inputs.liveTvHint")}>
@@ -42,36 +46,23 @@ export const InputSettings = ({ settings, actions, inputs }: Props) => {
           onChange={actions.setHdmiVisibility}
         />
       </SettingsField>
-      <SettingsSection
-        title={t("inputs.keepVisible")}
-        description={t("inputs.keepHint")}
-        hidden={!settings.hideDisconnectedHdmi}
-      >
-        <div id="hdmi-keep-visible">
-          {inputs
-            .filter((input) => /^HDMI \d+$/.test(input.port))
-            .map((input) => {
-              const number = input.port.slice(5);
-              return (
-                <SettingsField key={input.port} title={t("inputs.alwaysShow", { port: input.port })}>
-                  <SettingsToggle
-                    focusKey={"hdmi-keep:" + number}
-                    label={t("inputs.alwaysShow", { port: input.port })}
-                    checked={settings.hdmiKeepVisible[number] === true}
-                    onChange={(keep) => actions.setHdmiKeepVisible(number, keep)}
-                  />
-                </SettingsField>
-              );
-            })}
-        </div>
-      </SettingsSection>
-      <SettingsSection title={t("inputs.names")}>
-        <div id="input-names">
-          {inputs.map((input) => (
-            <InputName key={input.port} {...input} name={settings.inputNames[input.port]} actions={actions} />
-          ))}
-        </div>
-      </SettingsSection>
+      {inputs.length > 0 && (
+        <SettingsSection title={t("inputs.management")}>
+          <InputScopeContext.Provider value={rows.inputScope}>
+            {inputs.map((input) => (
+              <InputRow
+                key={input.port}
+                input={input}
+                menu={rows.menu}
+                settings={settings}
+                actions={actions}
+                expanded={rows.selected === input.port}
+                onToggle={() => rows.toggle(input.port)}
+              />
+            ))}
+          </InputScopeContext.Provider>
+        </SettingsSection>
+      )}
       {services.canLearnIpControlInput() && <IpControlProbe />}
     </>
   );

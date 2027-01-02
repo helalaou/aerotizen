@@ -124,8 +124,13 @@ export const createSettingsActions = (
     setHomeAppLayout: (homeAppLayout) => commit({ homeAppLayout }, services.applyCardSize),
     setHomeLayout: (homeLayout) => commit({ homeLayout }),
     setHdmiVisibility: (hideDisconnectedHdmi) => commit({ hideDisconnectedHdmi }),
-    setHdmiKeepVisible: (port, keep) =>
-      commit({ hdmiKeepVisible: { ...settings.getSnapshot().hdmiKeepVisible, [port]: keep } }),
+    setHdmiPortVisibility: (port, visibility) => {
+      const { hdmiHidden, hdmiKeepVisible } = settings.getSnapshot();
+      commit({
+        hdmiHidden: { ...hdmiHidden, [port]: visibility === "hide" },
+        hdmiKeepVisible: { ...hdmiKeepVisible, [port]: visibility === "show" },
+      });
+    },
     setTimeFormat: (format) =>
       commit(format === "none" ? { showTime: false } : { showTime: true, timeFormat: format }, services.applyClock),
     setTimeVisible: (showTime) => commit({ showTime }, services.applyClock),

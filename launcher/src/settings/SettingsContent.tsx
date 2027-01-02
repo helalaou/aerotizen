@@ -109,7 +109,7 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
             ),
             status: <ClockSettings settings={settings} actions={actions} clock={services.clock} openedAt={openedAt} />,
             weather: <WeatherSettings settings={settings} actions={actions} active={active} />,
-            sources: <InputSettings settings={settings} actions={actions} inputs={inputs} />,
+            sources: <InputSettings active={active} settings={settings} actions={actions} inputs={inputs} />,
             bluetooth: <BluetoothSettings active={active} />,
             language: <LanguageSettings language={settings.language} />,
             tv: <TvInfoSettings active={active} />,

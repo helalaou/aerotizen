@@ -36,6 +36,7 @@ export interface SettingsValues {
   customColour: string;
   customGradient: CustomGradient;
   dateFormat: DateFormat;
+  hdmiHidden: Record<string, boolean>;
   hdmiKeepVisible: Record<string, boolean>;
   hideDisconnectedHdmi: boolean;
   home: string[];
@@ -66,13 +67,20 @@ export interface SettingsValues {
 export type SettingsSnapshot = Readonly<
   Omit<
     SettingsValues,
-    "bluetoothNames" | "home" | "inputNames" | "weatherLocation" | "continueWatchingApps" | "hdmiKeepVisible"
+    | "bluetoothNames"
+    | "home"
+    | "inputNames"
+    | "weatherLocation"
+    | "continueWatchingApps"
+    | "hdmiKeepVisible"
+    | "hdmiHidden"
   >
 > & {
   readonly bluetoothNames: Readonly<Record<string, string>>;
   readonly home: readonly string[];
   readonly homeInitialized: boolean;
   readonly continueWatchingApps: readonly string[];
+  readonly hdmiHidden: Readonly<Record<string, boolean>>;
   readonly hdmiKeepVisible: Readonly<Record<string, boolean>>;
   readonly inputNames: Readonly<Record<string, string>>;
   readonly weatherLocation: Readonly<WeatherLocation> | null;
