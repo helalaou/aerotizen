@@ -7,7 +7,7 @@ import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../../types";
 
-import { InputRow } from "./InputRow";
+import { InputRow } from "./InputRow/InputRow";
 import { IpControlProbe } from "./IpControlProbe";
 import { useInputRows } from "./useInputRows";
 

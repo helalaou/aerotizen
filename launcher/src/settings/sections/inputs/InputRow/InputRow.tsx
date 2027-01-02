@@ -1,18 +1,18 @@
 import type { Ref } from "preact";
 
-import type { InputOption } from "../../../contracts/launcher";
-import type { SettingsSnapshot } from "../../../contracts/preferences";
-import { useTranslation } from "../../../shared/i18n/useTranslation";
-import { hasRecognizedDevice } from "../../../shared/inputs/inputSources";
-import { ChoiceGroup } from "../../components/ChoiceGroup";
-import { ChoiceOption } from "../../components/ChoiceOption/ChoiceOption";
-import { ControlGroup } from "../../components/ControlGroup/ControlGroup";
-import { SettingsField } from "../../components/SettingsField/SettingsField";
-import { SettingsTextInput } from "../../components/SettingsTextInput/SettingsTextInput";
-import type { SettingsActions } from "../../types";
+import type { InputOption } from "../../../../contracts/launcher";
+import type { SettingsSnapshot } from "../../../../contracts/preferences";
+import { useTranslation } from "../../../../shared/i18n/useTranslation";
+import { hasRecognizedDevice } from "../../../../shared/inputs/inputSources";
+import { ChoiceGroup } from "../../../components/ChoiceGroup";
+import { ChoiceOption } from "../../../components/ChoiceOption/ChoiceOption";
+import { ControlGroup } from "../../../components/ControlGroup/ControlGroup";
+import { SettingsField } from "../../../components/SettingsField/SettingsField";
+import { SettingsTextInput } from "../../../components/SettingsTextInput/SettingsTextInput";
+import type { SettingsActions } from "../../../types";
+import { INPUT_FOCUS } from "../useInputRows";
 
 import styles from "./InputRow.module.css";
-import { INPUT_FOCUS } from "./useInputRows";
 
 const INPUT_NAME_MAX_LENGTH = 24;
 const INPUT_ACTIONS_ID = "input-actions";

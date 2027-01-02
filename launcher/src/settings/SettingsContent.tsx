@@ -79,7 +79,6 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
             weatherEnabled: settings.showWeather,
             timeEnabled: settings.showTime,
             dateEnabled: isDateVisible(settings),
-            hdmiExceptionsEnabled: settings.hideDisconnectedHdmi,
             homeLayout: settings.homeLayout,
             nativeHome,
           }}
