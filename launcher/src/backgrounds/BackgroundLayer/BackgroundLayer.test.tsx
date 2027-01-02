@@ -106,6 +106,30 @@ test("only wallpapers chosen for right-to-left mirroring carry the mark and thei
   }
 });
 
+test("switching wallpapers gives each particle renderer its drawing buffer size", () => {
+  const reportWebGL = vi.fn();
+  const sizes: number[][] = [];
+  vi.spyOn(particles, "createWebGLParticles").mockImplementation((canvas) => {
+    sizes.push([canvas.width, canvas.height]);
+    return { draw: vi.fn(), release: vi.fn() };
+  });
+  const view = (kind: particles.WebGLParticleKind) => (
+    <WebGLParticleCanvas kind={kind} speed={1} reportWebGL={reportWebGL} />
+  );
+  const { rerender } = render(view("snow"));
+  rerender(view("fireflies"));
+  rerender(view("rain"));
+  rerender(view("stars"));
+  rerender(view("nebula"));
+  expect(sizes).toEqual([
+    [1280, 720],
+    [960, 540],
+    [1920, 1080],
+    [1280, 720],
+    [1280, 720],
+  ]);
+});
+
 test("Cinema pauses particle drawing and resumes the same renderer when the wallpaper returns", async () => {
   vi.useFakeTimers();
   const cinemaBackdrop = createStore(false);

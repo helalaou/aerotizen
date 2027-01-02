@@ -7,6 +7,17 @@ import { createWebGLParticles } from "../webglParticles";
 
 import styles from "./WebGLParticleCanvas.module.css";
 
+// Keep particle positions in full-screen coordinates. Only the drawing buffer changes.
+// Rain needs full resolution to keep its thin streaks continuous.
+const HD = { width: 1280, height: 720 };
+const PARTICLE_BUFFERS = {
+  snow: HD,
+  stars: HD,
+  nebula: HD,
+  fireflies: { width: 960, height: 540 },
+  rain: { width: W, height: H },
+} satisfies Record<WebGLParticleKind, { width: number; height: number }>;
+
 interface Props {
   kind: WebGLParticleKind;
   reportWebGL(available: boolean): void;
@@ -43,5 +54,5 @@ export const WebGLParticleCanvas = ({ kind, speed, reportWebGL }: Props) => {
       return runParticleLoop(canvas.current.ownerDocument, speed, renderer.current.draw);
     }
   }, [covered, kind, speed, reportWebGL]);
-  return <canvas class={styles.canvas} data-renderer="webgl" ref={canvas} width={W} height={H} />;
+  return <canvas class={styles.canvas} data-renderer="webgl" ref={canvas} {...PARTICLE_BUFFERS[kind]} />;
 };
