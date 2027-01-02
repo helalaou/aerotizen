@@ -40,6 +40,7 @@ export const DEFAULT_SETTINGS: SettingsDefaults = {
   showLiveTv: true,
   hideDisconnectedHdmi: false,
   hdmiKeepVisible: {},
+  hdmiHidden: {},
   inputNames: {},
   bluetoothNames: {},
 };

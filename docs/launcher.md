@@ -34,8 +34,13 @@ These browser previews use sample data.
   Press OK on that icon on Home to see whether the TV has internet and its Wi-Fi signal.
   **Speed test** then measures the download and upload speed with public servers and uses
   up to about 95 MB. Turn on **Automatic speed test** to start it when the icon opens.
-- **Inputs.** Rename HDMI inputs and choose whether to show disconnected ports
-  or Live TV.
+- **Inputs.** Choose whether to show Live TV and disconnected ports. Under **Input
+  management**, select **Manage** next to an input to rename it or change its
+  visibility. Clear the name to go back to the one the TV reports. Under **Input
+  visibility**, choose **Automatic** to follow the global visibility setting, **Show**
+  to keep a port visible even when disconnected, or **Hide** to remove its tile from
+  Home (including connected soundbars). This does not change HDMI, audio, or device
+  settings on the TV.
 - **Bluetooth.** Pair controllers, headphones, keyboards and other devices, give them
   a name and remove them. Put the device in pairing mode, select **Search** next to
   **Add a device**, then **Pair** next to the device. Select **Manage** next to a paired

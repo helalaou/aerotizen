@@ -81,6 +81,9 @@ test(`${theme} input-name drafts survive external updates, finish with Done and 
 }) => {
   await openSettings(page, theme);
   await openCategory(page, "sources");
+  const manage = page.getByRole("button", { name: "Manage HDMI 1", exact: true });
+  await manage.click();
+  await expect(page.locator('[data-key="hdmi-visibility:1:hide"]')).toBeInViewport({ ratio: 1 });
   const input = page.getByRole("textbox", { name: "HDMI 1 name", exact: true });
   await input.fill("Living room");
   await page.evaluate(() => AeroTizen.settings.update({ inputNames: { "HDMI 1": "External" } }));
@@ -95,6 +98,7 @@ test(`${theme} input-name drafts survive external updates, finish with Done and 
   await page.reload();
   await page.locator("#gear").click();
   await openCategory(page, "sources");
+  await manage.click();
   await expect(input).toHaveValue("Saved on close");
 });
 test(`${theme} composition keeps native keys and Done submits once`, async ({ page }) => {

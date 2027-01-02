@@ -69,7 +69,18 @@ const SettingsPane = memo(
       </section>
     );
   },
-  (previous, next) => previous.open === next.open && !(next.open && (previous.current || next.current)),
+  (previous, next) => {
+    if (previous.current || next.current) {
+      return false;
+    }
+    // Stop pending artwork on close. Resume only when Apps is visible again.
+    if (next.id === "apps") {
+      return !(previous.open && !next.open);
+    }
+    // Bluetooth and TV info watch the selected category even in the sidebar.
+    const watchesInSidebar = next.id === "bluetooth" || next.id === "tv";
+    return !watchesInSidebar || previous.open === next.open;
+  },
 );
 
 interface SettingsDrawerProps {
@@ -152,7 +163,7 @@ export const SettingsDrawer = ({ open, layout, panes }: SettingsDrawerProps) => 
             <SettingsPane
               key={category.id}
               id={category.id}
-              current={state.expanded && category.id === state.category}
+              current={open && state.expanded && category.id === state.category}
               open={open}
             >
               {panes[category.id]}

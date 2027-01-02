@@ -1,0 +1,18 @@
+/* Input rows are Settings fields in wrappers, so draw the dividers between wrappers. */
+.row:not(:last-child) > [data-settings-field] {
+  border-bottom: 1px solid var(--settings-divider);
+}
+
+/* Indent from the start only, so the controls end on the same edge as the row's button. */
+.actions {
+  padding: 0 0 8px 24px;
+
+  [dir="rtl"] & {
+    padding: 0 24px 8px 0;
+  }
+
+  /* The name field spans the three button columns, so its edges line up with the choices. */
+  [data-settings-field-controls] > [data-key] {
+    flex-basis: 100%;
+  }
+}

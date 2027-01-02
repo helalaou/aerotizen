@@ -1,3 +1,5 @@
+import { memo } from "preact/compat";
+
 import type { InstalledApp } from "../../../../contracts/launcher";
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
 import { SettingsSection } from "../../../components/SettingsSection/SettingsSection";
@@ -17,7 +19,7 @@ interface Props {
   home: readonly string[];
 }
 
-export const HomeAppsSettings = ({ home, apps, actions, describeApp, fireplaceId, active }: Props) => {
+export const HomeAppsSettings = memo(({ home, apps, actions, describeApp, fireplaceId, active }: Props) => {
   const { t } = useTranslation();
   return (
     <SettingsSection title={t("apps.show")} description={t("apps.hint")}>
@@ -41,4 +43,4 @@ export const HomeAppsSettings = ({ home, apps, actions, describeApp, fireplaceId
       </div>
     </SettingsSection>
   );
-};
+});

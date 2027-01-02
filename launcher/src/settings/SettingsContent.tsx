@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import type { HomeRoutingReceipt } from "../contracts/homeControl";
 import { useStore } from "../shared/hooks/useStore";
@@ -50,19 +50,6 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
       (!background.requiresWebGL || webGL !== false),
   );
   const locationLabel = settings.weatherLocation?.label || settings.weatherLocation?.name;
-  const homeApps = useMemo(
-    () => (
-      <HomeAppsSettings
-        home={settings.home}
-        apps={apps}
-        actions={actions}
-        active={active}
-        describeApp={services.describeApp}
-        fireplaceId={services.config.FIREPLACE_ID}
-      />
-    ),
-    [settings.home, apps, actions, active, services],
-  );
   return (
     <>
       <div hidden={Boolean(colourPicker)}>
@@ -79,7 +66,6 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
             weatherEnabled: settings.showWeather,
             timeEnabled: settings.showTime,
             dateEnabled: isDateVisible(settings),
-            hdmiExceptionsEnabled: settings.hideDisconnectedHdmi,
             homeLayout: settings.homeLayout,
             nativeHome,
           }}
@@ -87,7 +73,14 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
             appearance: <AppearanceSettings settings={settings} actions={actions} nativeHome={nativeHome} />,
             apps: (
               <>
-                {homeApps}
+                <HomeAppsSettings
+                  home={settings.home}
+                  apps={apps}
+                  actions={actions}
+                  active={active}
+                  describeApp={services.describeApp}
+                  fireplaceId={services.config.FIREPLACE_ID}
+                />
                 <ContinueWatchingSettings
                   settings={settings}
                   actions={actions}
@@ -109,7 +102,7 @@ export const SettingsContent = ({ active, openedAt }: { active: boolean; openedA
             ),
             status: <ClockSettings settings={settings} actions={actions} clock={services.clock} openedAt={openedAt} />,
             weather: <WeatherSettings settings={settings} actions={actions} active={active} />,
-            sources: <InputSettings settings={settings} actions={actions} inputs={inputs} />,
+            sources: <InputSettings active={active} settings={settings} actions={actions} inputs={inputs} />,
             bluetooth: <BluetoothSettings active={active} />,
             language: <LanguageSettings language={settings.language} />,
             tv: <TvInfoSettings active={active} />,

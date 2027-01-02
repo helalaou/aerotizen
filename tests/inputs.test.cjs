@@ -175,6 +175,39 @@ test("source visibility and labels react to saved preferences without manual UI 
   assert.equal(h.service.getSnapshot().visibleSources.length, 2);
 });
 
+test("an explicitly hidden HDMI port stays out of Home without removing it from Settings", () => {
+  const h = harness();
+  h.state.report = {
+    connected: [
+      { type: "HDMI", number: 1, editName: "PlayStation 5" },
+      { type: "HDMI", number: 3, editName: "Sonos Beam" },
+      { type: "TV", number: 1 },
+    ],
+    disconnected: [{ type: "HDMI", number: 2 }],
+  };
+  h.service.load();
+  const ports = h.service.getSnapshot().sources;
+  const visibleHdmi = () =>
+    h.service
+      .getSnapshot()
+      .visibleSources.filter((source) => source.type === "HDMI")
+      .map((source) => source.number);
+  assert.deepEqual(visibleHdmi(), [1, 3]);
+  h.settings.update({ hdmiHidden: { 3: true }, hdmiKeepVisible: { 3: true } });
+  assert.deepEqual(visibleHdmi(), [1]);
+  assert.equal(h.service.getSnapshot().sources, ports);
+  h.settings.update({ hideDisconnectedHdmi: false });
+  assert.deepEqual(visibleHdmi().sort(), [1, 2]);
+  h.service.load();
+  assert.deepEqual(visibleHdmi().sort(), [1, 2]);
+  h.settings.update({ hdmiHidden: {} });
+  assert.deepEqual(visibleHdmi().sort(), [1, 2, 3]);
+  assert.equal(
+    h.service.getSnapshot().visibleSources.some((source) => source.type === "TV"),
+    true,
+  );
+});
+
 test("malformed and superseded reads retain the last good snapshot without publishing stale active states", () => {
   const h = harness();
   h.service.load();

@@ -121,6 +121,7 @@ export const normalizeSettings = (
     showLiveTv: boolean(data.showLiveTv, defaults.showLiveTv),
     hideDisconnectedHdmi: boolean(data.hideDisconnectedHdmi, defaults.hideDisconnectedHdmi),
     hdmiKeepVisible: dictionary<boolean>(data.hdmiKeepVisible, "boolean"),
+    hdmiHidden: dictionary<boolean>(data.hdmiHidden, "boolean"),
     inputNames: dictionary<string>(data.inputNames, "string"),
     bluetoothNames: bluetoothNames(data.bluetoothNames),
   };

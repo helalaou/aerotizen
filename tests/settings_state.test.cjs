@@ -363,3 +363,18 @@ test("gradient drafts edit each colour independently, save once, and reopen the 
   assert.equal(before.customGradient.start, "#336699", "updates cannot change an old snapshot");
   assert.equal(Object.isFrozen(h.settings.getSnapshot().customGradient), true);
 });
+
+test("HDMI visibility choices are mutually exclusive and scoped to one port", () => {
+  const h = harness();
+  h.settings.update({ hdmiKeepVisible: { 1: true, 3: true } });
+  h.actions.setHdmiPortVisibility("3", "hide");
+  assert.equal(h.settings.getSnapshot().hdmiHidden["3"], true);
+  assert.equal(h.settings.getSnapshot().hdmiKeepVisible["3"], false);
+  assert.equal(h.settings.getSnapshot().hdmiKeepVisible["1"], true);
+  h.actions.setHdmiPortVisibility("3", "show");
+  assert.equal(h.settings.getSnapshot().hdmiHidden["3"], false);
+  assert.equal(h.settings.getSnapshot().hdmiKeepVisible["3"], true);
+  h.actions.setHdmiPortVisibility("3", "auto");
+  assert.equal(h.settings.getSnapshot().hdmiHidden["3"], false);
+  assert.equal(h.settings.getSnapshot().hdmiKeepVisible["3"], false);
+});
