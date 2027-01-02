@@ -27,8 +27,10 @@ export const createSamsungBarMonitor = ({ closed, isHidden, loadReader, now, ope
 
   const needed = () => !disposed && (isHidden() || paused);
   const stopPolling = () => {
-    timers.clearTimeout(timer);
-    timer = undefined;
+    if (timer !== undefined) {
+      timers.clearTimeout(timer);
+      timer = undefined;
+    }
     barOpen = confirming = false;
     reportedAt = null;
   };
